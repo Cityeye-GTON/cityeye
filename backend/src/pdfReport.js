@@ -28,7 +28,7 @@ async function getPrinter() {
 
   // Dynamic import so Next's build-time "collecting page data" doesn't evaluate it
   const mod = await import('pdfmake/js/Printer.js');
-  const PdfPrinter = mod.default || mod;
+  const PdfPrinter = mod.default?.default ?? mod.default ?? mod;
 
   const fontsDir = path.join(process.cwd(), 'node_modules', 'pdfmake', 'fonts', 'Roboto');
   const fonts = {

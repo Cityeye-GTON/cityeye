@@ -31,7 +31,19 @@ export const GET = withRouteInstrumentation('reports.pdf.GET', async function GE
       }
     }
 
-    const pdfBuffer = await generatePdfReport({ analytics, predictions, aiForecast });
+    let pdfBuffer;
+    try {
+      pdfBuffer = await generatePdfReport({ analytics, predictions, aiForecast });
+    } catch (pdfError) {
+      // pdfmake/pdfkit relies on Node streams that are not fully supported
+      // under the Cloudflare Workers (vinext/workerd) runtime — fail clearly
+      // instead of surfacing an opaque engine error.
+      await captureError(pdfError, { route: 'reports.pdf.GET', stage: 'generate' }).catch(() => {});
+      return NextResponse.json(
+        { error: 'PDF generation is unavailable in this runtime', detail: pdfError.message },
+        { status: 503 },
+      );
+    }
 
     const filename = `cityeye-report-${new Date().toISOString().slice(0, 10)}.pdf`;
 

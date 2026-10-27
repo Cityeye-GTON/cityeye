@@ -180,7 +180,7 @@ knowledge-base/
 | Слой | Технология |
 |---|---|
 | **App Runtime** | Next.js 14 App Router |
-| **Deploy** | Vercel (CI/CD из GitHub, Fluid Compute) |
+| **Deploy** | Vercel (CI/CD из GitHub, Fluid Compute) · Cloudflare Workers (vinext) |
 | **UI** | React 18 · Tailwind CSS · Framer Motion · Recharts · Lucide |
 | **Server** | Next.js Route Handlers · Node.js |
 | **Database** | Supabase PostgreSQL |
@@ -389,32 +389,21 @@ cityeye/
 │   ├── auth/                   # /auth/*
 │   └── api/                    # same-origin API route handlers
 ├── components/
-│   └── app/                    # page clients, navbar, role gate, provider
+│   ├── app/                    # page clients, navbar, role gate, provider
+│   ├── tabs/                   # Dashboard, BusinessDashboard, ReportTab, FeedTab
+│   ├── ui/                     # shared UI primitives
+│   ├── AITriagePanel.jsx            # AI-досье в карточке кейса
+│   ├── ExplainabilityCard.jsx       # Explainability breakdown
+│   ├── VerifyBadge.jsx              # AI Verify UI
+│   ├── VoiceInput.jsx               # Голосовой ввод
+│   ├── CollaborationWidgets.jsx     # Shared-case timeline
+│   ├── AkimatAssistantPanel.jsx     # AI-ассистент
+│   └── GlassPanel.jsx               # Glass-morphism UI
 ├── lib/
-│   ├── client/                 # route helpers
-│   └── server/                 # Next server helpers (auth, assistant, analyze)
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── AITriagePanel.jsx        # AI-досье в карточке кейса
-│   │   │   ├── ExplainabilityCard.jsx   # Explainability breakdown
-│   │   │   ├── VerifyBadge.jsx          # AI Verify UI
-│   │   │   ├── VoiceInput.jsx           # Голосовой ввод
-│   │   │   ├── CollaborationWidgets.jsx # Shared-case timeline
-│   │   │   ├── AkimatAssistantPanel.jsx # AI-ассистент
-│   │   │   └── GlassPanel.jsx           # Glass-morphism UI
-│   │   ├── tabs/
-│   │   │   ├── Dashboard.jsx            # Дашборд акимата
-│   │   │   ├── BusinessDashboard.jsx    # Кабинет подрядчика
-│   │   │   ├── ReportTab.jsx            # Создание кейса
-│   │   │   ├── FeedTab.jsx              # Лента прозрачности
-│   │   │   └── MapTab.jsx               # Карта проблем
-│   │   ├── lib/
-│   │   │   ├── aiTriage.js              # Клиент AI triage
-│   │   │   ├── contractorModel.js       # Бизнес-логика подрядчика
-│   │   │   ├── reportCollaboration.js   # Shared-case логика
-│   │   │   └── supabase.js              # Supabase client
-│   │   └── api.js                       # same-origin API клиент
+│   ├── client/                 # клиентские модули (aiTriage, contractorModel,
+│   │                           #  reportCollaboration, supabase, api и др.)
+│   └── server/                 # Next server helpers (auth, assistant, analyze,
+│                               #  reportModel, reportRepository и др.)
 ├── backend/
 │   └── src/                             # legacy server logic, переиспользуемая в Next до полного cleanup
 ├── public/                              # runtime static assets
@@ -463,6 +452,63 @@ npx vercel --prod
 ```
 
 > **Важно:** все API-ключи Alem AI должны быть добавлены как Environment Variables в Vercel Dashboard (Settings → Environment Variables) для корректной работы AI pipeline в production.
+
+---
+
+## ☁️ Deploy (Cloudflare Workers via vinext)
+
+Помимо Vercel проект собирается под **Cloudflare Workers** через [vinext](https://github.com/cloudflare/vinext) (Vite-совместимый runtime для Next.js App Router).
+
+### Требования
+
+- **Node.js 22** (см. `.nvmrc`) — vinext использует `fs.promises.glob`, которого нет в Node 20:
+  ```bash
+  nvm use 22
+  ```
+
+### Команды
+
+```bash
+npm run dev:vinext      # vite dev-сервер на :3001 (workerd-совместимый runtime)
+npm run build:vinext    # сборка в .cloudflare/output
+npm run deploy:vinext   # деплой на Cloudflare Workers (требует wrangler-авторизацию)
+```
+
+### Конфигурация воркера
+
+`cloudflare.config.ts` (пакет `cf/config`) описывает воркер `cityeye`:
+
+- **Entrypoint**: `./cloudflare/worker.js` — реэкспортирует vinext fetch-handler и добавляет `scheduled`-обработчик.
+- **Cron Triggers**: расписания зеркалируют `vercel.json` (`*/2`, `*/5`, `0 3`, `30 3`, `0 4`). Обработчик маппит `event.cron` на `/api/cron/*` и вызывает его с заголовком `Authorization: Bearer $CRON_SECRET` — те же эндпоинты, что и Vercel Cron.
+- **compatibilityFlags**: `nodejs_compat`.
+
+### Секреты воркера
+
+Секреты проставляются через wrangler (не коммитить в репозиторий):
+
+```bash
+npx wrangler secret put SUPABASE_URL
+npx wrangler secret put SUPABASE_ANON_KEY
+npx wrangler secret put ALEM_API_KEY          # + ALEM_OCR_API_KEY, ALEM_EMBEDDER_API_KEY,
+                                            #   ALEM_RERANKER_API_KEY, ALEM_STT_API_KEY
+npx wrangler secret put ANTHROPIC_API_KEY     # fallback LLM (опционально)
+npx wrangler secret put UPSTASH_REDIS_REST_URL
+npx wrangler secret put UPSTASH_REDIS_REST_TOKEN
+npx wrangler secret put CRON_SECRET           # bearer-токен для /api/cron/*
+npx wrangler secret put SENTRY_DSN            # опционально
+npx wrangler secret put RESEND_API_KEY        # опционально, если ENABLE_NOTIFICATIONS=true
+```
+
+Полный список переменных — в `.env.example`. `NEXT_PUBLIC_*` переменные подставляются на этапе сборки.
+
+### Известные ограничения под vinext/workerd
+
+- `export const runtime = 'nodejs'` в route handlers игнорируется — все роуты работают в workerd.
+- `instrumentation.js` не выполняется → серверный Sentry bootstrap не запускается (per-route `captureError` продолжает работать).
+- `/api/reports/pdf`: pdfmake/pdfkit зависят от Node streams, не полностью поддерживаемых в workerd — роут отвечает `503 PDF generation is unavailable in this runtime`. Канонический путь для PDF — Vercel-деплой.
+- `npx vinext check` показывает ~88% совместимость; оставшиеся warnings — partial-поддержка плагинов Sentry на этапе сборки.
+
+> **Примечание:** Vercel остаётся основным production-деплоем (включая Vercel Cron). Cloudflare Workers — дополнительный целевой runtime; cron там уже настроен через `triggers.scheduled`, но PDF-генерация и Sentry bootstrap доступны только на Vercel.
 
 ---
 

@@ -12,13 +12,12 @@
  */
 
 import { readdir, readFile } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const KB_DIR = join(import.meta.dirname, '..', '..', 'knowledge-base');
+
 const RAGFLOW_API_URL = process.env.RAGFLOW_API_URL;
 const RAGFLOW_API_KEY = process.env.RAGFLOW_API_KEY;
-const KB_DIR = join(__dirname, '..', '..', 'knowledge-base');
 
 if (!RAGFLOW_API_URL || !RAGFLOW_API_KEY) {
   console.error('Set RAGFLOW_API_URL and RAGFLOW_API_KEY in .env');

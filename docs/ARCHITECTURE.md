@@ -82,7 +82,7 @@ CityEye строится вокруг одной сущности: **город�
                 │                             │
                 v                             v
       ┌───────────────────────┐     ┌──────────────────────────────┐
-      │    Express Backend    │     │           Supabase           │
+      │  Next.js API handlers │     │           Supabase           │
       │                       │     │                              │
       │  /api/analyze         │     │  reports table               │
       │  /api/reports         │     │  reports-images bucket       │
@@ -180,7 +180,7 @@ Business or government
 
 ### 6.2 Reporting
 
-- [ReportTab.jsx](/Users/izbaskanaldabergen/cityeye/frontend/src/tabs/ReportTab.jsx)
+- [ReportTab.jsx](/Users/izbaskanaldabergen/cityeye/components/tabs/ReportTab.jsx)
   - форма обращения;
   - Yandex geocoding для адреса;
   - upload фото в `reports-images`;
@@ -189,7 +189,7 @@ Business or government
 
 ### 6.3 Government operations
 
-- [Dashboard.jsx](/Users/izbaskanaldabergen/cityeye/frontend/src/tabs/Dashboard.jsx)
+- [Dashboard.jsx](/Users/izbaskanaldabergen/cityeye/components/tabs/Dashboard.jsx)
   - единый реестр;
   - route modal;
   - AI summary;
@@ -199,7 +199,7 @@ Business or government
 
 ### 6.4 Business operations
 
-- [BusinessDashboard.jsx](/Users/izbaskanaldabergen/cityeye/frontend/src/tabs/BusinessDashboard.jsx)
+- [BusinessDashboard.jsx](/Users/izbaskanaldabergen/cityeye/components/tabs/BusinessDashboard.jsx)
   - фильтрация собственных и assigned/shared cases;
   - KPI по статусам;
   - upload фото выполнения;
@@ -208,14 +208,14 @@ Business or government
 
 ### 6.5 Collaboration primitives
 
-- [reportCollaboration.js](/Users/izbaskanaldabergen/cityeye/frontend/src/lib/reportCollaboration.js)
+- [reportCollaboration.js](/Users/izbaskanaldabergen/cityeye/lib/client/reportCollaboration.js)
   - labels and style tokens;
   - route builders;
   - visibility rules;
   - timeline model;
   - partner comment builder.
 
-- [CollaborationWidgets.jsx](/Users/izbaskanaldabergen/cityeye/frontend/src/components/CollaborationWidgets.jsx)
+- [CollaborationWidgets.jsx](/Users/izbaskanaldabergen/cityeye/components/CollaborationWidgets.jsx)
   - reusable shared-case timeline;
   - reusable shared comment box.
 
@@ -259,7 +259,7 @@ Business or government
   - explicit demo source policy (`seed` / `auto` / `supabase`);
   - route-scoped list payloads и analytics source.
 
-- [reportStore.js](/Users/izbaskanaldabergen/cityeye/backend/src/reportStore.js)
+- [reportModel.js](/Users/izbaskanaldabergen/cityeye/lib/server/reportModel.js)
   - reusable normalization logic;
   - shared runtime constants and patchable fields.
 
