@@ -135,11 +135,17 @@ export const GET = withRouteInstrumentation('admin.metrics.GET', async function 
   try {
     auth = await requireAuthenticatedRequest(request);
   } catch (error) {
-    return NextResponse.json({ error: error.message || 'Authentication required' }, { status: error.statusCode || 401 });
+    return NextResponse.json(
+      { error: error.message || 'Authentication required' },
+      { status: error.statusCode || 401 },
+    );
   }
 
   if (auth.profile?.role !== 'government' || auth.profile?.status !== 'active') {
-    return NextResponse.json({ error: 'Admin access required', code: CODES.FORBIDDEN }, { status: 403 });
+    return NextResponse.json(
+      { error: 'Admin access required', code: CODES.FORBIDDEN },
+      { status: 403 },
+    );
   }
 
   try {
@@ -157,8 +163,10 @@ export const GET = withRouteInstrumentation('admin.metrics.GET', async function 
     const sinceIso = new Date(Date.now() - windowMs).toISOString();
     const supabase = createServerSupabaseClient({ authToken: auth.token });
 
-    const COLS_NEW = 'total_ms, classifier_source, ai_route, severity, prompt_tokens, completion_tokens, total_tokens, fallback_used, deadline_exceeded, error, error_meta, created_at';
-    const COLS_LEGACY = 'total_ms, classifier_source, ai_route, severity, prompt_tokens, completion_tokens, total_tokens, fallback_used, deadline_exceeded, error, created_at';
+    const COLS_NEW =
+      'total_ms, classifier_source, ai_route, severity, prompt_tokens, completion_tokens, total_tokens, fallback_used, deadline_exceeded, error, error_meta, created_at';
+    const COLS_LEGACY =
+      'total_ms, classifier_source, ai_route, severity, prompt_tokens, completion_tokens, total_tokens, fallback_used, deadline_exceeded, error, created_at';
 
     let { data, error } = await supabase
       .from('ai_pipeline_runs')
@@ -199,7 +207,8 @@ export const GET = withRouteInstrumentation('admin.metrics.GET', async function 
     });
   } catch (error) {
     const appError = toAppError(error, 'metrics query failed');
-    if (appError.statusCode >= 500) await captureError(error, { route: 'admin.metrics.GET' }).catch(() => {});
+    if (appError.statusCode >= 500)
+      await captureError(error, { route: 'admin.metrics.GET' }).catch(() => {});
     return NextResponse.json(appError.toJSON(), { status: appError.statusCode });
   }
 });

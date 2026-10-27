@@ -23,7 +23,10 @@
  */
 
 export class LLMTransportError extends Error {
-  constructor(message, { kind = 'unknown', status = null, retryAfterMs = null, cause = null } = {}) {
+  constructor(
+    message,
+    { kind = 'unknown', status = null, retryAfterMs = null, cause = null } = {},
+  ) {
     super(message);
     this.name = 'LLMTransportError';
     this.kind = kind;
@@ -40,7 +43,7 @@ export class LLMTransportError extends Error {
 
 const breakers = new Map(); // name → { failures, openUntil, lastError }
 
-const BREAKER_THRESHOLD = 4;       // consecutive transient failures
+const BREAKER_THRESHOLD = 4; // consecutive transient failures
 const BREAKER_COOLDOWN_MS = 30_000; // open period
 
 function breakerState(name) {
@@ -96,7 +99,10 @@ export function breakerSnapshot() {
 function withTimeout(promise, ms, label = 'request') {
   let timer;
   const timeout = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new LLMTransportError(`${label} timed out after ${ms}ms`, { kind: 'timeout' })), ms);
+    timer = setTimeout(
+      () => reject(new LLMTransportError(`${label} timed out after ${ms}ms`, { kind: 'timeout' })),
+      ms,
+    );
   });
   return Promise.race([promise.finally(() => clearTimeout(timer)), timeout]);
 }
@@ -107,9 +113,14 @@ function withTimeout(promise, ms, label = 'request') {
  */
 function composeAbortSignal(externalSignal, timeoutMs) {
   const ctrl = new AbortController();
-  const timer = timeoutMs > 0
-    ? setTimeout(() => ctrl.abort(new LLMTransportError(`timeout after ${timeoutMs}ms`, { kind: 'timeout' })), timeoutMs)
-    : null;
+  const timer =
+    timeoutMs > 0
+      ? setTimeout(
+          () =>
+            ctrl.abort(new LLMTransportError(`timeout after ${timeoutMs}ms`, { kind: 'timeout' })),
+          timeoutMs,
+        )
+      : null;
   let onAbort = null;
   if (externalSignal) {
     if (externalSignal.aborted) ctrl.abort(externalSignal.reason);
@@ -162,7 +173,14 @@ function parseRetryAfter(headerValue) {
  * @param {number} [opts.maxRetries]
  * @returns {Promise<Response>}     — caller handles response.json()
  */
-export async function transportFetch({ url, init, breaker, timeoutMs = 20000, maxRetries = 2, signal = null }) {
+export async function transportFetch({
+  url,
+  init,
+  breaker,
+  timeoutMs = 20000,
+  maxRetries = 2,
+  signal = null,
+}) {
   breakerCheck(breaker);
 
   let lastError = null;
@@ -183,7 +201,8 @@ export async function transportFetch({ url, init, breaker, timeoutMs = 20000, ma
       }
 
       const detail = await res.text().catch(() => '');
-      const retryAfterMs = kind === 'rate_limit' ? parseRetryAfter(res.headers.get('retry-after')) : null;
+      const retryAfterMs =
+        kind === 'rate_limit' ? parseRetryAfter(res.headers.get('retry-after')) : null;
       const err = new LLMTransportError(`${breaker} ${res.status}: ${detail.slice(0, 200)}`, {
         kind,
         status: res.status,
@@ -197,12 +216,15 @@ export async function transportFetch({ url, init, breaker, timeoutMs = 20000, ma
 
       lastError = err;
       const wait = retryAfterMs ?? backoff(attempt);
-      await new Promise(r => setTimeout(r, wait));
+      await new Promise((r) => setTimeout(r, wait));
     } catch (err) {
       composed.cleanup();
       // External abort: surface as client kind so we never retry it.
       if (signal?.aborted) {
-        const abortErr = new LLMTransportError('aborted by caller', { kind: 'client', cause: signal.reason });
+        const abortErr = new LLMTransportError('aborted by caller', {
+          kind: 'client',
+          cause: signal.reason,
+        });
         throw abortErr;
       }
       // Distinguish our own timeout (already an LLMTransportError) from a
@@ -211,9 +233,15 @@ export async function transportFetch({ url, init, breaker, timeoutMs = 20000, ma
       if (err instanceof LLMTransportError) {
         transportErr = err;
       } else if (err?.name === 'AbortError') {
-        transportErr = new LLMTransportError(`${breaker} timed out after ${timeoutMs}ms`, { kind: 'timeout', cause: err });
+        transportErr = new LLMTransportError(`${breaker} timed out after ${timeoutMs}ms`, {
+          kind: 'timeout',
+          cause: err,
+        });
       } else {
-        transportErr = new LLMTransportError(err?.message || 'fetch failed', { kind: 'network', cause: err });
+        transportErr = new LLMTransportError(err?.message || 'fetch failed', {
+          kind: 'network',
+          cause: err,
+        });
       }
 
       if (!transportErr.retryable || attempt === maxRetries) {
@@ -221,7 +249,7 @@ export async function transportFetch({ url, init, breaker, timeoutMs = 20000, ma
         throw transportErr;
       }
       lastError = transportErr;
-      await new Promise(r => setTimeout(r, backoff(attempt)));
+      await new Promise((r) => setTimeout(r, backoff(attempt)));
     }
   }
 

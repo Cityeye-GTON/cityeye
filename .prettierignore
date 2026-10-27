@@ -1,0 +1,9 @@
+node_modules
+.next
+dist
+.cloudflare
+.vinext
+package-lock.json
+public/sw.js
+*.md
+.playwright-mcp

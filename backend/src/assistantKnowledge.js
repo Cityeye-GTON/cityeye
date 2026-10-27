@@ -57,7 +57,8 @@ const DEPARTMENT_RULES = {
     districtLead: 'Дежурный районный координатор',
     escalation: 'Руководитель инфраструктурного блока района',
     defaultRoute: 'government',
-    routeReason: 'Проблемы освещения относятся к базовой городской инфраструктуре и ведутся акиматом.',
+    routeReason:
+      'Проблемы освещения относятся к базовой городской инфраструктуре и ведутся акиматом.',
   },
   utilities: {
     department: 'Контур коммунальной инфраструктуры',
@@ -73,7 +74,8 @@ const DEPARTMENT_RULES = {
     districtLead: 'Координатор районного благоустройства',
     escalation: 'Заместитель акима по благоустройству',
     defaultRoute: 'government',
-    routeReason: 'Озеленение и благоустройство в городской среде обычно находятся в ведении акимата.',
+    routeReason:
+      'Озеленение и благоустройство в городской среде обычно находятся в ведении акимата.',
   },
   waste: {
     department: 'Санитарный контур района',
@@ -89,7 +91,8 @@ const DEPARTMENT_RULES = {
     districtLead: 'Координатор мобильности района',
     escalation: 'Заместитель акима по транспортной инфраструктуре',
     defaultRoute: 'shared',
-    routeReason: 'Парковочные кейсы требуют проверки режима пространства и назначенного исполнителя.',
+    routeReason:
+      'Парковочные кейсы требуют проверки режима пространства и назначенного исполнителя.',
   },
   vandal: {
     department: 'Контур районного благоустройства',
@@ -97,7 +100,8 @@ const DEPARTMENT_RULES = {
     districtLead: 'Дежурный районного аппарата',
     escalation: 'Районный штаб реагирования',
     defaultRoute: 'shared',
-    routeReason: 'Повреждение среды часто требует участия владельца объекта и городской координации.',
+    routeReason:
+      'Повреждение среды часто требует участия владельца объекта и городской координации.',
   },
   other: {
     department: 'Дежурный triage-контур акимата',
@@ -119,7 +123,8 @@ function normalizeRole(value, fallback = 'government') {
   const source = toNonEmptyString(value)?.toLowerCase() || '';
   if (['government', 'business', 'shared'].includes(source)) return source;
   if (source.includes('аким')) return 'government';
-  if (source.includes('бизнес') || source.includes('company') || source.includes('private')) return 'business';
+  if (source.includes('бизнес') || source.includes('company') || source.includes('private'))
+    return 'business';
   if (source.includes('совмест') || source.includes('joint')) return 'shared';
   return fallback;
 }
@@ -164,9 +169,12 @@ function scoreReport(report = {}) {
   const priorityScore = Number(report.priority_score);
   const priority = Number.isFinite(priorityScore) ? priorityScore : severityWeight(report);
   const statusBonus =
-    report.status === 'new' ? 12
-      : report.status === 'waiting_partner' ? 18
-        : report.status === 'in_progress' ? 6
+    report.status === 'new'
+      ? 12
+      : report.status === 'waiting_partner'
+        ? 18
+        : report.status === 'in_progress'
+          ? 6
           : 0;
   const duplicateBonus = report.duplicate_likely ? 4 : 0;
   return priority + statusBonus + duplicateBonus;
@@ -222,7 +230,9 @@ function buildDepartment(report = {}, route) {
     return assignedOrg || 'Подрядчик / ТОО';
   }
   if (route === 'shared') {
-    return assignedOrg ? `${rule.department} + ${assignedOrg}` : `${rule.department} + подрядчик / ТОО`;
+    return assignedOrg
+      ? `${rule.department} + ${assignedOrg}`
+      : `${rule.department} + подрядчик / ТОО`;
   }
   return rule.department;
 }
@@ -254,7 +264,9 @@ function buildEscalationOwner(report = {}, route) {
     return assignedOrg ? `Координатор ${assignedOrg}` : 'Координатор подрядчика';
   }
   if (route === 'shared') {
-    return assignedOrg ? `${rule.districtLead} + ${assignedOrg}` : `${rule.districtLead} + подрядчик`;
+    return assignedOrg
+      ? `${rule.districtLead} + ${assignedOrg}`
+      : `${rule.districtLead} + подрядчик`;
   }
   return rule.escalation;
 }
@@ -291,7 +303,8 @@ function buildReasoning(report = {}, route, department, queue, slaTarget) {
 
 function buildNextActions(report = {}, route, department, queue, slaTarget) {
   const actions = [];
-  const title = toNonEmptyString(report.detected_issue_title) || toNonEmptyString(report.type) || 'кейс';
+  const title =
+    toNonEmptyString(report.detected_issue_title) || toNonEmptyString(report.type) || 'кейс';
 
   if (report.status === 'new') {
     actions.push(`Подтвердить маршрут исполнения для кейса "${title}".`);
@@ -347,10 +360,10 @@ function buildOversightFlags(report = {}, route) {
 
 function buildReportTitle(report = {}) {
   return (
-    toNonEmptyString(report.detected_issue_title)
-    || toNonEmptyString(report.title)
-    || TYPE_LABELS[normalizeProblemType(report.type ?? report.category)]
-    || 'городской кейс'
+    toNonEmptyString(report.detected_issue_title) ||
+    toNonEmptyString(report.title) ||
+    TYPE_LABELS[normalizeProblemType(report.type ?? report.category)] ||
+    'городской кейс'
   );
 }
 
@@ -380,7 +393,10 @@ export function buildReportGuidance(report = {}) {
     : buildEscalationOwner(report, route);
   const priorityScore = scoreReport(report);
   const title = buildReportTitle(report);
-  const confidence = normalizeConfidence(report.confidence_label, report.image_url || report.image ? 'high' : 'medium');
+  const confidence = normalizeConfidence(
+    report.confidence_label,
+    report.image_url || report.image ? 'high' : 'medium',
+  );
   const riskLevel = buildRiskLevel(report);
   const nextActions = buildNextActions(report, route, department, departmentQueue, slaTarget);
   const oversightFlags = buildOversightFlags(report, route);
@@ -403,18 +419,20 @@ export function buildReportGuidance(report = {}) {
     oversight_flags: oversightFlags,
     hotspots: [],
     spotlight_reports: [],
-    almaty_context: hasKbHit ? {
-      district: kb.district,
-      district_akim: kb.districtAkim,
-      district_phone: kb.districtPhone,
-      street_category: kb.streetCategory,
-      street_category_label: kb.streetCategoryLabel,
-      primary_department: kb.primaryDepartment,
-      primary_department_phone: kb.primaryDepartmentPhone,
-      sla_hours: kb.slaHours,
-      seasonal_context: kb.seasonalContext,
-      is_seasonally_hot: kb.isSeasonallyHot,
-    } : null,
+    almaty_context: hasKbHit
+      ? {
+          district: kb.district,
+          district_akim: kb.districtAkim,
+          district_phone: kb.districtPhone,
+          street_category: kb.streetCategory,
+          street_category_label: kb.streetCategoryLabel,
+          primary_department: kb.primaryDepartment,
+          primary_department_phone: kb.primaryDepartmentPhone,
+          sla_hours: kb.slaHours,
+          seasonal_context: kb.seasonalContext,
+          is_seasonally_hot: kb.isSeasonallyHot,
+        }
+      : null,
   };
 }
 
@@ -436,53 +454,83 @@ function buildOverviewSpotlight(report = {}) {
 
 export function buildOverviewGuidance(reports = [], filters = {}) {
   const scopedReports = Array.isArray(reports) ? reports : [];
-  const openReports = scopedReports.filter(report => isOpenStatus(report.status));
+  const openReports = scopedReports.filter((report) => isOpenStatus(report.status));
   const sorted = [...openReports].sort((left, right) => scoreReport(right) - scoreReport(left));
   const spotlightReports = sorted.slice(0, 3).map(buildOverviewSpotlight);
   const hotspots = buildHotspots(openReports);
 
-  const criticalOpen = openReports.filter(report => ['critical', 'high', 'КРИТИЧНО', 'ВЫСОКО'].includes(report.severity)).length;
-  const sharedWaiting = openReports.filter(report => inferRoute(report) === 'shared' && ['new', 'waiting_partner'].includes(report.status)).length;
-  const businessQueue = openReports.filter(report => inferRoute(report) === 'business').length;
-  const waitingPartner = openReports.filter(report => report.status === 'waiting_partner').length;
+  const criticalOpen = openReports.filter((report) =>
+    ['critical', 'high', 'КРИТИЧНО', 'ВЫСОКО'].includes(report.severity),
+  ).length;
+  const sharedWaiting = openReports.filter(
+    (report) =>
+      inferRoute(report) === 'shared' && ['new', 'waiting_partner'].includes(report.status),
+  ).length;
+  const businessQueue = openReports.filter((report) => inferRoute(report) === 'business').length;
+  const waitingPartner = openReports.filter((report) => report.status === 'waiting_partner').length;
   const unresolvedCount = openReports.length;
-  const missingCompletion = openReports.filter(report => report.status === 'resolved' && !toNonEmptyString(report.completion_image_url)).length;
+  const missingCompletion = openReports.filter(
+    (report) => report.status === 'resolved' && !toNonEmptyString(report.completion_image_url),
+  ).length;
 
   const nextActions = [];
-  if (criticalOpen > 0) nextActions.push(`Разобрать ${criticalOpen} кейсов высокого риска до конца смены.`);
-  if (sharedWaiting > 0) nextActions.push(`Снять зависание по ${sharedWaiting} shared-case с участием подрядчика.`);
-  if (businessQueue > 0) nextActions.push(`Проверить назначение исполнителя в ${businessQueue} кейсах подрядного контура.`);
+  if (criticalOpen > 0)
+    nextActions.push(`Разобрать ${criticalOpen} кейсов высокого риска до конца смены.`);
+  if (sharedWaiting > 0)
+    nextActions.push(`Снять зависание по ${sharedWaiting} shared-case с участием подрядчика.`);
+  if (businessQueue > 0)
+    nextActions.push(
+      `Проверить назначение исполнителя в ${businessQueue} кейсах подрядного контура.`,
+    );
   if (hotspots.length > 0) nextActions.push(`Усилить контроль по hotspot "${hotspots[0].label}".`);
-  if (nextActions.length === 0) nextActions.push('Поддерживать текущий темп исполнения и контролировать новые поступления.');
+  if (nextActions.length === 0)
+    nextActions.push('Поддерживать текущий темп исполнения и контролировать новые поступления.');
 
   const oversightFlags = [];
-  if (waitingPartner > 0) oversightFlags.push(`${waitingPartner} кейсов стоят в ожидании ответа партнёра.`);
-  if (missingCompletion > 0) oversightFlags.push(`${missingCompletion} закрытых кейсов требуют фото-подтверждения.`);
-  if (spotlightReports.length === 0) oversightFlags.push('Активных кейсов в выбранной выборке не найдено.');
+  if (waitingPartner > 0)
+    oversightFlags.push(`${waitingPartner} кейсов стоят в ожидании ответа партнёра.`);
+  if (missingCompletion > 0)
+    oversightFlags.push(`${missingCompletion} закрытых кейсов требуют фото-подтверждения.`);
+  if (spotlightReports.length === 0)
+    oversightFlags.push('Активных кейсов в выбранной выборке не найдено.');
 
   const riskLevel =
-    criticalOpen > 2 ? 'critical'
-      : criticalOpen > 0 || waitingPartner > 0 ? 'high'
-        : unresolvedCount > 0 ? 'medium'
+    criticalOpen > 2
+      ? 'critical'
+      : criticalOpen > 0 || waitingPartner > 0
+        ? 'high'
+        : unresolvedCount > 0
+          ? 'medium'
           : 'low';
 
   const filterSummary = [];
   if (filters.status && filters.status !== 'all') filterSummary.push(`статус: ${filters.status}`);
-  if (filters.severity && filters.severity !== 'all') filterSummary.push(`приоритет: ${filters.severity}`);
+  if (filters.severity && filters.severity !== 'all')
+    filterSummary.push(`приоритет: ${filters.severity}`);
   if (filters.search) filterSummary.push(`поиск: ${filters.search}`);
 
   return {
     mode: 'dashboard_overview',
-    executive_summary: filterSummary.length > 0
-      ? `В текущей выборке ${unresolvedCount} активных кейсов. ${criticalOpen} требуют приоритетной реакции, ${sharedWaiting} относятся к совместному контуру.`
-      : `Сегодня в контуре акимата ${unresolvedCount} активных кейсов. ${criticalOpen} требуют приоритетной реакции, ${sharedWaiting} нуждаются в координации с подрядчиком.`,
-    recommended_department: criticalOpen > 0 ? 'Дежурный triage-штаб и профильные городские контуры' : 'Операционный triage-стол акимата',
+    executive_summary:
+      filterSummary.length > 0
+        ? `В текущей выборке ${unresolvedCount} активных кейсов. ${criticalOpen} требуют приоритетной реакции, ${sharedWaiting} относятся к совместному контуру.`
+        : `Сегодня в контуре акимата ${unresolvedCount} активных кейсов. ${criticalOpen} требуют приоритетной реакции, ${sharedWaiting} нуждаются в координации с подрядчиком.`,
+    recommended_department:
+      criticalOpen > 0
+        ? 'Дежурный triage-штаб и профильные городские контуры'
+        : 'Операционный triage-стол акимата',
     recommended_route: null,
-    department_queue: sharedWaiting > 0 ? 'Диспетчерский контур shared-case' : 'Операционный triage-стол',
+    department_queue:
+      sharedWaiting > 0 ? 'Диспетчерский контур shared-case' : 'Операционный triage-стол',
     control_mode: 'Операционный контроль смены',
-    sla_target: criticalOpen > 0 ? 'Критичные кейсы должны быть распределены в текущую смену' : 'Новые кейсы должны быть распределены в течение 24 часов',
-    escalation_owner: criticalOpen > 0 ? 'Заместитель акима по инфраструктуре' : 'Дежурный руководитель смены',
-    reasoning: 'Ассистент агрегирует severity, status, shared-case поля и routing rules, чтобы подсветить кейсы, очереди и точки эскалации для акимата.',
+    sla_target:
+      criticalOpen > 0
+        ? 'Критичные кейсы должны быть распределены в текущую смену'
+        : 'Новые кейсы должны быть распределены в течение 24 часов',
+    escalation_owner:
+      criticalOpen > 0 ? 'Заместитель акима по инфраструктуре' : 'Дежурный руководитель смены',
+    reasoning:
+      'Ассистент агрегирует severity, status, shared-case поля и routing rules, чтобы подсветить кейсы, очереди и точки эскалации для акимата.',
     risk_level: riskLevel,
     priority_label: buildPriorityLabel(criticalOpen > 0 ? 88 : unresolvedCount > 0 ? 58 : 20),
     confidence_label: 'high',

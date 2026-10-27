@@ -3,12 +3,7 @@ const nextConfig = {
   reactStrictMode: true,
   // Opt these Node-only modules out of the server component bundler so
   // they load via require() at runtime instead of getting webpack'd.
-  serverExternalPackages: [
-    'langfuse',
-    '@anthropic-ai/sdk',
-    'pdfmake',
-    '@sentry/nextjs',
-  ],
+  serverExternalPackages: ['langfuse', '@anthropic-ai/sdk', 'pdfmake', '@sentry/nextjs'],
 };
 
 export default nextConfig;

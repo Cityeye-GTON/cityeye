@@ -65,7 +65,8 @@ async function main() {
   console.log('1. Creating dataset...');
   const dataset = await ragFetch('/api/v1/datasets', 'POST', {
     name: 'CityEye Knowledge Base',
-    description: 'Knowledge base for city infrastructure issue routing: departments, SLA, districts, shared-case protocol',
+    description:
+      'Knowledge base for city infrastructure issue routing: departments, SLA, districts, shared-case protocol',
     chunk_method: 'naive',
     parser_config: {
       chunk_token_num: 512,
@@ -83,7 +84,7 @@ async function main() {
   // 2. Upload documents
   console.log('2. Uploading documents...');
   const files = await readdir(KB_DIR);
-  const mdFiles = files.filter(f => f.endsWith('.md')).sort();
+  const mdFiles = files.filter((f) => f.endsWith('.md')).sort();
   const docIds = [];
 
   for (const file of mdFiles) {
@@ -91,7 +92,7 @@ async function main() {
     console.log(`   Uploading ${file} (${content.length} chars)...`);
     const result = await ragUpload(datasetId, file, content);
     if (result) {
-      const ids = Array.isArray(result) ? result.map(d => d.id) : [result.id];
+      const ids = Array.isArray(result) ? result.map((d) => d.id) : [result.id];
       docIds.push(...ids.filter(Boolean));
       console.log(`   OK: ${ids.length} document(s)`);
     }
@@ -113,7 +114,7 @@ async function main() {
   console.log(`\nDataset URL: ${RAGFLOW_API_URL} → dataset ${datasetId}`);
 }
 
-main().catch(err => {
+main().catch((err) => {
   console.error('Setup failed:', err);
   process.exit(1);
 });

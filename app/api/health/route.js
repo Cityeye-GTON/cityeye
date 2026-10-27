@@ -32,11 +32,12 @@ export async function GET(request) {
   const anthropicKey = process.env.ANTHROPIC_API_KEY;
 
   const analyzeProvider = alemKey ? 'alem' : anthropicKey ? 'anthropic' : 'mock';
-  const analyzeModel = analyzeProvider === 'alem'
-    ? (process.env.ALEM_MODEL || 'qwen3')
-    : analyzeProvider === 'anthropic'
-      ? (process.env.ANTHROPIC_MODEL || 'claude-3-5-haiku-latest')
-      : 'mock-triage';
+  const analyzeModel =
+    analyzeProvider === 'alem'
+      ? process.env.ALEM_MODEL || 'qwen3'
+      : analyzeProvider === 'anthropic'
+        ? process.env.ANTHROPIC_MODEL || 'claude-3-5-haiku-latest'
+        : 'mock-triage';
 
   const services = [
     serviceStatus(isConfigured(), 'llm (Qwen3 / Anthropic fallback)'),
@@ -47,10 +48,13 @@ export async function GET(request) {
     serviceStatus(hasFallback(), 'anthropic fallback'),
     serviceStatus(isRagConfigured(), 'ragflow (knowledge base)'),
     serviceStatus(Boolean(process.env.LANGFUSE_SECRET_KEY), 'langfuse (observability)'),
-    serviceStatus(Boolean(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL), 'supabase'),
+    serviceStatus(
+      Boolean(process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL),
+      'supabase',
+    ),
   ];
 
-  const configuredCount = services.filter(s => s.configured).length;
+  const configuredCount = services.filter((s) => s.configured).length;
   const totalServices = services.length;
 
   const pipeline = {
@@ -65,7 +69,9 @@ export async function GET(request) {
   // Circuit breaker state — surfaces if any upstream is currently
   // short-circuited because of recent failures.
   const breakers = breakerSnapshot();
-  const openBreakers = Object.entries(breakers).filter(([, s]) => s.open).map(([n]) => n);
+  const openBreakers = Object.entries(breakers)
+    .filter(([, s]) => s.open)
+    .map(([n]) => n);
 
   const result = {
     ok: openBreakers.length === 0,
@@ -95,7 +101,7 @@ export async function GET(request) {
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           return 'reachable';
-        })
+        }),
       );
     }
 
@@ -108,7 +114,7 @@ export async function GET(request) {
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           return 'reachable';
-        })
+        }),
       );
     }
 
@@ -120,20 +126,24 @@ export async function GET(request) {
           // Probe a real, read-only table request with the public key instead.
           const res = await fetch(`${sbUrl.replace(/\/$/, '')}/rest/v1/reports?select=id&limit=1`, {
             headers: {
-              apikey: process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
+              apikey:
+                process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '',
             },
             signal: AbortSignal.timeout(5000),
           });
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           return 'reachable';
-        })
+        }),
       );
     }
 
     // Pgvector dim sanity: a single bad migration that changes embedding
     // size silently breaks dedup + case-memory. We probe both the embedder
     // (real vector) and the reports table (stored vectors) and compare.
-    if (process.env.ALEM_EMBEDDER_API_KEY && (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)) {
+    if (
+      process.env.ALEM_EMBEDDER_API_KEY &&
+      (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL)
+    ) {
       checks.push(
         pingService('pgvector_dim', async () => {
           const vec = await getEmbedding('healthcheck');
@@ -153,15 +163,15 @@ export async function GET(request) {
           if (data?.embedding) {
             const stored = Array.isArray(data.embedding)
               ? data.embedding
-              : (typeof data.embedding === 'string'
-                  ? data.embedding.replace(/[\[\]]/g, '').split(',')
-                  : []);
+              : typeof data.embedding === 'string'
+                ? data.embedding.replace(/[\[\]]/g, '').split(',')
+                : [];
             if (stored.length && stored.length !== liveDim) {
               throw new Error(`stored dim ${stored.length} ≠ live ${liveDim}`);
             }
           }
           return `dim=${liveDim}`;
-        })
+        }),
       );
     }
 

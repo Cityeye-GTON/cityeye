@@ -20,17 +20,29 @@ export function Badge({ tone, dot = true, size = 'md', className = '', children 
 
 export function SeverityBadge({ value, size = 'md' }) {
   const tone = severityTone(value);
-  return <Badge tone={tone} size={size}>{tone.label}</Badge>;
+  return (
+    <Badge tone={tone} size={size}>
+      {tone.label}
+    </Badge>
+  );
 }
 
 export function StatusBadge({ value, size = 'md' }) {
   const tone = statusTone(value);
-  return <Badge tone={tone} size={size}>{tone.label}</Badge>;
+  return (
+    <Badge tone={tone} size={size}>
+      {tone.label}
+    </Badge>
+  );
 }
 
 export function RouteBadge({ value, size = 'md' }) {
   const tone = routeTone(value);
-  return <Badge tone={tone} size={size}>{tone.label}</Badge>;
+  return (
+    <Badge tone={tone} size={size}>
+      {tone.label}
+    </Badge>
+  );
 }
 
 export { normalizeSeverity, severityTone, statusTone, routeTone };

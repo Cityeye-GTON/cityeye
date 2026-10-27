@@ -32,7 +32,9 @@ const TYPE_COLORS = {
 };
 
 function toLower(value) {
-  return String(value ?? '').trim().toLowerCase();
+  return String(value ?? '')
+    .trim()
+    .toLowerCase();
 }
 
 function normalizeSeverityKey(value, status) {
@@ -49,11 +51,24 @@ function normalizeType(value) {
   const source = toLower(value);
   if (source.includes('road') || source.includes('яма') || source.includes('дорог')) return 'road';
   if (source.includes('light') || source.includes('осв')) return 'lighting';
-  if (source.includes('waste') || source.includes('мусор') || source.includes('trash') || source.includes('свалк')) return 'waste';
+  if (
+    source.includes('waste') ||
+    source.includes('мусор') ||
+    source.includes('trash') ||
+    source.includes('свалк')
+  )
+    return 'waste';
   if (source.includes('green') || source.includes('зелен')) return 'greenery';
-  if (source.includes('util') || source.includes('коммун') || source.includes('water') || source.includes('канализ')) return 'utilities';
+  if (
+    source.includes('util') ||
+    source.includes('коммун') ||
+    source.includes('water') ||
+    source.includes('канализ')
+  )
+    return 'utilities';
   if (source.includes('park') || source.includes('парков')) return 'parking';
-  if (source.includes('vandal') || source.includes('графф') || source.includes('ванд')) return 'vandal';
+  if (source.includes('vandal') || source.includes('графф') || source.includes('ванд'))
+    return 'vandal';
   return 'other';
 }
 
@@ -74,11 +89,13 @@ function toFiniteNumber(value) {
 }
 
 function hasValidGeoPoint(lat, lng) {
-  return lat != null
-    && lng != null
-    && Math.abs(lat) <= 90
-    && Math.abs(lng) <= 180
-    && !(lat === 0 && lng === 0);
+  return (
+    lat != null &&
+    lng != null &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
 }
 
 function clamp(value, min, max) {
@@ -87,19 +104,25 @@ function clamp(value, min, max) {
 
 function extractDistrict(address = '') {
   const lower = toLower(address);
-  return DISTRICT_HINTS.find(name => {
-    const base = toLower(name).replace('ский', '').replace('ский', '');
-    return lower.includes(base);
-  }) || null;
+  return (
+    DISTRICT_HINTS.find((name) => {
+      const base = toLower(name).replace('ский', '').replace('ский', '');
+      return lower.includes(base);
+    }) || null
+  );
 }
 
 function buildHeatWeight(report = {}) {
   const severity = normalizeSeverityKey(report.severity, report.status);
   const base =
-    severity === 'critical' ? 1.0
-      : severity === 'high' ? 0.7
-        : severity === 'medium' ? 0.45
-          : severity === 'low' ? 0.25
+    severity === 'critical'
+      ? 1.0
+      : severity === 'high'
+        ? 0.7
+        : severity === 'medium'
+          ? 0.45
+          : severity === 'low'
+            ? 0.25
             : 0;
 
   if (base === 0 || !isOpenStatus(report.status)) return 0;
@@ -128,15 +151,14 @@ function distanceMeters(left, right) {
   const lng2 = (rightLng * Math.PI) / 180;
   const dLat = lat2 - lat1;
   const dLng = lng2 - lng1;
-  const a = Math.sin(dLat / 2) ** 2
-    + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 export function buildGeoAnalytics(reports = []) {
   const geoHeatmapPoints = reports
-    .filter(report => isOpenStatus(report.status))
-    .map(report => {
+    .filter((report) => isOpenStatus(report.status))
+    .map((report) => {
       const lat = toFiniteNumber(report.lat);
       const lng = toFiniteNumber(report.lng);
       if (!hasValidGeoPoint(lat, lng)) return null;
@@ -156,7 +178,7 @@ export function buildGeoAnalytics(reports = []) {
         district: extractDistrict(report.address),
       };
     })
-    .filter(point => point && point.weight > 0);
+    .filter((point) => point && point.weight > 0);
 
   const sortedPoints = [...geoHeatmapPoints].sort((left, right) => right.weight - left.weight);
   const hotspots = [];
@@ -187,8 +209,10 @@ export function buildGeoAnalytics(reports = []) {
     }
 
     const totalWeight = closest.sum_weight + point.weight;
-    closest.center_lat = ((closest.center_lat * closest.sum_weight) + (point.lat * point.weight)) / totalWeight;
-    closest.center_lng = ((closest.center_lng * closest.sum_weight) + (point.lng * point.weight)) / totalWeight;
+    closest.center_lat =
+      (closest.center_lat * closest.sum_weight + point.lat * point.weight) / totalWeight;
+    closest.center_lng =
+      (closest.center_lng * closest.sum_weight + point.lng * point.weight) / totalWeight;
     closest.sum_weight = totalWeight;
     closest.count += 1;
     closest.route_counts[point.route] = (closest.route_counts[point.route] ?? 0) + 1;
@@ -199,16 +223,18 @@ export function buildGeoAnalytics(reports = []) {
   }
 
   const normalizedHotspots = hotspots
-    .filter(hotspot => hotspot.count >= 2 || hotspot.sum_weight >= 1.5)
+    .filter((hotspot) => hotspot.count >= 2 || hotspot.sum_weight >= 1.5)
     .sort((left, right) => right.sum_weight - left.sum_weight)
     .slice(0, 6)
     .map((hotspot, index) => {
-      const dominantDistrict = Object.entries(hotspot.districts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      const dominantDistrict =
+        Object.entries(hotspot.districts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
       const topTypes = Object.entries(hotspot.type_counts)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 2)
         .map(([type]) => TYPE_LABELS[type] ?? TYPE_LABELS.other);
-      const routeHint = Object.entries(hotspot.route_counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'government';
+      const routeHint =
+        Object.entries(hotspot.route_counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'government';
       const intensity = Number((hotspot.sum_weight / hotspot.count).toFixed(2));
 
       return {
@@ -221,8 +247,10 @@ export function buildGeoAnalytics(reports = []) {
         route_hint: routeHint,
         label: dominantDistrict ? `${dominantDistrict} район` : `Горячая зона ${index + 1}`,
         pressure_label:
-          intensity >= 0.9 ? 'Критическая нагрузка'
-            : intensity >= 0.65 ? 'Высокое давление'
+          intensity >= 0.9
+            ? 'Критическая нагрузка'
+            : intensity >= 0.65
+              ? 'Высокое давление'
               : 'Растущий поток',
         summary: `${hotspot.count} кейс(ов) · ${topTypes.join(' / ')}`,
       };
@@ -260,26 +288,43 @@ function buildTrend(reports = []) {
 
 export function buildAnalyticsOverview(reports = []) {
   const total = reports.length;
-  const openReports = reports.filter(report => isOpenStatus(report.status));
-  const resolvedReports = reports.filter(report => ['resolved', 'verified'].includes(toLower(report.status)));
-  const newCnt = reports.filter(report => toLower(report.status) === 'new').length;
-  const inProgCnt = reports.filter(report => ['triage', 'in_progress', 'waiting_partner'].includes(toLower(report.status))).length;
+  const openReports = reports.filter((report) => isOpenStatus(report.status));
+  const resolvedReports = reports.filter((report) =>
+    ['resolved', 'verified'].includes(toLower(report.status)),
+  );
+  const newCnt = reports.filter((report) => toLower(report.status) === 'new').length;
+  const inProgCnt = reports.filter((report) =>
+    ['triage', 'in_progress', 'waiting_partner'].includes(toLower(report.status)),
+  ).length;
   const resolvedCnt = resolvedReports.length;
-  const criticalCnt = reports.filter(report => normalizeSeverityKey(report.severity, report.status) === 'critical').length;
-  const waitingPartner = reports.filter(report => toLower(report.status) === 'waiting_partner').length;
-  const sharedOpen = openReports.filter(report => inferRoute(report) === 'shared').length;
+  const criticalCnt = reports.filter(
+    (report) => normalizeSeverityKey(report.severity, report.status) === 'critical',
+  ).length;
+  const waitingPartner = reports.filter(
+    (report) => toLower(report.status) === 'waiting_partner',
+  ).length;
+  const sharedOpen = openReports.filter((report) => inferRoute(report) === 'shared').length;
   const routeBreakdown = {
-    government: reports.filter(report => inferRoute(report) === 'government').length,
-    business: reports.filter(report => inferRoute(report) === 'business').length,
-    shared: reports.filter(report => inferRoute(report) === 'shared').length,
+    government: reports.filter((report) => inferRoute(report) === 'government').length,
+    business: reports.filter((report) => inferRoute(report) === 'business').length,
+    shared: reports.filter((report) => inferRoute(report) === 'shared').length,
   };
 
   const severityBreakdown = {
-    critical: reports.filter(report => normalizeSeverityKey(report.severity, report.status) === 'critical').length,
-    high: reports.filter(report => normalizeSeverityKey(report.severity, report.status) === 'high').length,
-    medium: reports.filter(report => normalizeSeverityKey(report.severity, report.status) === 'medium').length,
-    low: reports.filter(report => normalizeSeverityKey(report.severity, report.status) === 'low').length,
-    resolved: reports.filter(report => normalizeSeverityKey(report.severity, report.status) === 'resolved').length,
+    critical: reports.filter(
+      (report) => normalizeSeverityKey(report.severity, report.status) === 'critical',
+    ).length,
+    high: reports.filter(
+      (report) => normalizeSeverityKey(report.severity, report.status) === 'high',
+    ).length,
+    medium: reports.filter(
+      (report) => normalizeSeverityKey(report.severity, report.status) === 'medium',
+    ).length,
+    low: reports.filter((report) => normalizeSeverityKey(report.severity, report.status) === 'low')
+      .length,
+    resolved: reports.filter(
+      (report) => normalizeSeverityKey(report.severity, report.status) === 'resolved',
+    ).length,
   };
 
   const byType = new Map();
@@ -314,25 +359,35 @@ export function buildAnalyticsOverview(reports = []) {
 
   const typeBreakdown = [...byType.values()].sort((left, right) => right.total - left.total);
   const districtBreakdown = [...byDistrict.values()]
-    .filter(bucket => bucket.district !== 'Без района')
-    .map(bucket => ({
+    .filter((bucket) => bucket.district !== 'Без района')
+    .map((bucket) => ({
       ...bucket,
       score: bucket.total > 0 ? Math.round((bucket.resolved / bucket.total) * 100) : 0,
     }))
     .sort((left, right) => right.total - left.total);
 
-  const resolvedWithDates = resolvedReports.filter(report => report.created_at && report.updated_at);
-  const slaCompliant = resolvedWithDates.filter(report =>
-    ((new Date(report.updated_at).getTime() - new Date(report.created_at).getTime()) / 3600000) <= 72
+  const resolvedWithDates = resolvedReports.filter(
+    (report) => report.created_at && report.updated_at,
+  );
+  const slaCompliant = resolvedWithDates.filter(
+    (report) =>
+      (new Date(report.updated_at).getTime() - new Date(report.created_at).getTime()) / 3600000 <=
+      72,
   ).length;
-  const avgResolveHours = resolvedWithDates.length > 0
-    ? Math.round(resolvedWithDates.reduce((sum, report) => (
-      sum + ((new Date(report.updated_at).getTime() - new Date(report.created_at).getTime()) / 3600000)
-    ), 0) / resolvedWithDates.length)
-    : 0;
-  const slaPercent = resolvedWithDates.length > 0
-    ? Math.round((slaCompliant / resolvedWithDates.length) * 100)
-    : 0;
+  const avgResolveHours =
+    resolvedWithDates.length > 0
+      ? Math.round(
+          resolvedWithDates.reduce(
+            (sum, report) =>
+              sum +
+              (new Date(report.updated_at).getTime() - new Date(report.created_at).getTime()) /
+                3600000,
+            0,
+          ) / resolvedWithDates.length,
+        )
+      : 0;
+  const slaPercent =
+    resolvedWithDates.length > 0 ? Math.round((slaCompliant / resolvedWithDates.length) * 100) : 0;
 
   const geo = buildGeoAnalytics(reports);
 

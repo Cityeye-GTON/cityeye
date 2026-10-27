@@ -79,5 +79,11 @@ export const NO_BUDGET = {
   exceeded: () => false,
   exceededBy: () => false,
   skip: () => {},
-  snapshot: () => ({ total_ms: null, elapsed_ms: 0, remaining_ms: null, exceeded: false, skipped: [] }),
+  snapshot: () => ({
+    total_ms: null,
+    elapsed_ms: 0,
+    remaining_ms: null,
+    exceeded: false,
+    skipped: [],
+  }),
 };

@@ -16,24 +16,24 @@
 const ALEM_BASE = 'https://llm.alem.ai/v1';
 
 // Per-service API keys
-const KEY_LLM      = () => process.env.ALEM_API_KEY || '';
-const KEY_OCR      = () => process.env.ALEM_OCR_API_KEY || '';
+const KEY_LLM = () => process.env.ALEM_API_KEY || '';
+const KEY_OCR = () => process.env.ALEM_OCR_API_KEY || '';
 const KEY_EMBEDDER = () => process.env.ALEM_EMBEDDER_API_KEY || '';
 const KEY_RERANKER = () => process.env.ALEM_RERANKER_API_KEY || '';
-const KEY_STT      = () => process.env.ALEM_STT_API_KEY || '';
+const KEY_STT = () => process.env.ALEM_STT_API_KEY || '';
 
 // Model names (confirmed from Alem docs)
-const MODEL_LLM      = () => process.env.ALEM_MODEL || 'qwen3';
-const MODEL_OCR      = () => process.env.ALEM_OCR_MODEL || 'deepseek-ocr';
+const MODEL_LLM = () => process.env.ALEM_MODEL || 'qwen3';
+const MODEL_OCR = () => process.env.ALEM_OCR_MODEL || 'deepseek-ocr';
 const MODEL_EMBEDDER = () => process.env.ALEM_EMBEDDER_MODEL || 'text-1024';
 const MODEL_RERANKER = () => process.env.ALEM_RERANKER_MODEL || 'reranker';
-const MODEL_STT      = () => process.env.ALEM_STT_MODEL || 'speech-to-text-kk';
+const MODEL_STT = () => process.env.ALEM_STT_MODEL || 'speech-to-text-kk';
 
 const TIMEOUT_MS = () => Number(process.env.ALEM_TIMEOUT_MS) || 20000;
 const MAX_RETRIES = () => Number(process.env.ALEM_MAX_RETRIES) || 1;
 
 // Anthropic fallback for chat completions
-const KEY_ANTHROPIC  = () => process.env.ANTHROPIC_API_KEY || '';
+const KEY_ANTHROPIC = () => process.env.ANTHROPIC_API_KEY || '';
 const MODEL_ANTHROPIC = () => process.env.ANTHROPIC_MODEL || 'claude-3-5-haiku-latest';
 
 /* ------------------------------------------------------------------ */
@@ -82,7 +82,11 @@ async function anthropicFallbackDetailed({ system, user, maxTokens = 3000, signa
     signal,
   });
 
-  const text = data?.content?.filter(b => b.type === 'text').map(b => b.text).join('\n') || '';
+  const text =
+    data?.content
+      ?.filter((b) => b.type === 'text')
+      .map((b) => b.text)
+      .join('\n') || '';
   return {
     text,
     provider: 'anthropic',
@@ -152,7 +156,11 @@ async function alemFetchForm(path, apiKey, formData, timeoutMs, breaker) {
 export async function chatCompletion({ system, user, model, onUsage, signal }) {
   const detailed = await chatCompletionDetailed({ system, user, model, signal });
   if (onUsage) {
-    try { onUsage(detailed); } catch { /* observer must not break the call */ }
+    try {
+      onUsage(detailed);
+    } catch {
+      /* observer must not break the call */
+    }
   }
   return detailed.text;
 }
@@ -168,13 +176,20 @@ export async function chatCompletionDetailed({ system, user, model, signal = nul
   messages.push({ role: 'user', content: user });
 
   try {
-    const data = await alemFetch('/chat/completions', KEY_LLM(), {
-      model: model || MODEL_LLM(),
-      messages,
-      max_tokens: 3000,
-      temperature: 0.2,
-      enable_thinking: false,
-    }, undefined, 'alem.chat', signal);
+    const data = await alemFetch(
+      '/chat/completions',
+      KEY_LLM(),
+      {
+        model: model || MODEL_LLM(),
+        messages,
+        max_tokens: 3000,
+        temperature: 0.2,
+        enable_thinking: false,
+      },
+      undefined,
+      'alem.chat',
+      signal,
+    );
     const msg = data?.choices?.[0]?.message;
     const text = msg?.content || msg?.reasoning_content || '';
     return {
@@ -201,7 +216,8 @@ function pickUsage(raw) {
   return {
     prompt_tokens: Number(raw.prompt_tokens ?? raw.input_tokens ?? 0) || 0,
     completion_tokens: Number(raw.completion_tokens ?? raw.output_tokens ?? 0) || 0,
-    total_tokens: Number(raw.total_tokens ?? ((raw.prompt_tokens ?? 0) + (raw.completion_tokens ?? 0))) || 0,
+    total_tokens:
+      Number(raw.total_tokens ?? (raw.prompt_tokens ?? 0) + (raw.completion_tokens ?? 0)) || 0,
   };
 }
 
@@ -215,14 +231,21 @@ const EMBED_CACHE_TTL = 10 * 60 * 1000; // 10 min
 const _embedCache = new Map();
 
 function _embedCacheKey(text) {
-  return String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 500);
+  return String(text ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .slice(0, 500);
 }
 
 function _getFromEmbedCache(text) {
   const key = _embedCacheKey(text);
   const entry = _embedCache.get(key);
   if (!entry) return null;
-  if (Date.now() > entry.exp) { _embedCache.delete(key); return null; }
+  if (Date.now() > entry.exp) {
+    _embedCache.delete(key);
+    return null;
+  }
   return entry.vec;
 }
 
@@ -242,8 +265,8 @@ const _embedInflight = new Map();
 
 async function dedupedEmbeddingFetch(texts) {
   const inflightKeys = texts.map(_embedCacheKey);
-  const need = [];           // unique keys not currently in flight
-  const needTexts = [];      // matching original text for each `need` entry
+  const need = []; // unique keys not currently in flight
+  const needTexts = []; // matching original text for each `need` entry
   const seen = new Set();
 
   for (let i = 0; i < texts.length; i++) {
@@ -256,23 +279,29 @@ async function dedupedEmbeddingFetch(texts) {
 
   if (needTexts.length > 0) {
     const batchPromise = (async () => {
-      const data = await alemFetch('/embeddings', KEY_EMBEDDER(), {
-        model: MODEL_EMBEDDER(),
-        input: needTexts,
-      }, undefined, 'alem.embeddings');
-      return (data?.data || []).map(d => d.embedding || []);
+      const data = await alemFetch(
+        '/embeddings',
+        KEY_EMBEDDER(),
+        {
+          model: MODEL_EMBEDDER(),
+          input: needTexts,
+        },
+        undefined,
+        'alem.embeddings',
+      );
+      return (data?.data || []).map((d) => d.embedding || []);
     })();
 
     // Each unique key gets a slice of the same batch promise.
     need.forEach((k, idx) => {
-      const promise = batchPromise.then(vecs => vecs[idx] || []);
+      const promise = batchPromise.then((vecs) => vecs[idx] || []);
       promise.finally(() => _embedInflight.delete(k));
       _embedInflight.set(k, promise);
     });
   }
 
   // Resolve every requested text via its in-flight promise.
-  return Promise.all(inflightKeys.map(k => _embedInflight.get(k) ?? Promise.resolve([])));
+  return Promise.all(inflightKeys.map((k) => _embedInflight.get(k) ?? Promise.resolve([])));
 }
 
 /**
@@ -333,12 +362,18 @@ export async function getEmbedding(text) {
  * @returns {Promise<Array<{ index: number, relevance_score: number }>>}
  */
 export async function rerank({ query, documents, topN }) {
-  const data = await alemFetch('/rerank', KEY_RERANKER(), {
-    model: MODEL_RERANKER(),
-    query,
-    documents,
-    top_n: topN ?? documents.length,
-  }, undefined, 'alem.rerank');
+  const data = await alemFetch(
+    '/rerank',
+    KEY_RERANKER(),
+    {
+      model: MODEL_RERANKER(),
+      query,
+      documents,
+      top_n: topN ?? documents.length,
+    },
+    undefined,
+    'alem.rerank',
+  );
   return data?.results || [];
 }
 
@@ -355,22 +390,26 @@ export async function rerank({ query, documents, topN }) {
  * @returns {Promise<{ text: string, vision_type: string|null, vision_severity: string|null, vision_description: string }>}
  */
 export async function ocrImage(imageUrl) {
-  if (!imageUrl) return { text: '', vision_type: null, vision_severity: null, vision_description: '' };
+  if (!imageUrl)
+    return { text: '', vision_type: null, vision_severity: null, vision_description: '' };
 
-  const data = await alemFetch('/chat/completions', KEY_OCR(), {
-    model: MODEL_OCR(),
-    temperature: 0,
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'image_url',
-            image_url: { url: imageUrl },
-          },
-          {
-            type: 'text',
-            text: `/no_think
+  const data = await alemFetch(
+    '/chat/completions',
+    KEY_OCR(),
+    {
+      model: MODEL_OCR(),
+      temperature: 0,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image_url',
+              image_url: { url: imageUrl },
+            },
+            {
+              type: 'text',
+              text: `/no_think
 Ты анализируешь фото городской проблемы в Алматы. Верни ТОЛЬКО JSON:
 
 {"description":"что видишь на фото (2-3 предложения, на русском)","text_on_signs":"текст на табличках/вывесках если есть","problem_type":"road|lighting|waste|greenery|utilities|parking|vandal|other|none","severity_hint":"critical|high|medium|low|unknown","damage_visible":true/false}
@@ -392,12 +431,15 @@ severity_hint:
 - medium = заметная проблема, но не срочная
 - low = косметический дефект
 - unknown = невозможно определить`,
-          },
-        ],
-      },
-    ],
-    max_tokens: 600,
-  }, undefined, 'alem.ocr');
+            },
+          ],
+        },
+      ],
+      max_tokens: 600,
+    },
+    undefined,
+    'alem.ocr',
+  );
 
   const raw = data?.choices?.[0]?.message?.content || '';
 
@@ -406,15 +448,28 @@ severity_hint:
   if (jsonMatch) {
     try {
       const parsed = JSON.parse(jsonMatch[0]);
-      const validTypes = ['road', 'lighting', 'waste', 'greenery', 'utilities', 'parking', 'vandal', 'other'];
+      const validTypes = [
+        'road',
+        'lighting',
+        'waste',
+        'greenery',
+        'utilities',
+        'parking',
+        'vandal',
+        'other',
+      ];
       const validSeverities = ['critical', 'high', 'medium', 'low'];
       return {
         text: [parsed.description, parsed.text_on_signs].filter(Boolean).join(' | '),
         vision_type: validTypes.includes(parsed.problem_type) ? parsed.problem_type : null,
-        vision_severity: validSeverities.includes(parsed.severity_hint) ? parsed.severity_hint : null,
+        vision_severity: validSeverities.includes(parsed.severity_hint)
+          ? parsed.severity_hint
+          : null,
         vision_description: parsed.description || '',
       };
-    } catch { /* fall through to plain text */ }
+    } catch {
+      /* fall through to plain text */
+    }
   }
 
   // Fallback: treat entire response as plain description
@@ -436,7 +491,9 @@ export async function speechToText(audioBuffer, filename = 'audio.webm') {
   form.append('file', new Blob([audioBuffer]), filename);
   form.append('model', MODEL_STT());
 
-  return alemFetchForm('/audio/transcriptions', KEY_STT(), form, undefined, 'alem.stt').then(d => d?.text || '');
+  return alemFetchForm('/audio/transcriptions', KEY_STT(), form, undefined, 'alem.stt').then(
+    (d) => d?.text || '',
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -489,7 +546,7 @@ export function computePriorityScore({
     {
       name: 'recency',
       value: minutesSinceCreation < 60 ? 1.0 : minutesSinceCreation < 360 ? 0.6 : 0.3,
-      weight: 0.10,
+      weight: 0.1,
     },
     {
       name: 'geo_signal',
@@ -498,7 +555,9 @@ export function computePriorityScore({
     },
   ];
 
-  factors.forEach(f => { f.contribution = +(f.value * f.weight).toFixed(4); });
+  factors.forEach((f) => {
+    f.contribution = +(f.value * f.weight).toFixed(4);
+  });
   const raw = factors.reduce((sum, f) => sum + f.contribution, 0);
   const score = Math.round(Math.min(100, Math.max(0, raw * 100)));
 
@@ -520,21 +579,29 @@ export function computePriorityScore({
  */
 export async function verifyCompletion(beforeUrl, afterUrl, context = {}) {
   if (!beforeUrl || !afterUrl) {
-    return { verdict: 'NO_PHOTOS', confidence: 0, reasoning: 'Нет фото для сравнения', changes_detected: '' };
+    return {
+      verdict: 'NO_PHOTOS',
+      confidence: 0,
+      reasoning: 'Нет фото для сравнения',
+      changes_detected: '',
+    };
   }
 
-  const data = await alemFetch('/chat/completions', KEY_OCR(), {
-    model: MODEL_OCR(),
-    temperature: 0,
-    messages: [
-      {
-        role: 'user',
-        content: [
-          { type: 'image_url', image_url: { url: beforeUrl } },
-          { type: 'image_url', image_url: { url: afterUrl } },
-          {
-            type: 'text',
-            text: `/no_think
+  const data = await alemFetch(
+    '/chat/completions',
+    KEY_OCR(),
+    {
+      model: MODEL_OCR(),
+      temperature: 0,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: beforeUrl } },
+            { type: 'image_url', image_url: { url: afterUrl } },
+            {
+              type: 'text',
+              text: `/no_think
 Ты проверяешь качество ремонта городской инфраструктуры в Алматы.
 Первое фото — проблема (ДО ремонта). Второе фото — результат (ПОСЛЕ ремонта).
 ${context.type ? `Тип проблемы: ${context.type}.` : ''}
@@ -554,17 +621,25 @@ ${context.description ? `Описание: ${context.description}` : ''}
 - ДО: сломанный фонарь. ПОСЛЕ: фото другого фонаря днём → {"verdict":"SUSPICIOUS","confidence":35,"reasoning":"Невозможно определить — фото сделано днём, другой ракурс.","changes_detected":"Ракурс не совпадает, проверить ночью"}
 
 ТЕПЕРЬ СРАВНИ ДВА ФОТО:`,
-          },
-        ],
-      },
-    ],
-    max_tokens: 300,
-  }, 30000, 'alem.verify');
+            },
+          ],
+        },
+      ],
+      max_tokens: 300,
+    },
+    30000,
+    'alem.verify',
+  );
 
   const raw = data?.choices?.[0]?.message?.content || '';
   const match = raw.match(/\{[\s\S]*\}/);
   if (!match) {
-    return { verdict: 'SUSPICIOUS', confidence: 30, reasoning: 'AI не смог проанализировать фото', changes_detected: raw.slice(0, 200) };
+    return {
+      verdict: 'SUSPICIOUS',
+      confidence: 30,
+      reasoning: 'AI не смог проанализировать фото',
+      changes_detected: raw.slice(0, 200),
+    };
   }
 
   try {
@@ -577,7 +652,12 @@ ${context.description ? `Описание: ${context.description}` : ''}
       changes_detected: String(parsed.changes_detected || '').slice(0, 300),
     };
   } catch {
-    return { verdict: 'SUSPICIOUS', confidence: 30, reasoning: 'Ошибка парсинга ответа AI', changes_detected: '' };
+    return {
+      verdict: 'SUSPICIOUS',
+      confidence: 30,
+      reasoning: 'Ошибка парсинга ответа AI',
+      changes_detected: '',
+    };
   }
 }
 
@@ -585,7 +665,15 @@ ${context.description ? `Описание: ${context.description}` : ''}
 /*  Health checks                                                      */
 /* ------------------------------------------------------------------ */
 
-export function isConfigured()    { return Boolean(KEY_LLM()) || Boolean(KEY_ANTHROPIC()); }
-export function isOcrConfigured() { return Boolean(KEY_OCR()); }
-export function isSttConfigured() { return Boolean(KEY_STT()); }
-export function hasFallback()     { return Boolean(KEY_ANTHROPIC()); }
+export function isConfigured() {
+  return Boolean(KEY_LLM()) || Boolean(KEY_ANTHROPIC());
+}
+export function isOcrConfigured() {
+  return Boolean(KEY_OCR());
+}
+export function isSttConfigured() {
+  return Boolean(KEY_STT());
+}
+export function hasFallback() {
+  return Boolean(KEY_ANTHROPIC());
+}

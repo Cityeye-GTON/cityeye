@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { buildAnalyticsOverview } from '../../../../backend/src/analytics.js';
 import { readAnalyticsSource } from '../../../../lib/server/reportRepository.js';
-import { buildStatisticalPredictions, generateAiForecast } from '../../../../backend/src/predictions.js';
+import {
+  buildStatisticalPredictions,
+  generateAiForecast,
+} from '../../../../backend/src/predictions.js';
 import { generatePdfReport } from '../../../../backend/src/pdfReport.js';
 import { enforceRateLimit, rateLimitResponse } from '../../../../lib/server/rateLimit.js';
 import { captureError, withRouteInstrumentation } from '../../../../lib/server/observability.js';

@@ -21,10 +21,10 @@ const SEVERITY_ALIASES = {
   high: 'high',
   medium: 'medium',
   low: 'low',
-  'критично': 'critical',
-  'высоко': 'high',
-  'средне': 'medium',
-  'низко': 'low',
+  критично: 'critical',
+  высоко: 'high',
+  средне: 'medium',
+  низко: 'low',
 };
 
 export function normalizeSeverity(value) {
@@ -87,7 +87,16 @@ const CATEGORY_ALIASES = {
   other: 'other',
 };
 
-export const CATEGORY_ORDER = ['road', 'lighting', 'utilities', 'greenery', 'waste', 'parking', 'vandal', 'other'];
+export const CATEGORY_ORDER = [
+  'road',
+  'lighting',
+  'utilities',
+  'greenery',
+  'waste',
+  'parking',
+  'vandal',
+  'other',
+];
 
 export function normalizeCategory(value) {
   if (!value) return 'other';

@@ -17,7 +17,15 @@ import { chatCompletion, isConfigured } from './alemServices.js';
 /*  Helpers                                                            */
 /* ------------------------------------------------------------------ */
 
-const DAY_NAMES_RU = ['Воскресенье', 'Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота'];
+const DAY_NAMES_RU = [
+  'Воскресенье',
+  'Понедельник',
+  'Вторник',
+  'Среда',
+  'Четверг',
+  'Пятница',
+  'Суббота',
+];
 
 const TYPE_LABELS = {
   road: 'Дороги',
@@ -30,7 +38,11 @@ const TYPE_LABELS = {
   other: 'Другое',
 };
 
-function toLower(v) { return String(v ?? '').trim().toLowerCase(); }
+function toLower(v) {
+  return String(v ?? '')
+    .trim()
+    .toLowerCase();
+}
 
 function normalizeType(value) {
   const s = toLower(value);
@@ -38,23 +50,32 @@ function normalizeType(value) {
   if (s.includes('light') || s.includes('осв')) return 'lighting';
   if (s.includes('waste') || s.includes('мусор') || s.includes('свалк')) return 'waste';
   if (s.includes('green') || s.includes('зелен')) return 'greenery';
-  if (s.includes('util') || s.includes('коммун') || s.includes('water') || s.includes('канализ')) return 'utilities';
+  if (s.includes('util') || s.includes('коммун') || s.includes('water') || s.includes('канализ'))
+    return 'utilities';
   if (s.includes('park') || s.includes('парков')) return 'parking';
   if (s.includes('vandal') || s.includes('граффити') || s.includes('ванд')) return 'vandal';
   return 'other';
 }
 
 const DISTRICT_HINTS = [
-  'Медеуский', 'Бостандыкский', 'Алмалинский', 'Жетысуский',
-  'Ауэзовский', 'Турксибский', 'Алатауский', 'Наурызбайский',
+  'Медеуский',
+  'Бостандыкский',
+  'Алмалинский',
+  'Жетысуский',
+  'Ауэзовский',
+  'Турксибский',
+  'Алатауский',
+  'Наурызбайский',
 ];
 
 function extractDistrict(address = '') {
   const lower = toLower(address);
-  return DISTRICT_HINTS.find(n => {
-    const base = toLower(n).replace('ский', '').replace('ский', '');
-    return lower.includes(base);
-  }) || null;
+  return (
+    DISTRICT_HINTS.find((n) => {
+      const base = toLower(n).replace('ский', '').replace('ский', '');
+      return lower.includes(base);
+    }) || null
+  );
 }
 
 function daysBetween(d1, d2) {
@@ -85,7 +106,7 @@ function analyzeWeeklyPattern(reports) {
 
 function analyzeTypeTrends(reports) {
   const now = Date.now();
-  const recent = [];   // last 14 days
+  const recent = []; // last 14 days
   const previous = []; // 15-28 days ago
 
   for (const r of reports) {
@@ -113,7 +134,7 @@ function analyzeTypeTrends(reports) {
   for (const type of allTypes) {
     const curr = recentByType[type] || 0;
     const prev = prevByType[type] || 0;
-    const change = prev > 0 ? Math.round(((curr - prev) / prev) * 100) : (curr > 0 ? 100 : 0);
+    const change = prev > 0 ? Math.round(((curr - prev) / prev) * 100) : curr > 0 ? 100 : 0;
     let trend = 'stable';
     if (change > 20) trend = 'growing';
     else if (change < -20) trend = 'declining';
@@ -160,14 +181,11 @@ function analyzeDistrictRisk(reports) {
 
   return Object.entries(districtData)
     .map(([district, d]) => {
-      const avgAge = d.ages.length > 0
-        ? Math.round(d.ages.reduce((a, b) => a + b, 0) / d.ages.length)
-        : 0;
+      const avgAge =
+        d.ages.length > 0 ? Math.round(d.ages.reduce((a, b) => a + b, 0) / d.ages.length) : 0;
 
       // Risk score: weighted combination
-      const riskScore = Math.min(100, Math.round(
-        (d.open * 3) + (d.critical * 10) + (avgAge * 2)
-      ));
+      const riskScore = Math.min(100, Math.round(d.open * 3 + d.critical * 10 + avgAge * 2));
 
       return {
         district,
@@ -183,40 +201,46 @@ function analyzeDistrictRisk(reports) {
 }
 
 function analyzeResolutionVelocity(reports) {
-  const resolved = reports.filter(r =>
-    ['resolved', 'verified'].includes(toLower(r.status)) && r.created_at && r.updated_at
+  const resolved = reports.filter(
+    (r) => ['resolved', 'verified'].includes(toLower(r.status)) && r.created_at && r.updated_at,
   );
 
   if (resolved.length === 0) {
     return { avg_hours: 0, median_hours: 0, sla_72h_percent: 0, trend: 'no_data' };
   }
 
-  const hours = resolved.map(r =>
-    (new Date(r.updated_at).getTime() - new Date(r.created_at).getTime()) / 3600000
-  ).sort((a, b) => a - b);
+  const hours = resolved
+    .map((r) => (new Date(r.updated_at).getTime() - new Date(r.created_at).getTime()) / 3600000)
+    .sort((a, b) => a - b);
 
   const avg = Math.round(hours.reduce((a, b) => a + b, 0) / hours.length);
   const median = Math.round(hours[Math.floor(hours.length / 2)]);
-  const sla72 = Math.round((hours.filter(h => h <= 72).length / hours.length) * 100);
+  const sla72 = Math.round((hours.filter((h) => h <= 72).length / hours.length) * 100);
 
   // Compare recent vs older resolution speed
   const now = Date.now();
-  const recentResolved = resolved.filter(r =>
-    daysBetween(new Date(r.updated_at).getTime(), now) <= 14
+  const recentResolved = resolved.filter(
+    (r) => daysBetween(new Date(r.updated_at).getTime(), now) <= 14,
   );
-  const olderResolved = resolved.filter(r => {
+  const olderResolved = resolved.filter((r) => {
     const age = daysBetween(new Date(r.updated_at).getTime(), now);
     return age > 14 && age <= 28;
   });
 
   let velocityTrend = 'stable';
   if (recentResolved.length >= 3 && olderResolved.length >= 3) {
-    const recentAvg = recentResolved.reduce((sum, r) =>
-      sum + (new Date(r.updated_at).getTime() - new Date(r.created_at).getTime()) / 3600000, 0
-    ) / recentResolved.length;
-    const olderAvg = olderResolved.reduce((sum, r) =>
-      sum + (new Date(r.updated_at).getTime() - new Date(r.created_at).getTime()) / 3600000, 0
-    ) / olderResolved.length;
+    const recentAvg =
+      recentResolved.reduce(
+        (sum, r) =>
+          sum + (new Date(r.updated_at).getTime() - new Date(r.created_at).getTime()) / 3600000,
+        0,
+      ) / recentResolved.length;
+    const olderAvg =
+      olderResolved.reduce(
+        (sum, r) =>
+          sum + (new Date(r.updated_at).getTime() - new Date(r.created_at).getTime()) / 3600000,
+        0,
+      ) / olderResolved.length;
 
     if (recentAvg < olderAvg * 0.8) velocityTrend = 'improving';
     else if (recentAvg > olderAvg * 1.2) velocityTrend = 'slowing';
@@ -240,7 +264,8 @@ function buildSeasonalHints() {
     // March-May: spring thaw
     hints.push({
       factor: 'spring_thaw',
-      description: 'Весенний сход снега: ожидается рост обращений по дорогам (ямы, выбоины) и коммуникациям (прорывы труб)',
+      description:
+        'Весенний сход снега: ожидается рост обращений по дорогам (ямы, выбоины) и коммуникациям (прорывы труб)',
       affected_types: ['road', 'utilities'],
       risk_multiplier: 1.5,
     });
@@ -249,7 +274,8 @@ function buildSeasonalHints() {
     // June-August: summer heat
     hints.push({
       factor: 'summer_heat',
-      description: 'Летняя жара: рост обращений по озеленению (полив) и коммуникациям (водоснабжение)',
+      description:
+        'Летняя жара: рост обращений по озеленению (полив) и коммуникациям (водоснабжение)',
       affected_types: ['greenery', 'utilities'],
       risk_multiplier: 1.3,
     });
@@ -267,7 +293,8 @@ function buildSeasonalHints() {
     // November-February: winter
     hints.push({
       factor: 'winter_cold',
-      description: 'Зимний период: всплеск коммунальных аварий (отопление, трубы), проблемы с освещением',
+      description:
+        'Зимний период: всплеск коммунальных аварий (отопление, трубы), проблемы с освещением',
       affected_types: ['utilities', 'lighting'],
       risk_multiplier: 1.6,
     });
@@ -288,27 +315,23 @@ export function buildStatisticalPredictions(reports = []) {
   const seasonalHints = buildSeasonalHints();
 
   // Peak days
-  const peakDays = weeklyPattern
-    .filter(d => d.above_average)
-    .map(d => d.day);
+  const peakDays = weeklyPattern.filter((d) => d.above_average).map((d) => d.day);
 
   // Growing problem types
-  const growingTypes = typeTrends
-    .filter(t => t.trend === 'growing')
-    .map(t => t.label);
+  const growingTypes = typeTrends.filter((t) => t.trend === 'growing').map((t) => t.label);
 
   // High-risk districts
   const highRiskDistricts = districtRisk
-    .filter(d => d.risk_level === 'high')
-    .map(d => d.district);
+    .filter((d) => d.risk_level === 'high')
+    .map((d) => d.district);
 
   // Next week forecast: estimate based on trends
-  const recentWeekly = reports.filter(r => {
+  const recentWeekly = reports.filter((r) => {
     if (!r.created_at) return false;
     return daysBetween(new Date(r.created_at).getTime(), Date.now()) <= 7;
   }).length;
 
-  const prevWeekly = reports.filter(r => {
+  const prevWeekly = reports.filter((r) => {
     if (!r.created_at) return false;
     const age = daysBetween(new Date(r.created_at).getTime(), Date.now());
     return age > 7 && age <= 14;
@@ -362,14 +385,22 @@ export async function generateAiForecast(predictions) {
 - Районы высокого риска: ${summary.high_risk_districts.join(', ') || 'нет'}
 
 ТРЕНДЫ ПО ТИПАМ:
-${type_trends.slice(0, 6).map(t =>
-  `- ${t.label}: ${t.recent_count} (было ${t.previous_count}, ${t.change_percent > 0 ? '+' : ''}${t.change_percent}%) → ${t.trend}`
-).join('\n')}
+${type_trends
+  .slice(0, 6)
+  .map(
+    (t) =>
+      `- ${t.label}: ${t.recent_count} (было ${t.previous_count}, ${t.change_percent > 0 ? '+' : ''}${t.change_percent}%) → ${t.trend}`,
+  )
+  .join('\n')}
 
 РАЙОНЫ (топ-5 по риску):
-${district_risk.slice(0, 5).map(d =>
-  `- ${d.district}: ${d.open} открытых, ${d.critical} критических, средний возраст ${d.avg_open_age_days} дн., риск: ${d.risk_score}/100`
-).join('\n')}
+${district_risk
+  .slice(0, 5)
+  .map(
+    (d) =>
+      `- ${d.district}: ${d.open} открытых, ${d.critical} критических, средний возраст ${d.avg_open_age_days} дн., риск: ${d.risk_score}/100`,
+  )
+  .join('\n')}
 
 СКОРОСТЬ РЕШЕНИЯ:
 - Среднее время: ${resolution_velocity.avg_hours} ч
@@ -378,7 +409,7 @@ ${district_risk.slice(0, 5).map(d =>
 - Тренд: ${resolution_velocity.trend}
 
 СЕЗОННЫЕ ФАКТОРЫ:
-${seasonal_hints.map(h => `- ${h.description}`).join('\n') || '- нет активных факторов'}
+${seasonal_hints.map((h) => `- ${h.description}`).join('\n') || '- нет активных факторов'}
 `.trim();
 
   const systemPrompt = `Ты — AI-аналитик городской инфраструктуры Алматы в системе CityEye.
@@ -402,7 +433,7 @@ ${dataContext}
       return {
         narrative: String(parsed.narrative || '').slice(0, 1500),
         recommendations: Array.isArray(parsed.recommendations)
-          ? parsed.recommendations.map(r => String(r).slice(0, 300)).slice(0, 7)
+          ? parsed.recommendations.map((r) => String(r).slice(0, 300)).slice(0, 7)
           : [],
       };
     }
@@ -413,9 +444,13 @@ ${dataContext}
   // Fallback: rule-based narrative
   const parts = [];
   if (summary.weekly_change_percent > 10) {
-    parts.push(`Количество обращений растёт (+${summary.weekly_change_percent}%). Ожидается ~${summary.forecast_next_week} обращений на следующей неделе.`);
+    parts.push(
+      `Количество обращений растёт (+${summary.weekly_change_percent}%). Ожидается ~${summary.forecast_next_week} обращений на следующей неделе.`,
+    );
   } else if (summary.weekly_change_percent < -10) {
-    parts.push(`Количество обращений снижается (${summary.weekly_change_percent}%). Прогноз: ~${summary.forecast_next_week} на следующую неделю.`);
+    parts.push(
+      `Количество обращений снижается (${summary.weekly_change_percent}%). Прогноз: ~${summary.forecast_next_week} на следующую неделю.`,
+    );
   } else {
     parts.push(`Поток обращений стабилен (~${summary.forecast_next_week} на следующую неделю).`);
   }

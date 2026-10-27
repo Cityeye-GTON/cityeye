@@ -40,36 +40,39 @@ export function CityEyeProvider({ children }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [authError, setAuthError] = useState('');
 
-  const hydrateAuthenticatedUser = useCallback(async (authUser, { strictGovernment = false } = {}) => {
-    if (!authUser) {
-      const demoUser = readDemoUser();
-      setUser(demoUser);
-      setAuthError('');
-      return demoUser;
-    }
+  const hydrateAuthenticatedUser = useCallback(
+    async (authUser, { strictGovernment = false } = {}) => {
+      if (!authUser) {
+        const demoUser = readDemoUser();
+        setUser(demoUser);
+        setAuthError('');
+        return demoUser;
+      }
 
-    try {
-      const profileUser = await ensureProfileForAuthUser(authUser, strictGovernment
-        ? { preferredRole: 'government', strictGovernment: true }
-        : {}
-      );
-      setUser(profileUser);
-      setAuthError('');
-      return profileUser;
-    } catch (error) {
-      clearAuthTarget();
-      setUser(null);
-      setAuthError(error.message || 'Не удалось загрузить профиль.');
-      await supabase.auth.signOut().catch(() => {});
-      return null;
-    }
-  }, []);
+      try {
+        const profileUser = await ensureProfileForAuthUser(
+          authUser,
+          strictGovernment ? { preferredRole: 'government', strictGovernment: true } : {},
+        );
+        setUser(profileUser);
+        setAuthError('');
+        return profileUser;
+      } catch (error) {
+        clearAuthTarget();
+        setUser(null);
+        setAuthError(error.message || 'Не удалось загрузить профиль.');
+        await supabase.auth.signOut().catch(() => {});
+        return null;
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     let active = true;
     setAuthLoading(true);
 
-    const syncSession = async session => {
+    const syncSession = async (session) => {
       const strictGovernment = pathname === '/gov' || pathname === '/auth/gov';
       await hydrateAuthenticatedUser(session?.user ?? null, { strictGovernment });
       if (active) setAuthLoading(false);
@@ -117,36 +120,32 @@ export function CityEyeProvider({ children }) {
     router.push('/map');
   }, [router]);
 
-  const loginDemo = useCallback(async (demoUser, target = 'map') => {
-    clearAuthTarget();
-    setAuthError('');
-    writeDemoUser(demoUser);
-    await supabase.auth.signOut().catch(() => {});
-    setUser(demoUser);
-    router.push(resolveAuthTargetHref(target, demoUser));
-  }, [router]);
-
-  const value = useMemo(() => ({
-    user,
-    authLoading,
-    authError,
-    logout,
-    loginDemo,
-    canAccessGov: canAccessGov(user),
-    canAccessContractor: canAccessContractor(user),
-  }), [
-    authError,
-    authLoading,
-    loginDemo,
-    logout,
-    user,
-  ]);
-
-  return (
-    <CityEyeContext.Provider value={value}>
-      {children}
-    </CityEyeContext.Provider>
+  const loginDemo = useCallback(
+    async (demoUser, target = 'map') => {
+      clearAuthTarget();
+      setAuthError('');
+      writeDemoUser(demoUser);
+      await supabase.auth.signOut().catch(() => {});
+      setUser(demoUser);
+      router.push(resolveAuthTargetHref(target, demoUser));
+    },
+    [router],
   );
+
+  const value = useMemo(
+    () => ({
+      user,
+      authLoading,
+      authError,
+      logout,
+      loginDemo,
+      canAccessGov: canAccessGov(user),
+      canAccessContractor: canAccessContractor(user),
+    }),
+    [authError, authLoading, loginDemo, logout, user],
+  );
+
+  return <CityEyeContext.Provider value={value}>{children}</CityEyeContext.Provider>;
 }
 
 export function useCityEye() {

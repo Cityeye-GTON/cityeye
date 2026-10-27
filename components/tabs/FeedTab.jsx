@@ -12,7 +12,12 @@ import {
   RESPONSIBILITY_STYLE,
   isSharedCase,
 } from '../../lib/client/reportCollaboration';
-import { readFeedComments, readFeedLikes, writeFeedComments, writeFeedLikes } from '../../lib/client/feedSocial';
+import {
+  readFeedComments,
+  readFeedLikes,
+  writeFeedComments,
+  writeFeedLikes,
+} from '../../lib/client/feedSocial';
 
 const VIEW_TABS = [
   { id: 'reports', label: 'Обращения' },
@@ -39,18 +44,44 @@ const CATEGORY_META = {
 };
 
 const SEVERITY_META = {
-  critical: { label: 'Критично', color: '#dc2626', bg: 'rgba(220,38,38,0.08)', border: 'rgba(220,38,38,0.18)' },
-  high: { label: 'Высокий', color: '#d97706', bg: 'rgba(217,119,6,0.08)', border: 'rgba(217,119,6,0.18)' },
-  medium: { label: 'Средний', color: '#2563eb', bg: 'rgba(37,99,235,0.08)', border: 'rgba(37,99,235,0.18)' },
-  low: { label: 'Низкий', color: '#7c3aed', bg: 'rgba(124,58,237,0.08)', border: 'rgba(124,58,237,0.18)' },
-  resolved: { label: 'Решено', color: '#16a34a', bg: 'rgba(22,163,74,0.08)', border: 'rgba(22,163,74,0.18)' },
+  critical: {
+    label: 'Критично',
+    color: '#dc2626',
+    bg: 'rgba(220,38,38,0.08)',
+    border: 'rgba(220,38,38,0.18)',
+  },
+  high: {
+    label: 'Высокий',
+    color: '#d97706',
+    bg: 'rgba(217,119,6,0.08)',
+    border: 'rgba(217,119,6,0.18)',
+  },
+  medium: {
+    label: 'Средний',
+    color: '#2563eb',
+    bg: 'rgba(37,99,235,0.08)',
+    border: 'rgba(37,99,235,0.18)',
+  },
+  low: {
+    label: 'Низкий',
+    color: '#7c3aed',
+    bg: 'rgba(124,58,237,0.08)',
+    border: 'rgba(124,58,237,0.18)',
+  },
+  resolved: {
+    label: 'Решено',
+    color: '#16a34a',
+    bg: 'rgba(22,163,74,0.08)',
+    border: 'rgba(22,163,74,0.18)',
+  },
 };
 
 const NEWS_POSTS = [
   {
     id: 'news-1',
     title: 'Убрали 47 незаконных рекламных щитов',
-    content: 'За последние две недели демонтировали 47 незаконных рекламных конструкций вблизи школ и детских площадок. Работа продолжается в Медеуском и Ауэзовском районах.',
+    content:
+      'За последние две недели демонтировали 47 незаконных рекламных конструкций вблизи школ и детских площадок. Работа продолжается в Медеуском и Ауэзовском районах.',
     time: '2 часа назад',
     tags: ['законность', 'безопасность', 'Алматы'],
     metric: '47 объектов демонтировано',
@@ -59,7 +90,8 @@ const NEWS_POSTS = [
   {
     id: 'news-2',
     title: 'Отремонтировали 12 км дорог в Бостандыкском районе',
-    content: 'Через CityEye получили повторяющиеся сигналы по дорожным дефектам на Аль-Фараби и Достык. На основе этих данных ускорили ремонт и закрыли критические участки.',
+    content:
+      'Через CityEye получили повторяющиеся сигналы по дорожным дефектам на Аль-Фараби и Достык. На основе этих данных ускорили ремонт и закрыли критические участки.',
     time: '1 день назад',
     tags: ['дороги', 'ремонт', 'Бостандык'],
     metric: '89 дефектов устранено',
@@ -68,7 +100,8 @@ const NEWS_POSTS = [
   {
     id: 'news-3',
     title: 'Восстановили освещение в пяти микрорайонах',
-    content: 'После серии обращений через платформу заменили неработающие светильники и восстановили линии питания в зонах возле школ и остановок.',
+    content:
+      'После серии обращений через платформу заменили неработающие светильники и восстановили линии питания в зонах возле школ и остановок.',
     time: '3 дня назад',
     tags: ['освещение', 'безопасность'],
     metric: '34 фонаря восстановлено',
@@ -84,7 +117,8 @@ const MOCK_REPORTS = [
     severity: 'critical',
     status: 'new',
     address: 'пр. Достык 130',
-    ai_comment: 'Кафе заняло общественную парковку конусами и блокирует несколько машино-мест. Нужен выезд и демонтаж препятствий.',
+    ai_comment:
+      'Кафе заняло общественную парковку конусами и блокирует несколько машино-мест. Нужен выезд и демонтаж препятствий.',
     created_at: new Date(Date.now() - 35 * 60000).toISOString(),
   },
   {
@@ -94,7 +128,8 @@ const MOCK_REPORTS = [
     severity: 'critical',
     status: 'in_progress',
     address: 'ул. Байзакова 31',
-    ai_comment: 'Прорыв трубы затапливает проезжую часть. Бригада уже направлена на место, но движение всё ещё затруднено.',
+    ai_comment:
+      'Прорыв трубы затапливает проезжую часть. Бригада уже направлена на место, но движение всё ещё затруднено.',
     created_at: new Date(Date.now() - 2 * 3600000).toISOString(),
   },
   {
@@ -104,7 +139,8 @@ const MOCK_REPORTS = [
     severity: 'high',
     status: 'new',
     address: 'ул. Тимирязева 28',
-    ai_comment: 'Фонари возле школы не работают больше недели. Вечером участок остаётся неосвещённым.',
+    ai_comment:
+      'Фонари возле школы не работают больше недели. Вечером участок остаётся неосвещённым.',
     created_at: new Date(Date.now() - 8 * 3600000).toISOString(),
   },
 ];
@@ -134,7 +170,9 @@ function Ic({ n, size = 16, color = 'currentColor', fill = 'none' }) {
         <path d="M20 20l-3.5-3.5" />
       </>
     ),
-    heart: <path d="M20.8 4.7a5.4 5.4 0 0 0-7.6 0L12 5.9l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.5 1.2-1.2a5.4 5.4 0 0 0 0-7.6z" />,
+    heart: (
+      <path d="M20.8 4.7a5.4 5.4 0 0 0-7.6 0L12 5.9l-1.2-1.2a5.4 5.4 0 0 0-7.6 7.6l1.2 1.2L12 21l7.6-7.5 1.2-1.2a5.4 5.4 0 0 0 0-7.6z" />
+    ),
     msg: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
     share: (
       <>
@@ -192,12 +230,21 @@ function safeTimeAgo(dateStr) {
 
 function normalizeCategoryKey(value) {
   const source = String(value ?? '').toLowerCase();
-  if (source.includes('road') || source.includes('яма') || source.includes('дорог') || source.includes('park')) return 'road';
+  if (
+    source.includes('road') ||
+    source.includes('яма') ||
+    source.includes('дорог') ||
+    source.includes('park')
+  )
+    return 'road';
   if (source.includes('light') || source.includes('осв')) return 'lighting';
-  if (source.includes('waste') || source.includes('мусор') || source.includes('trash')) return 'waste';
+  if (source.includes('waste') || source.includes('мусор') || source.includes('trash'))
+    return 'waste';
   if (source.includes('green') || source.includes('зелен')) return 'greenery';
-  if (source.includes('util') || source.includes('коммун') || source.includes('water')) return 'utilities';
-  if (source.includes('vandal') || source.includes('графф') || source.includes('ванд')) return 'vandal';
+  if (source.includes('util') || source.includes('коммун') || source.includes('water'))
+    return 'utilities';
+  if (source.includes('vandal') || source.includes('графф') || source.includes('ванд'))
+    return 'vandal';
   return 'other';
 }
 
@@ -221,18 +268,23 @@ function hashCount(id, seed) {
 function buildViewer(user) {
   const role = user?.role || 'citizen';
   const name =
-    user?.name
-    || user?.full_name
-    || user?.organization_name
-    || (role === 'government' ? 'Сотрудник акимата' : role === 'business' ? 'Представитель подрядчика' : 'Житель Алматы');
+    user?.name ||
+    user?.full_name ||
+    user?.organization_name ||
+    (role === 'government'
+      ? 'Сотрудник акимата'
+      : role === 'business'
+        ? 'Представитель подрядчика'
+        : 'Житель Алматы');
 
-  const initials = String(name)
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0])
-    .join('')
-    .toUpperCase() || 'ГА';
+  const initials =
+    String(name)
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase() || 'ГА';
 
   return {
     name,
@@ -244,15 +296,20 @@ function buildViewer(user) {
 
 function filterReports(reports, statusFilter, typeFilter, query) {
   const q = query.trim().toLowerCase();
-  return reports.filter(report => {
+  return reports.filter((report) => {
     const severity = normalizeSeverityKey(report.severity, report.status);
     const category = normalizeCategoryKey(report.category ?? report.type);
     const shared = isSharedCase(report);
 
     if (statusFilter === 'urgent' && !['critical', 'high'].includes(severity)) return false;
-    if (statusFilter === 'in_progress' && !['in_progress', 'waiting_partner'].includes(report.status)) return false;
+    if (
+      statusFilter === 'in_progress' &&
+      !['in_progress', 'waiting_partner'].includes(report.status)
+    )
+      return false;
     if (statusFilter === 'shared' && !shared) return false;
-    if (statusFilter === 'resolved' && !['resolved', 'verified'].includes(report.status)) return false;
+    if (statusFilter === 'resolved' && !['resolved', 'verified'].includes(report.status))
+      return false;
     if (typeFilter !== 'all' && category !== typeFilter) return false;
 
     if (!q) return true;
@@ -291,12 +348,14 @@ function ThreadComposer({ draft, onDraftChange, onSubmit, submitLabel = 'Опу�
     <div className="glass-panel-matte mt-4 rounded-[22px] px-4 py-4 shadow-matte-md">
       <textarea
         value={draft}
-        onChange={event => onDraftChange(event.target.value)}
+        onChange={(event) => onDraftChange(event.target.value)}
         placeholder="Добавьте комментарий по кейсу…"
         className="min-h-[84px] w-full resize-none rounded-2xl border border-city-border bg-white/80 px-4 py-3 text-[14px] text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-slate-300"
       />
       <div className="mt-3 flex items-center justify-between gap-3">
-        <div className="text-[12px] text-slate-400">Комментарии сохраняются и остаются после обновления страницы.</div>
+        <div className="text-[12px] text-slate-400">
+          Комментарии сохраняются и остаются после обновления страницы.
+        </div>
         <button onClick={onSubmit} className="glass-button-primary px-4 py-2 text-[13px]">
           {submitLabel}
         </button>
@@ -316,15 +375,20 @@ function CommentList({ comments }) {
 
   return (
     <div className="space-y-3">
-      {comments.map(comment => (
-        <div key={comment.id} className="rounded-2xl border border-white/75 bg-white/74 px-4 py-3 shadow-[0_8px_18px_rgba(15,23,42,0.04)]">
+      {comments.map((comment) => (
+        <div
+          key={comment.id}
+          className="rounded-2xl border border-white/75 bg-white/74 px-4 py-3 shadow-[0_8px_18px_rgba(15,23,42,0.04)]"
+        >
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-[11px] font-bold text-slate-700">
               {comment.initials}
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <span className="truncate text-[13px] font-semibold text-slate-900">{comment.author_name}</span>
+                <span className="truncate text-[13px] font-semibold text-slate-900">
+                  {comment.author_name}
+                </span>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
                   {comment.author_role_label}
                 </span>
@@ -398,7 +462,11 @@ function ReportThread({
         <div className="flex w-11 flex-shrink-0 flex-col items-center">
           <div
             className="flex h-11 w-11 items-center justify-center rounded-full border text-[12px] font-bold shadow-[0_10px_22px_rgba(15,23,42,0.08)]"
-            style={{ borderColor: `${categoryMeta.color}33`, color: categoryMeta.color, background: `${categoryMeta.color}12` }}
+            style={{
+              borderColor: `${categoryMeta.color}33`,
+              color: categoryMeta.color,
+              background: `${categoryMeta.color}12`,
+            }}
           >
             {categoryMeta.initials}
           </div>
@@ -410,15 +478,23 @@ function ReportThread({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
                 <span className="font-semibold text-slate-900">{categoryMeta.label}</span>
-                <span>{reporterLabel}: {reporterName}</span>
+                <span>
+                  {reporterLabel}: {reporterName}
+                </span>
                 <span className="h-1 w-1 rounded-full bg-slate-300" />
                 <span>{safeTimeAgo(report.created_at)}</span>
               </div>
-              <div className="mt-1 text-[19px] font-semibold tracking-[-0.03em] text-slate-950">{title}</div>
+              <div className="mt-1 text-[19px] font-semibold tracking-[-0.03em] text-slate-950">
+                {title}
+              </div>
             </div>
             <div
               className="rounded-full border px-3 py-1 text-[11px] font-semibold"
-              style={{ background: severity.bg, borderColor: severity.border, color: severity.color }}
+              style={{
+                background: severity.bg,
+                borderColor: severity.border,
+                color: severity.color,
+              }}
             >
               {severity.label}
             </div>
@@ -427,7 +503,11 @@ function ReportThread({
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span
               className="rounded-full border px-3 py-1 text-[11px] font-semibold"
-              style={{ background: routeStyle.bg, borderColor: routeStyle.border, color: routeStyle.color }}
+              style={{
+                background: routeStyle.bg,
+                borderColor: routeStyle.border,
+                color: routeStyle.color,
+              }}
             >
               {routeLabel}
             </span>
@@ -442,25 +522,39 @@ function ReportThread({
           </div>
 
           <div className="mt-4 text-[15px] leading-7 text-slate-700">
-            {report.ai_comment || report.description || report.comment || 'Описание пока не добавлено.'}
+            {report.ai_comment ||
+              report.description ||
+              report.comment ||
+              'Описание пока не добавлено.'}
           </div>
 
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-slate-500">
-            <span>Источник: <span className="font-semibold text-slate-700">{reporterName}</span></span>
-            <span>Исполнитель: <span className="font-semibold text-slate-700">{assignedOrg || routeLabel}</span></span>
+            <span>
+              Источник: <span className="font-semibold text-slate-700">{reporterName}</span>
+            </span>
+            <span>
+              Исполнитель:{' '}
+              <span className="font-semibold text-slate-700">{assignedOrg || routeLabel}</span>
+            </span>
           </div>
 
           {beforeImage || afterImage ? (
-            <div className={`mt-4 grid gap-3 ${beforeImage && afterImage ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
+            <div
+              className={`mt-4 grid gap-3 ${beforeImage && afterImage ? 'sm:grid-cols-2' : 'grid-cols-1'}`}
+            >
               {beforeImage ? (
                 <div className="overflow-hidden rounded-[22px] border border-city-border bg-white/70">
-                  <div className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">До</div>
+                  <div className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                    До
+                  </div>
                   <img src={beforeImage} alt="До" className="mt-2 h-52 w-full object-cover" />
                 </div>
               ) : null}
               {afterImage ? (
                 <div className="overflow-hidden rounded-[22px] border border-emerald-200 bg-emerald-50/70">
-                  <div className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600">После</div>
+                  <div className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600">
+                    После
+                  </div>
                   <img src={afterImage} alt="После" className="mt-2 h-52 w-full object-cover" />
                 </div>
               ) : null}
@@ -486,7 +580,14 @@ function ReportThread({
             <ActionButton
               active={liked}
               onClick={onToggleLike}
-              icon={<Ic n="heart" size={16} color={liked ? '#ffffff' : '#94a3b8'} fill={liked ? '#ffffff' : 'none'} />}
+              icon={
+                <Ic
+                  n="heart"
+                  size={16}
+                  color={liked ? '#ffffff' : '#94a3b8'}
+                  fill={liked ? '#ffffff' : 'none'}
+                />
+              }
               label={liked ? `${baseLikes + 1}` : `${baseLikes}`}
             />
             <ActionButton
@@ -495,8 +596,16 @@ function ReportThread({
               icon={<Ic n="msg" size={16} color={commentsOpen ? '#ffffff' : '#94a3b8'} />}
               label={`${comments.length}`}
             />
-            <ActionButton onClick={onOpenMap} icon={<Ic n="pin" size={16} color="#94a3b8" />} label="На карте" />
-            <ActionButton onClick={onShare} icon={<Ic n="share" size={16} color="#94a3b8" />} label="Поделиться" />
+            <ActionButton
+              onClick={onOpenMap}
+              icon={<Ic n="pin" size={16} color="#94a3b8" />}
+              label="На карте"
+            />
+            <ActionButton
+              onClick={onShare}
+              icon={<Ic n="share" size={16} color="#94a3b8" />}
+              label="Поделиться"
+            />
           </div>
 
           <AnimatePresence initial={false}>
@@ -567,7 +676,9 @@ function NewsThread({
             <span className="h-1 w-1 rounded-full bg-slate-300" />
             <span>{post.time}</span>
           </div>
-          <div className="mt-1 text-[19px] font-semibold tracking-[-0.03em] text-slate-950">{post.title}</div>
+          <div className="mt-1 text-[19px] font-semibold tracking-[-0.03em] text-slate-950">
+            {post.title}
+          </div>
           <div className="mt-4 text-[15px] leading-7 text-slate-700">{post.content}</div>
 
           {post.metric ? (
@@ -578,8 +689,11 @@ function NewsThread({
           ) : null}
 
           <div className="mt-4 flex flex-wrap gap-2">
-            {post.tags.map(tag => (
-              <span key={tag} className="rounded-full bg-white/70 px-3 py-1 text-[12px] font-semibold text-slate-500">
+            {post.tags.map((tag) => (
+              <span
+                key={tag}
+                className="rounded-full bg-white/70 px-3 py-1 text-[12px] font-semibold text-slate-500"
+              >
                 #{tag}
               </span>
             ))}
@@ -589,7 +703,14 @@ function NewsThread({
             <ActionButton
               active={liked}
               onClick={onToggleLike}
-              icon={<Ic n="heart" size={16} color={liked ? '#ffffff' : '#94a3b8'} fill={liked ? '#ffffff' : 'none'} />}
+              icon={
+                <Ic
+                  n="heart"
+                  size={16}
+                  color={liked ? '#ffffff' : '#94a3b8'}
+                  fill={liked ? '#ffffff' : 'none'}
+                />
+              }
               label={liked ? `${(post.stats?.shares ?? 12) + 1}` : `${post.stats?.shares ?? 12}`}
             />
             <ActionButton
@@ -598,7 +719,11 @@ function NewsThread({
               icon={<Ic n="msg" size={16} color={commentsOpen ? '#ffffff' : '#94a3b8'} />}
               label={`${comments.length}`}
             />
-            <ActionButton onClick={onShare} icon={<Ic n="share" size={16} color="#94a3b8" />} label="Поделиться" />
+            <ActionButton
+              onClick={onShare}
+              icon={<Ic n="share" size={16} color="#94a3b8" />}
+              label="Поделиться"
+            />
           </div>
 
           <AnimatePresence initial={false}>
@@ -659,30 +784,35 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
 
   const feedReports = useMemo(() => {
     const base = reports.length > 0 ? reports : MOCK_REPORTS;
-    return [...base].sort((left, right) => new Date(right.created_at || 0).getTime() - new Date(left.created_at || 0).getTime());
+    return [...base].sort(
+      (left, right) =>
+        new Date(right.created_at || 0).getTime() - new Date(left.created_at || 0).getTime(),
+    );
   }, [reports]);
 
   const typeOptions = useMemo(() => {
-    const set = new Set(feedReports.map(report => normalizeCategoryKey(report.category ?? report.type)));
+    const set = new Set(
+      feedReports.map((report) => normalizeCategoryKey(report.category ?? report.type)),
+    );
     return ['all', ...set];
   }, [feedReports]);
 
   const filteredReports = useMemo(
     () => filterReports(feedReports, statusFilter, typeFilter, query),
-    [feedReports, statusFilter, typeFilter, query]
+    [feedReports, statusFilter, typeFilter, query],
   );
 
   const viewer = useMemo(() => buildViewer(user), [user]);
 
   function toggleLike(threadId) {
-    setLikesMap(current => ({
+    setLikesMap((current) => ({
       ...current,
       [threadId]: !current[threadId],
     }));
   }
 
   function toggleComments(threadId) {
-    setOpenComments(current => ({
+    setOpenComments((current) => ({
       ...current,
       [threadId]: !current[threadId],
     }));
@@ -702,18 +832,21 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
       created_at: new Date().toISOString(),
     };
 
-    setCommentsMap(current => ({
+    setCommentsMap((current) => ({
       ...current,
       [threadId]: [...(current[threadId] ?? []), nextComment],
     }));
-    setDrafts(current => ({ ...current, [threadId]: '' }));
-    setOpenComments(current => ({ ...current, [threadId]: true }));
+    setDrafts((current) => ({ ...current, [threadId]: '' }));
+    setOpenComments((current) => ({ ...current, [threadId]: true }));
     setToast('Комментарий добавлен');
   }
 
   async function handleShare(item, type) {
     const shareUrl = window.location.href;
-    const title = type === 'news' ? item.title : (item.detected_issue_title || item.title || 'Городская проблема');
+    const title =
+      type === 'news'
+        ? item.title
+        : item.detected_issue_title || item.title || 'Городская проблема';
 
     try {
       if (navigator.share) {
@@ -752,17 +885,26 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[28px] font-semibold tracking-[-0.05em] text-slate-950">Лента Алматы</h1>
+                <h1 className="text-[28px] font-semibold tracking-[-0.05em] text-slate-950">
+                  Лента Алматы
+                </h1>
                 <span className="glass-chip border-white/80 bg-white/75 px-3 py-1.5 text-[11px] font-semibold text-slate-500 shadow-none">
-                  {view === 'reports' ? `${filteredReports.length} кейсов` : `${NEWS_POSTS.length} публикации`}
+                  {view === 'reports'
+                    ? `${filteredReports.length} кейсов`
+                    : `${NEWS_POSTS.length} публикации`}
                 </span>
               </div>
               <div className="mt-1 text-[13px] text-slate-400">
-                {view === 'reports' ? 'Городские обращения, совместные кейсы и фотофиксация результата.' : 'Официальные обновления и отчёты по городу.'}
+                {view === 'reports'
+                  ? 'Городские обращения, совместные кейсы и фотофиксация результата.'
+                  : 'Официальные обновления и отчёты по городу.'}
               </div>
             </div>
             <div className="flex items-center gap-2 self-start lg:self-auto">
-              <button onClick={() => onTabChange?.('report')} className="glass-button-primary px-5 py-3 text-[14px]">
+              <button
+                onClick={() => onTabChange?.('report')}
+                className="glass-button-primary px-5 py-3 text-[14px]"
+              >
                 <span className="inline-flex items-center gap-2">
                   <Ic n="plus" size={16} color="#ffffff" />
                   Новое обращение
@@ -772,31 +914,35 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
           </div>
 
           <div className="flex flex-col gap-4 border-t border-white/70 pt-4">
-          <div className="flex flex-wrap gap-2">
-            {VIEW_TABS.map(tab => (
-              <FilterChip key={tab.id} active={view === tab.id} onClick={() => setView(tab.id)}>
-                {tab.label}
-              </FilterChip>
-            ))}
-          </div>
+            <div className="flex flex-wrap gap-2">
+              {VIEW_TABS.map((tab) => (
+                <FilterChip key={tab.id} active={view === tab.id} onClick={() => setView(tab.id)}>
+                  {tab.label}
+                </FilterChip>
+              ))}
+            </div>
 
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
               <div className="relative min-w-0 flex-1 max-w-[420px]">
                 <div className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2">
                   <Ic n="search" size={16} color="#94a3b8" />
+                </div>
+                <input
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  placeholder="Поиск по адресу, диагнозу или описанию"
+                  className="w-full rounded-full border border-white/75 bg-white/78 py-3 pl-11 pr-4 text-[14px] text-slate-700 outline-none backdrop-blur-xl placeholder:text-slate-400 focus:border-slate-300"
+                />
               </div>
-              <input
-                value={query}
-                onChange={event => setQuery(event.target.value)}
-                placeholder="Поиск по адресу, диагнозу или описанию"
-                className="w-full rounded-full border border-white/75 bg-white/78 py-3 pl-11 pr-4 text-[14px] text-slate-700 outline-none backdrop-blur-xl placeholder:text-slate-400 focus:border-slate-300"
-              />
-            </div>
 
               {view === 'reports' ? (
                 <div className="flex flex-wrap gap-2">
-                  {STATUS_FILTERS.map(item => (
-                    <FilterChip key={item.id} active={statusFilter === item.id} onClick={() => setStatusFilter(item.id)}>
+                  {STATUS_FILTERS.map((item) => (
+                    <FilterChip
+                      key={item.id}
+                      active={statusFilter === item.id}
+                      onClick={() => setStatusFilter(item.id)}
+                    >
                       {item.label}
                     </FilterChip>
                   ))}
@@ -806,7 +952,7 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
 
             {view === 'reports' ? (
               <div className="flex flex-wrap gap-2">
-                {typeOptions.map(type => {
+                {typeOptions.map((type) => {
                   const meta = CATEGORY_META[type] ?? CATEGORY_META.other;
                   return (
                     <button
@@ -820,7 +966,9 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
                     >
                       <span
                         className="h-2.5 w-2.5 rounded-full"
-                        style={{ background: typeFilter === type ? 'rgba(255,255,255,0.85)' : meta.color }}
+                        style={{
+                          background: typeFilter === type ? 'rgba(255,255,255,0.85)' : meta.color,
+                        }}
                       />
                       {type === 'all' ? 'Все типы' : meta.label}
                     </button>
@@ -839,13 +987,16 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
               <Ic n="spark" size={14} color="#64748b" />
               Лента пустая
             </div>
-            <h2 className="text-[22px] font-semibold tracking-[-0.03em] text-slate-950">Ничего не найдено по текущим фильтрам</h2>
+            <h2 className="text-[22px] font-semibold tracking-[-0.03em] text-slate-950">
+              Ничего не найдено по текущим фильтрам
+            </h2>
             <p className="mt-2 max-w-[440px] text-[14px] leading-6 text-slate-500">
-              Сбросьте часть фильтров или воспользуйтесь поиском, чтобы посмотреть больше обращений по городу.
+              Сбросьте часть фильтров или воспользуйтесь поиском, чтобы посмотреть больше обращений
+              по городу.
             </p>
           </div>
         ) : view === 'reports' ? (
-          filteredReports.map(report => {
+          filteredReports.map((report) => {
             const threadId = `report:${report.id}`;
             return (
               <ReportThread
@@ -858,7 +1009,9 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
                 draft={drafts[threadId] ?? ''}
                 onToggleLike={() => toggleLike(threadId)}
                 onToggleComments={() => toggleComments(threadId)}
-                onDraftChange={value => setDrafts(current => ({ ...current, [threadId]: value }))}
+                onDraftChange={(value) =>
+                  setDrafts((current) => ({ ...current, [threadId]: value }))
+                }
                 onSubmitComment={() => handleSubmitComment(threadId)}
                 onShare={() => handleShare(report, 'report')}
                 onOpenMap={() => handleOpenMap(report)}
@@ -866,7 +1019,7 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
             );
           })
         ) : (
-          NEWS_POSTS.map(post => {
+          NEWS_POSTS.map((post) => {
             const threadId = `news:${post.id}`;
             return (
               <NewsThread
@@ -879,7 +1032,9 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
                 draft={drafts[threadId] ?? ''}
                 onToggleLike={() => toggleLike(threadId)}
                 onToggleComments={() => toggleComments(threadId)}
-                onDraftChange={value => setDrafts(current => ({ ...current, [threadId]: value }))}
+                onDraftChange={(value) =>
+                  setDrafts((current) => ({ ...current, [threadId]: value }))
+                }
                 onSubmitComment={() => handleSubmitComment(threadId)}
                 onShare={() => handleShare(post, 'news')}
               />

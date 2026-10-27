@@ -21,7 +21,9 @@
  */
 
 export function caseMemoryEnabled() {
-  const raw = String(process.env.CASE_MEMORY_ENABLED ?? 'true').trim().toLowerCase();
+  const raw = String(process.env.CASE_MEMORY_ENABLED ?? 'true')
+    .trim()
+    .toLowerCase();
   return raw !== 'false' && raw !== '0';
 }
 
@@ -41,7 +43,7 @@ export async function fetchSimilarResolvedCases({
   embedding,
   type,
   topK = 5,
-  minSimilarity = 0.60,
+  minSimilarity = 0.6,
 }) {
   if (!supabase || !Array.isArray(embedding) || embedding.length === 0) return [];
   if (!type) return [];
@@ -84,7 +86,7 @@ function percentile(nums, p) {
 }
 
 function modeWithAgreement(values) {
-  const cleaned = values.map(v => (v == null ? null : String(v).trim())).filter(Boolean);
+  const cleaned = values.map((v) => (v == null ? null : String(v).trim())).filter(Boolean);
   if (cleaned.length === 0) return { value: null, agreement: 0, total: 0 };
 
   const counts = new Map();
@@ -140,14 +142,14 @@ export function summarizeCaseHistory(cases) {
   }
 
   const hours = rows
-    .map(r => Number(r.hours_to_close))
-    .filter(h => Number.isFinite(h) && h >= 0 && h <= 24 * 90); // ignore >90d outliers
+    .map((r) => Number(r.hours_to_close))
+    .filter((h) => Number.isFinite(h) && h >= 0 && h <= 24 * 90); // ignore >90d outliers
 
-  const dept = modeWithAgreement(rows.map(r => r.responsible_dept));
-  const org = modeWithAgreement(rows.map(r => r.assigned_org_name));
+  const dept = modeWithAgreement(rows.map((r) => r.responsible_dept));
+  const org = modeWithAgreement(rows.map((r) => r.assigned_org_name));
   const topSim = rows.reduce((m, r) => Math.max(m, Number(r.similarity) || 0), 0);
 
-  const examples = rows.slice(0, 3).map(r => ({
+  const examples = rows.slice(0, 3).map((r) => ({
     id: r.id,
     address: r.address || null,
     hours: Number(r.hours_to_close) || null,
@@ -177,10 +179,14 @@ export function formatCaseHistoryForPrompt(summary) {
   const parts = [];
   parts.push(`\n--- Исторические данные (${summary.count} похожих закрытых кейсов) ---`);
   if (summary.median_hours != null) {
-    parts.push(`Медианный фактический срок закрытия: ${summary.median_hours.toFixed(1)} ч (p75: ${summary.p75_hours?.toFixed(1) ?? '—'} ч)`);
+    parts.push(
+      `Медианный фактический срок закрытия: ${summary.median_hours.toFixed(1)} ч (p75: ${summary.p75_hours?.toFixed(1) ?? '—'} ч)`,
+    );
   }
   if (summary.dept_mode) {
-    parts.push(`Фактический исполнитель: ${summary.dept_mode} (согласие ${(summary.dept_agreement * 100).toFixed(0)}%)`);
+    parts.push(
+      `Фактический исполнитель: ${summary.dept_mode} (согласие ${(summary.dept_agreement * 100).toFixed(0)}%)`,
+    );
   }
   if (summary.org_mode && summary.org_agreement >= 0.5) {
     parts.push(`Фактический подрядчик: ${summary.org_mode}`);
@@ -213,11 +219,7 @@ export function deriveRoutingHints(summary, kbCtx) {
 
   // Override: only when agreement is high AND KB has generic fallback dept.
   // We do NOT silently overwrite a confident KB pick.
-  if (
-    summary.dept_mode
-    && summary.dept_agreement >= 0.7
-    && summary.count >= 4
-  ) {
+  if (summary.dept_mode && summary.dept_agreement >= 0.7 && summary.count >= 4) {
     const kbDept = String(kbCtx?.primaryDepartment || '').toLowerCase();
     const hist = summary.dept_mode.toLowerCase();
     if (!kbDept || !hist.includes(kbDept.slice(0, 6))) {
@@ -227,9 +229,9 @@ export function deriveRoutingHints(summary, kbCtx) {
 
   // Chronic backlog — actual fix time is 1.5× the normative SLA.
   if (
-    summary.median_hours != null
-    && kbCtx?.slaHours
-    && summary.median_hours > kbCtx.slaHours * 1.5
+    summary.median_hours != null &&
+    kbCtx?.slaHours &&
+    summary.median_hours > kbCtx.slaHours * 1.5
   ) {
     hints.chronic_backlog = true;
   }

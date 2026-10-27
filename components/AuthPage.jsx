@@ -58,10 +58,22 @@ const BRAND_FEATURES = [
 function GoogleIcon() {
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-      <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.23 1.25-.94 2.3-2 3.01l3.24 2.52c1.89-1.74 2.98-4.31 2.98-7.37 0-.7-.06-1.37-.18-2.02H12z" />
-      <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.61-2.43l-3.24-2.52c-.9.6-2.06.95-3.37.95-2.59 0-4.79-1.75-5.58-4.11H3.08v2.58A9.99 9.99 0 0012 22z" />
-      <path fill="#4A90E2" d="M6.42 13.89A5.99 5.99 0 016.1 12c0-.66.11-1.3.32-1.89V7.53H3.08A9.99 9.99 0 002 12c0 1.6.38 3.11 1.08 4.47l3.34-2.58z" />
-      <path fill="#FBBC05" d="M12 6a5.43 5.43 0 013.85 1.5l2.89-2.89C16.95 2.96 14.69 2 12 2a9.99 9.99 0 00-8.92 5.53l3.34 2.58C7.21 7.75 9.41 6 12 6z" />
+      <path
+        fill="#EA4335"
+        d="M12 10.2v3.9h5.5c-.23 1.25-.94 2.3-2 3.01l3.24 2.52c1.89-1.74 2.98-4.31 2.98-7.37 0-.7-.06-1.37-.18-2.02H12z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 22c2.7 0 4.96-.9 6.61-2.43l-3.24-2.52c-.9.6-2.06.95-3.37.95-2.59 0-4.79-1.75-5.58-4.11H3.08v2.58A9.99 9.99 0 0012 22z"
+      />
+      <path
+        fill="#4A90E2"
+        d="M6.42 13.89A5.99 5.99 0 016.1 12c0-.66.11-1.3.32-1.89V7.53H3.08A9.99 9.99 0 002 12c0 1.6.38 3.11 1.08 4.47l3.34-2.58z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M12 6a5.43 5.43 0 013.85 1.5l2.89-2.89C16.95 2.96 14.69 2 12 2a9.99 9.99 0 00-8.92 5.53l3.34 2.58C7.21 7.75 9.41 6 12 6z"
+      />
     </svg>
   );
 }
@@ -88,7 +100,9 @@ function RoleCard({ meta, active = false, onClick, badge }) {
       >
         <Icon size={18} />
       </span>
-      <div className={`mt-2 text-[13px] font-semibold ${active ? 'text-gov-700' : 'text-city-text'}`}>
+      <div
+        className={`mt-2 text-[13px] font-semibold ${active ? 'text-gov-700' : 'text-city-text'}`}
+      >
         {meta.label}
       </div>
       {badge}
@@ -99,7 +113,7 @@ function RoleCard({ meta, active = false, onClick, badge }) {
 function RoleSwitch({ role, onChange, onGov }) {
   return (
     <div className="grid grid-cols-3 gap-2">
-      {['citizen', 'business'].map(currentRole => (
+      {['citizen', 'business'].map((currentRole) => (
         <RoleCard
           key={currentRole}
           meta={ROLE_META[currentRole]}
@@ -156,12 +170,16 @@ function PendingApprovalCard({ user, onLogout, onClose }) {
           Заявка подрядчика отправлена
         </h2>
         <p className="mt-2 text-sm leading-6 text-city-muted">
-          Аккаунт <strong className="text-city-text">{user?.email}</strong> создан. Кабинет подрядчика откроется после смены статуса на <strong className="text-city-text">active</strong>.
+          Аккаунт <strong className="text-city-text">{user?.email}</strong> создан. Кабинет
+          подрядчика откроется после смены статуса на{' '}
+          <strong className="text-city-text">active</strong>.
         </p>
       </div>
 
       <div className="rounded-xl border border-city-border bg-city-surface2 p-4 text-sm leading-6 text-city-muted">
-        В текущем проекте contractor-профили проходят через <strong className="text-city-text">pending_approval</strong>. Пока можно вернуться к карте или выйти из сессии.
+        В текущем проекте contractor-профили проходят через{' '}
+        <strong className="text-city-text">pending_approval</strong>. Пока можно вернуться к карте
+        или выйти из сессии.
       </div>
 
       <div className="flex flex-wrap gap-3">
@@ -238,8 +256,8 @@ export default function AuthPage({
   const activeRole = view === 'gov' ? 'government' : selectedRole;
   const activeMeta = useMemo(() => ROLE_META[activeRole], [activeRole]);
   const demoEmailSet = useMemo(
-    () => new Set(Object.values(DEMO_PRESETS).map(preset => preset.email.toLowerCase())),
-    []
+    () => new Set(Object.values(DEMO_PRESETS).map((preset) => preset.email.toLowerCase())),
+    [],
   );
 
   function writeAuthTarget(target) {
@@ -273,7 +291,9 @@ export default function AuthPage({
 
   async function handleGoogleAuth() {
     if (!googleEnabled) {
-      setError('Google login выключен в текущем Supabase-проекте. Включите Google provider в Supabase Auth.');
+      setError(
+        'Google login выключен в текущем Supabase-проекте. Включите Google provider в Supabase Auth.',
+      );
       return;
     }
 
@@ -301,7 +321,10 @@ export default function AuthPage({
     if (!DEMO_AUTH_ENABLED) return;
     const demoUser = buildDemoUser(role);
     if (!demoUser) return;
-    onDemoLogin?.(demoUser, role === 'government' ? 'gov' : role === 'business' ? 'business' : 'map');
+    onDemoLogin?.(
+      demoUser,
+      role === 'government' ? 'gov' : role === 'business' ? 'business' : 'map',
+    );
   }
 
   async function handleCitizenOrBusinessSubmit(event) {
@@ -323,19 +346,20 @@ export default function AuthPage({
         return;
       }
 
-      const metadata = selectedRole === 'business'
-        ? {
-            requested_role: 'business',
-            organization_name: organizationName.trim(),
-            company_name: organizationName.trim(),
-            contact_person: contactPerson.trim(),
-            full_name: contactPerson.trim(),
-            district: district.trim(),
-          }
-        : {
-            requested_role: 'citizen',
-            full_name: fullName.trim(),
-          };
+      const metadata =
+        selectedRole === 'business'
+          ? {
+              requested_role: 'business',
+              organization_name: organizationName.trim(),
+              company_name: organizationName.trim(),
+              contact_person: contactPerson.trim(),
+              full_name: contactPerson.trim(),
+              district: district.trim(),
+            }
+          : {
+              requested_role: 'citizen',
+              full_name: fullName.trim(),
+            };
 
       const { data, error: authError } = await supabase.auth.signUp({
         email: email.trim().toLowerCase(),
@@ -352,10 +376,14 @@ export default function AuthPage({
         setNotice(
           emailConfirmationRequired
             ? 'Регистрация прошла. В текущем Supabase-проекте нужно подтвердить email, только после этого вход станет активным.'
-            : 'Аккаунт создан. Войдите с указанными реквизитами.'
+            : 'Аккаунт создан. Войдите с указанными реквизитами.',
         );
       } else {
-        setNotice(selectedRole === 'business' ? 'Заявка подрядчика отправлена на подтверждение.' : 'Аккаунт создан. Подключаем сессию…');
+        setNotice(
+          selectedRole === 'business'
+            ? 'Заявка подрядчика отправлена на подтверждение.'
+            : 'Аккаунт создан. Подключаем сессию…',
+        );
       }
     } catch (authError) {
       writeAuthTarget(null);
@@ -403,7 +431,9 @@ export default function AuthPage({
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
-          style={{ background: 'radial-gradient(ellipse at top, rgba(255,255,255,0.08), transparent 55%)' }}
+          style={{
+            background: 'radial-gradient(ellipse at top, rgba(255,255,255,0.08), transparent 55%)',
+          }}
         />
 
         <motion.div
@@ -426,7 +456,7 @@ export default function AuthPage({
             </p>
 
             <ul className="mt-10 grid gap-6">
-              {BRAND_FEATURES.map(feature => {
+              {BRAND_FEATURES.map((feature) => {
                 const Icon = feature.icon;
                 return (
                   <li key={feature.title} className="flex items-start gap-4">
@@ -458,7 +488,9 @@ export default function AuthPage({
             <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gov-600 text-white shadow-matte">
               <MapPin size={24} />
             </span>
-            <span className="mt-3 text-2xl font-extrabold tracking-tight text-city-text">CityEye</span>
+            <span className="mt-3 text-2xl font-extrabold tracking-tight text-city-text">
+              CityEye
+            </span>
             <span className="mt-2 h-0.5 w-10 bg-gov-gold" />
           </div>
 
@@ -481,7 +513,11 @@ export default function AuthPage({
                 {view === 'gov' ? 'Gov auth' : 'Государственная платформа'}
               </div>
               <h1 className="mt-2 text-[24px] font-bold tracking-tight text-city-text">
-                {view === 'gov' ? 'Вход для акимата' : formMode === 'sign-up' ? 'Регистрация' : 'Вход в систему'}
+                {view === 'gov'
+                  ? 'Вход для акимата'
+                  : formMode === 'sign-up'
+                    ? 'Регистрация'
+                    : 'Вход в систему'}
               </h1>
               <div className="mt-3 h-0.5 w-10 bg-gov-gold" />
               <p className="mt-3 text-sm leading-6 text-city-muted">
@@ -498,7 +534,7 @@ export default function AuthPage({
                 {view !== 'gov' ? (
                   <>
                     <div className="grid grid-cols-2 gap-1 rounded-xl border border-city-border bg-city-surface2 p-1">
-                      {['sign-in', 'sign-up'].map(mode => (
+                      {['sign-in', 'sign-up'].map((mode) => (
                         <button
                           key={mode}
                           type="button"
@@ -516,7 +552,7 @@ export default function AuthPage({
 
                     <RoleSwitch
                       role={selectedRole}
-                      onChange={role => {
+                      onChange={(role) => {
                         setSelectedRole(role);
                         onRoleChange?.(role);
                       }}
@@ -532,14 +568,17 @@ export default function AuthPage({
                         <KeyRound size={15} />
                       </span>
                       <div className="min-w-0">
-                        <div className="text-sm font-semibold text-city-text">Быстрый demo-доступ</div>
+                        <div className="text-sm font-semibold text-city-text">
+                          Быстрый demo-доступ
+                        </div>
                         <div className="mt-0.5 text-xs leading-5 text-city-muted">
-                          Для защиты доступны быстрые входы по ролям. Живые роли лежат в `profiles`, а пароли Supabase для demo email не заведены.
+                          Для защиты доступны быстрые входы по ролям. Живые роли лежат в `profiles`,
+                          а пароли Supabase для demo email не заведены.
                         </div>
                       </div>
                     </div>
                     <div className="mt-3 grid gap-2 sm:grid-cols-3">
-                      {Object.values(DEMO_PRESETS).map(preset => (
+                      {Object.values(DEMO_PRESETS).map((preset) => (
                         <div key={preset.role} className="grid gap-1">
                           <Button
                             type="button"
@@ -550,7 +589,9 @@ export default function AuthPage({
                           >
                             {preset.label}
                           </Button>
-                          <div className="truncate text-center text-[11px] text-city-subtle">{preset.email}</div>
+                          <div className="truncate text-center text-[11px] text-city-subtle">
+                            {preset.email}
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -558,16 +599,22 @@ export default function AuthPage({
                 ) : null}
 
                 <div className="rounded-xl border border-city-border bg-city-surface2 p-3.5 text-[13px] leading-6 text-city-muted">
-                  <span className="font-semibold text-city-text">Supabase:</span>{' '}
-                  Google <strong className="text-city-text">{googleEnabled ? 'on' : 'off'}</strong>, email confirmation <strong className="text-city-text">{emailConfirmationRequired ? 'on' : 'off'}</strong>
+                  <span className="font-semibold text-city-text">Supabase:</span> Google{' '}
+                  <strong className="text-city-text">{googleEnabled ? 'on' : 'off'}</strong>, email
+                  confirmation{' '}
+                  <strong className="text-city-text">
+                    {emailConfirmationRequired ? 'on' : 'off'}
+                  </strong>
                 </div>
 
-                {(error || externalError || notice) ? (
-                  <div className={`rounded-xl border px-4 py-3 text-sm ${
-                    error || externalError
-                      ? 'border-rose-200 bg-rose-50 text-rose-700'
-                      : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                  }`}>
+                {error || externalError || notice ? (
+                  <div
+                    className={`rounded-xl border px-4 py-3 text-sm ${
+                      error || externalError
+                        ? 'border-rose-200 bg-rose-50 text-rose-700'
+                        : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    }`}
+                  >
                     {error || externalError || notice}
                   </div>
                 ) : null}
@@ -579,7 +626,7 @@ export default function AuthPage({
                       icon={Mail}
                       type="email"
                       value={email}
-                      onChange={event => setEmail(event.target.value)}
+                      onChange={(event) => setEmail(event.target.value)}
                       placeholder="gov@cityeye.kz"
                       autoComplete="email"
                     />
@@ -588,7 +635,7 @@ export default function AuthPage({
                       icon={ShieldCheck}
                       type="password"
                       value={password}
-                      onChange={event => setPassword(event.target.value)}
+                      onChange={(event) => setPassword(event.target.value)}
                       placeholder="Введите пароль"
                       autoComplete="current-password"
                     />
@@ -625,7 +672,7 @@ export default function AuthPage({
                         label="Ваше имя"
                         icon={UserRound}
                         value={fullName}
-                        onChange={event => setFullName(event.target.value)}
+                        onChange={(event) => setFullName(event.target.value)}
                         placeholder="Имя и фамилия"
                         autoComplete="name"
                       />
@@ -637,7 +684,7 @@ export default function AuthPage({
                           label="Название компании"
                           icon={Building2}
                           value={organizationName}
-                          onChange={event => setOrganizationName(event.target.value)}
+                          onChange={(event) => setOrganizationName(event.target.value)}
                           placeholder="Название компании"
                           autoComplete="organization"
                         />
@@ -645,7 +692,7 @@ export default function AuthPage({
                           label="Контактное лицо"
                           icon={UserRound}
                           value={contactPerson}
-                          onChange={event => setContactPerson(event.target.value)}
+                          onChange={(event) => setContactPerson(event.target.value)}
                           placeholder="Имя ответственного"
                           autoComplete="name"
                         />
@@ -653,7 +700,7 @@ export default function AuthPage({
                           label="Район"
                           icon={ShieldCheck}
                           value={district}
-                          onChange={event => setDistrict(event.target.value)}
+                          onChange={(event) => setDistrict(event.target.value)}
                           placeholder="Алматы"
                           autoComplete="address-level2"
                         />
@@ -665,7 +712,7 @@ export default function AuthPage({
                       icon={Mail}
                       type="email"
                       value={email}
-                      onChange={event => setEmail(event.target.value)}
+                      onChange={(event) => setEmail(event.target.value)}
                       placeholder="you@cityeye.kz"
                       autoComplete="email"
                     />
@@ -674,7 +721,7 @@ export default function AuthPage({
                       icon={ShieldCheck}
                       type="password"
                       value={password}
-                      onChange={event => setPassword(event.target.value)}
+                      onChange={(event) => setPassword(event.target.value)}
                       placeholder="Введите пароль"
                       autoComplete={formMode === 'sign-up' ? 'new-password' : 'current-password'}
                     />

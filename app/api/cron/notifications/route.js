@@ -27,7 +27,7 @@ export async function GET(request) {
     console.error('[cron/notifications] failed:', error);
     return NextResponse.json(
       { ok: false, error: error.message || 'delivery failed' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

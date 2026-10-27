@@ -81,8 +81,11 @@ function formatDate(date = new Date()) {
 function formatDateTime(date = new Date()) {
   const d = date instanceof Date ? date : new Date(date);
   return d.toLocaleString('ru-RU', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
@@ -136,7 +139,11 @@ export async function generatePdfReport({ analytics, predictions, aiForecast }) 
         [
           { text: String(a.total ?? 0), style: 'bigNumber', alignment: 'center' },
           { text: String(a.open ?? 0), style: 'bigNumber', alignment: 'center' },
-          { text: String(a.resolvedCnt ?? a.resolved ?? 0), style: 'bigNumber', alignment: 'center' },
+          {
+            text: String(a.resolvedCnt ?? a.resolved ?? 0),
+            style: 'bigNumber',
+            alignment: 'center',
+          },
           { text: `${a.slaPercent ?? 0}%`, style: 'bigNumber', alignment: 'center' },
         ],
       ],
@@ -175,7 +182,7 @@ export async function generatePdfReport({ analytics, predictions, aiForecast }) 
   if (typeBreakdown.length > 0) {
     content.push({ text: '2. РАСПРЕДЕЛЕНИЕ ПО ТИПАМ', style: 'sectionHeader' });
 
-    const typeRows = typeBreakdown.map(t => [
+    const typeRows = typeBreakdown.map((t) => [
       t.label || TYPE_LABELS[t.type] || t.type,
       String(t.total ?? 0),
       String(t.open ?? 0),
@@ -211,11 +218,7 @@ export async function generatePdfReport({ analytics, predictions, aiForecast }) 
     const total = a.total || 1;
     const sevRows = Object.entries(sevBreakdown)
       .filter(([, count]) => count > 0)
-      .map(([key, count]) => [
-        SEVERITY_LABELS[key] || key,
-        String(count),
-        pct(count, total),
-      ]);
+      .map(([key, count]) => [SEVERITY_LABELS[key] || key, String(count), pct(count, total)]);
 
     content.push({
       table: {
@@ -240,7 +243,7 @@ export async function generatePdfReport({ analytics, predictions, aiForecast }) 
   if (districtBreakdown.length > 0) {
     content.push({ text: '4. РЕЙТИНГ РАЙОНОВ', style: 'sectionHeader' });
 
-    const distRows = districtBreakdown.map(d => [
+    const distRows = districtBreakdown.map((d) => [
       d.district,
       String(d.total ?? 0),
       String(d.open ?? 0),
@@ -286,13 +289,25 @@ export async function generatePdfReport({ analytics, predictions, aiForecast }) 
             { text: 'Скорость решения', style: 'tableHeader' },
           ],
           [
-            { text: `~${summary.forecast_next_week ?? '?'} обращений`, alignment: 'center', bold: true },
+            {
+              text: `~${summary.forecast_next_week ?? '?'} обращений`,
+              alignment: 'center',
+              bold: true,
+            },
             {
               text: `${(summary.weekly_change_percent ?? 0) > 0 ? '+' : ''}${summary.weekly_change_percent ?? 0}%`,
               alignment: 'center',
               bold: true,
             },
-            { text: velocity.trend === 'improving' ? 'Ускоряется' : velocity.trend === 'slowing' ? 'Замедляется' : 'Стабильна', alignment: 'center' },
+            {
+              text:
+                velocity.trend === 'improving'
+                  ? 'Ускоряется'
+                  : velocity.trend === 'slowing'
+                    ? 'Замедляется'
+                    : 'Стабильна',
+              alignment: 'center',
+            },
           ],
         ],
       },
@@ -304,14 +319,16 @@ export async function generatePdfReport({ analytics, predictions, aiForecast }) 
     const districtRisk = predictions.district_risk || [];
     if (districtRisk.length > 0) {
       content.push({ text: 'Риски по районам:', style: 'miniHeader', margin: [0, 5, 0, 3] });
-      const riskRows = districtRisk.slice(0, 8).map(d => [
-        d.district,
-        String(d.open),
-        String(d.critical),
-        `${d.avg_open_age_days} дн`,
-        `${d.risk_score}/100`,
-        RISK_LABELS[d.risk_level] || d.risk_level,
-      ]);
+      const riskRows = districtRisk
+        .slice(0, 8)
+        .map((d) => [
+          d.district,
+          String(d.open),
+          String(d.critical),
+          `${d.avg_open_age_days} дн`,
+          `${d.risk_score}/100`,
+          RISK_LABELS[d.risk_level] || d.risk_level,
+        ]);
       content.push({
         table: {
           headerRows: 1,
@@ -335,10 +352,10 @@ export async function generatePdfReport({ analytics, predictions, aiForecast }) 
 
     // Type trends
     const typeTrends = predictions.type_trends || [];
-    const activeTrends = typeTrends.filter(t => t.trend !== 'stable');
+    const activeTrends = typeTrends.filter((t) => t.trend !== 'stable');
     if (activeTrends.length > 0) {
       content.push({ text: 'Тренды по категориям:', style: 'miniHeader', margin: [0, 5, 0, 3] });
-      const trendRows = activeTrends.map(t => [
+      const trendRows = activeTrends.map((t) => [
         t.label,
         String(t.recent_count),
         String(t.previous_count),

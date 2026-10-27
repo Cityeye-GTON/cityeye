@@ -22,7 +22,7 @@ export function VoiceInput({ onTranscript, disabled = false }) {
       };
 
       mediaRecorder.onstop = async () => {
-        stream.getTracks().forEach(t => t.stop());
+        stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
 
         setProcessing(true);

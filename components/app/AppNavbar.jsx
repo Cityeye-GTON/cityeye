@@ -22,7 +22,7 @@ export function AppNavbar({ floating = false }) {
   const pathname = usePathname();
   const { user, logout } = useCityEye();
 
-  const visibleItems = NAV_ITEMS.filter(item => {
+  const visibleItems = NAV_ITEMS.filter((item) => {
     if (!item.managed) return true;
     return user?.role === item.managed && user?.status === 'active';
   });
@@ -40,7 +40,7 @@ export function AppNavbar({ floating = false }) {
       </Link>
 
       <nav className="flex min-w-0 max-w-[62vw] items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-full bg-white/50 px-1 py-1 sm:max-w-none sm:gap-1.5 sm:px-1.5">
-        {visibleItems.map(item => {
+        {visibleItems.map((item) => {
           const active = pathname === item.href;
           return (
             <Link
@@ -63,15 +63,22 @@ export function AppNavbar({ floating = false }) {
         {user ? (
           <>
             <div className="hidden text-right leading-[1.25] sm:block">
-              <div className="text-[13px] font-semibold text-city-text">{user.name || user.full_name || user.email}</div>
-              <div className="text-[11px] text-city-subtle">{managedSubtitle(user) || user.email}</div>
+              <div className="text-[13px] font-semibold text-city-text">
+                {user.name || user.full_name || user.email}
+              </div>
+              <div className="text-[11px] text-city-subtle">
+                {managedSubtitle(user) || user.email}
+              </div>
             </div>
             <button onClick={logout} className="glass-button-secondary px-3 py-1.5 text-[13px]">
               Выйти
             </button>
           </>
         ) : (
-          <Link href="/auth/sign-in" className="glass-button-primary whitespace-nowrap px-2.5 py-2 text-[11px] sm:px-4 sm:text-[13px]">
+          <Link
+            href="/auth/sign-in"
+            className="glass-button-primary whitespace-nowrap px-2.5 py-2 text-[11px] sm:px-4 sm:text-[13px]"
+          >
             <span className="sm:hidden">Войти</span>
             <span className="hidden sm:inline">Войти в кабинет</span>
           </Link>

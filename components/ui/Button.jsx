@@ -2,7 +2,8 @@ import { LoaderCircle } from 'lucide-react';
 
 const VARIANTS = {
   primary: 'bg-gov-600 text-white shadow-matte hover:bg-gov-700',
-  secondary: 'border border-city-border bg-white text-city-text hover:border-city-border-hover hover:bg-city-surface2',
+  secondary:
+    'border border-city-border bg-white text-city-text hover:border-city-border-hover hover:bg-city-surface2',
   ghost: 'text-city-muted hover:bg-city-surface2 hover:text-city-text',
   danger: 'border border-red-200 bg-red-50 text-red-600 hover:bg-red-100',
   success: 'bg-emerald-600 text-white shadow-matte hover:bg-emerald-700',
@@ -30,7 +31,11 @@ export function Button({
       disabled={disabled || loading}
       {...rest}
     >
-      {loading ? <LoaderCircle size={16} className="animate-spin" /> : Icon ? <Icon size={16} /> : null}
+      {loading ? (
+        <LoaderCircle size={16} className="animate-spin" />
+      ) : Icon ? (
+        <Icon size={16} />
+      ) : null}
       {children}
     </button>
   );

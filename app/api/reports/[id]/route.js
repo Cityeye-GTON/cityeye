@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server';
-import {
-  updateReport,
-} from '../../../../lib/server/reportRepository.js';
+import { updateReport } from '../../../../lib/server/reportRepository.js';
 import {
   assertManagedRole,
   requireAuthenticatedRequest,
@@ -20,7 +18,7 @@ export async function PATCH(request, { params }) {
   } catch (error) {
     return NextResponse.json(
       { error: error.message || 'Authentication required' },
-      { status: error.statusCode || 401 }
+      { status: error.statusCode || 401 },
     );
   }
 
@@ -28,10 +26,7 @@ export async function PATCH(request, { params }) {
   try {
     validatePatchReportPayload(payload);
   } catch (error) {
-    return NextResponse.json(
-      { error: error.message },
-      { status: error.statusCode || 400 }
-    );
+    return NextResponse.json({ error: error.message }, { status: error.statusCode || 400 });
   }
 
   try {
@@ -40,7 +35,7 @@ export async function PATCH(request, { params }) {
   } catch (error) {
     return NextResponse.json(
       { error: error.message || 'Failed to save reports' },
-      { status: error.statusCode || 500 }
+      { status: error.statusCode || 500 },
     );
   }
 }

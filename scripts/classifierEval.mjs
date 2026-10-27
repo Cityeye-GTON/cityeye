@@ -26,11 +26,11 @@ import { getEmbedding } from '../backend/src/alemServices.js';
 import { knnPredict } from '../backend/src/classifierTraining.js';
 
 const argv = process.argv.slice(2);
-const getArg = name => {
+const getArg = (name) => {
   const idx = argv.indexOf(name);
   return idx >= 0 ? argv[idx + 1] : null;
 };
-const hasFlag = name => argv.includes(name);
+const hasFlag = (name) => argv.includes(name);
 
 const LIMIT = Number(getArg('--limit') || 200);
 const MIN_ACC = getArg('--min-acc') ? Number(getArg('--min-acc')) : null;
@@ -49,7 +49,9 @@ const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const log = (...a) => { if (!JSON_OUT) console.log(...a); };
+const log = (...a) => {
+  if (!JSON_OUT) console.log(...a);
+};
 
 function buildText(row) {
   return [row.comment, row.address, row.detected_issue_title, row.ai_comment]
@@ -83,7 +85,10 @@ function scoreRows({ rowsWithExemplars, params, withDetails }) {
         if (!perClass.has(gold)) perClass.set(gold, { tp: 0, fp: 0, fn: 0 });
         if (!perClass.has(predType)) perClass.set(predType, { tp: 0, fp: 0, fn: 0 });
         if (predType === gold) perClass.get(gold).tp += 1;
-        else { perClass.get(predType).fp += 1; perClass.get(gold).fn += 1; }
+        else {
+          perClass.get(predType).fp += 1;
+          perClass.get(gold).fn += 1;
+        }
         const key = `${gold}→${predType}`;
         confusion.set(key, (confusion.get(key) || 0) + 1);
       }
@@ -128,7 +133,9 @@ async function preComputeNeighbours(rows) {
     if (!text) continue;
 
     let vec = null;
-    try { vec = await getEmbedding(text); } catch {}
+    try {
+      vec = await getEmbedding(text);
+    } catch {}
     if (!Array.isArray(vec) || vec.length === 0) continue;
 
     const { data: exData } = await supabase.rpc('match_classifier_exemplars', {
@@ -138,9 +145,9 @@ async function preComputeNeighbours(rows) {
     });
 
     const exemplars = (Array.isArray(exData) ? exData : [])
-      .filter(r => r.id !== row.id)
+      .filter((r) => r.id !== row.id)
       .slice(0, 8)
-      .map(r => ({
+      .map((r) => ({
         id: r.id,
         verified_type: r.verified_type,
         similarity: Number(r.similarity) || 0,
@@ -178,7 +185,7 @@ async function main() {
 
   if (GRID) {
     const grid = [];
-    for (const topSim of [0.82, 0.85, 0.88, 0.90, 0.92]) {
+    for (const topSim of [0.82, 0.85, 0.88, 0.9, 0.92]) {
       for (const ratio of [0.5, 0.6, 0.7, 0.8]) {
         for (const minN of [2, 3, 4]) {
           const r = scoreRows({
@@ -187,19 +194,28 @@ async function main() {
             withDetails: false,
           });
           grid.push({
-            topSimilarity: topSim, agreementRatio: ratio, minNeighbors: minN,
-            hit_rate: r.hit_rate, accuracy: r.accuracy,
-            fast_path_hits: r.fast_path_hits, correct: r.correct,
+            topSimilarity: topSim,
+            agreementRatio: ratio,
+            minNeighbors: minN,
+            hit_rate: r.hit_rate,
+            accuracy: r.accuracy,
+            fast_path_hits: r.fast_path_hits,
+            correct: r.correct,
           });
         }
       }
     }
     // Pareto: a config is dominated if some other config has both higher
     // hit_rate and >= accuracy (or vice-versa). Print the frontier.
-    const pareto = grid.filter(c =>
-      !grid.some(o => o !== c &&
-        ((o.hit_rate > c.hit_rate && o.accuracy >= c.accuracy) ||
-         (o.hit_rate >= c.hit_rate && o.accuracy > c.accuracy))));
+    const pareto = grid.filter(
+      (c) =>
+        !grid.some(
+          (o) =>
+            o !== c &&
+            ((o.hit_rate > c.hit_rate && o.accuracy >= c.accuracy) ||
+              (o.hit_rate >= c.hit_rate && o.accuracy > c.accuracy)),
+        ),
+    );
 
     if (JSON_OUT) {
       console.log(JSON.stringify({ mode: 'grid', total: grid.length, pareto, all: grid }, null, 2));
@@ -207,10 +223,12 @@ async function main() {
       console.log('\n=== threshold grid Pareto frontier ===');
       pareto
         .sort((a, b) => b.hit_rate - a.hit_rate)
-        .forEach(c => console.log(
-          `  topSim=${c.topSimilarity}  ratio=${c.agreementRatio}  minN=${c.minNeighbors}  ` +
-          `hit=${(c.hit_rate * 100).toFixed(1)}%  acc=${(c.accuracy * 100).toFixed(1)}%`,
-        ));
+        .forEach((c) =>
+          console.log(
+            `  topSim=${c.topSimilarity}  ratio=${c.agreementRatio}  minN=${c.minNeighbors}  ` +
+              `hit=${(c.hit_rate * 100).toFixed(1)}%  acc=${(c.accuracy * 100).toFixed(1)}%`,
+          ),
+        );
     }
     return;
   }
@@ -239,11 +257,15 @@ async function main() {
     console.log(`rows_scored:       ${r.total}`);
     console.log(`fast_path_hits:    ${r.fast_path_hits} (${(r.hit_rate * 100).toFixed(1)}%)`);
     console.log(`abstentions:       ${r.abstentions} (LLM fallback would run)`);
-    console.log(`fast_path_acc:     ${(r.accuracy * 100).toFixed(1)}% (${r.correct}/${r.fast_path_hits})`);
+    console.log(
+      `fast_path_acc:     ${(r.accuracy * 100).toFixed(1)}% (${r.correct}/${r.fast_path_hits})`,
+    );
 
     console.log('\nper-class (fast path only):');
     for (const [cls, m] of Object.entries(summary.per_class)) {
-      console.log(`  ${cls.padEnd(10)} P=${(m.precision * 100).toFixed(0)}%  R=${(m.recall * 100).toFixed(0)}%  F1=${(m.f1 * 100).toFixed(0)}%  (tp=${m.tp} fp=${m.fp} fn=${m.fn})`);
+      console.log(
+        `  ${cls.padEnd(10)} P=${(m.precision * 100).toFixed(0)}%  R=${(m.recall * 100).toFixed(0)}%  F1=${(m.f1 * 100).toFixed(0)}%  (tp=${m.tp} fp=${m.fp} fn=${m.fn})`,
+      );
     }
 
     console.log('\nconfusion (gold → pred: count), errors only:');
@@ -254,9 +276,14 @@ async function main() {
   }
 
   if (MIN_ACC != null && r.accuracy < MIN_ACC) {
-    console.error(`\n[eval] FAIL: accuracy ${(r.accuracy * 100).toFixed(1)}% < required ${(MIN_ACC * 100).toFixed(1)}%`);
+    console.error(
+      `\n[eval] FAIL: accuracy ${(r.accuracy * 100).toFixed(1)}% < required ${(MIN_ACC * 100).toFixed(1)}%`,
+    );
     process.exit(1);
   }
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

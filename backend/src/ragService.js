@@ -126,10 +126,10 @@ export async function retrieveChunks(query, topK = 5) {
     top_k: topK,
     similarity_threshold: 0.2,
     keyword: true,
-    rerank_id: '',  // use default reranker
+    rerank_id: '', // use default reranker
   });
 
-  return (data?.data?.chunks || []).map(chunk => ({
+  return (data?.data?.chunks || []).map((chunk) => ({
     content: chunk.content || chunk.content_with_weight || '',
     score: chunk.similarity || chunk.score || 0,
     document_name: chunk.document_name || '',
@@ -173,7 +173,10 @@ export async function getRoutingContext({ type, severity, address, reporterRole,
     if (chunks.length === 0) return '';
 
     return chunks
-      .map((c, i) => `[KB ${i + 1}] (${c.document_name}, score: ${c.score.toFixed(2)})\n${c.content.slice(0, 400)}`)
+      .map(
+        (c, i) =>
+          `[KB ${i + 1}] (${c.document_name}, score: ${c.score.toFixed(2)})\n${c.content.slice(0, 400)}`,
+      )
       .join('\n\n');
   } catch (err) {
     console.warn('RAG retrieval failed:', err.message);

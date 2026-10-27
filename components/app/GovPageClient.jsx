@@ -16,11 +16,14 @@ export default function GovPageClient() {
   const router = useRouter();
   const { logout, user } = useCityEye();
   const accessGranted = user?.role === 'government' && user?.status === 'active';
-  const { reports, loading: reportsLoading, refresh: refreshReports } = useReportsResource(
-    { limit: 220, view: 'gov' },
-    { enabled: accessGranted }
-  );
-  const { analyticsOverview, refresh: refreshAnalytics } = useAnalyticsOverview({ enabled: accessGranted });
+  const {
+    reports,
+    loading: reportsLoading,
+    refresh: refreshReports,
+  } = useReportsResource({ limit: 220, view: 'gov' }, { enabled: accessGranted });
+  const { analyticsOverview, refresh: refreshAnalytics } = useAnalyticsOverview({
+    enabled: accessGranted,
+  });
 
   async function handleRefresh() {
     await Promise.all([
@@ -36,7 +39,7 @@ export default function GovPageClient() {
         analyticsOverview={analyticsOverview}
         loading={reportsLoading}
         onStatusChange={handleRefresh}
-        onTabChange={tabId => router.push(hrefForTab(tabId))}
+        onTabChange={(tabId) => router.push(hrefForTab(tabId))}
         user={user}
         onLogout={logout}
       />

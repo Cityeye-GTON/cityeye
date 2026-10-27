@@ -27,23 +27,26 @@ export function useReportsResource(params = {}, { enabled = true, realtime = tru
   const [loading, setLoading] = useState(Boolean(enabled));
   const [error, setError] = useState('');
 
-  const refresh = useCallback(async ({ silent = false } = {}) => {
-    if (!enabled) return null;
+  const refresh = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!enabled) return null;
 
-    if (!silent) setLoading(true);
-    setError('');
+      if (!silent) setLoading(true);
+      setError('');
 
-    try {
-      const nextPage = await getReportsPage(stableParams);
-      setPage(nextPage);
-      return nextPage;
-    } catch (nextError) {
-      setError(nextError.message || 'Не удалось загрузить обращения.');
-      throw nextError;
-    } finally {
-      setLoading(false);
-    }
-  }, [enabled, stableParams]);
+      try {
+        const nextPage = await getReportsPage(stableParams);
+        setPage(nextPage);
+        return nextPage;
+      } catch (nextError) {
+        setError(nextError.message || 'Не удалось загрузить обращения.');
+        throw nextError;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [enabled, stableParams],
+  );
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -81,23 +84,26 @@ export function useAnalyticsOverview({ enabled = true, realtime = true } = {}) {
   const [loading, setLoading] = useState(Boolean(enabled));
   const [error, setError] = useState('');
 
-  const refresh = useCallback(async ({ silent = false } = {}) => {
-    if (!enabled) return null;
+  const refresh = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!enabled) return null;
 
-    if (!silent) setLoading(true);
-    setError('');
+      if (!silent) setLoading(true);
+      setError('');
 
-    try {
-      const nextOverview = await getAnalyticsOverview();
-      setAnalyticsOverview(nextOverview);
-      return nextOverview;
-    } catch (nextError) {
-      setError(nextError.message || 'Не удалось загрузить аналитику.');
-      throw nextError;
-    } finally {
-      setLoading(false);
-    }
-  }, [enabled]);
+      try {
+        const nextOverview = await getAnalyticsOverview();
+        setAnalyticsOverview(nextOverview);
+        return nextOverview;
+      } catch (nextError) {
+        setError(nextError.message || 'Не удалось загрузить аналитику.');
+        throw nextError;
+      } finally {
+        setLoading(false);
+      }
+    },
+    [enabled],
+  );
 
   useEffect(() => {
     if (!enabled) return undefined;

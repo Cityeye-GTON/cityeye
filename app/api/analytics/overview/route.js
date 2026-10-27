@@ -20,7 +20,7 @@ export async function GET() {
         error: 'Failed to build analytics overview',
         detail: error.message,
       },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

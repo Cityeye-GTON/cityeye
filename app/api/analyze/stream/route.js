@@ -1,7 +1,11 @@
 import { runTriagePipeline } from '../../../../backend/src/aiPipeline.js';
 import { createOptionalSupabaseClient } from '../../../../lib/server/analyzeContext.js';
 import { getCachedAnalyzeResult } from '../../../../lib/server/analyzeCache.js';
-import { enforceRateLimit, rateLimitResponse, rateLimitHeaders } from '../../../../lib/server/rateLimit.js';
+import {
+  enforceRateLimit,
+  rateLimitResponse,
+  rateLimitHeaders,
+} from '../../../../lib/server/rateLimit.js';
 import { captureError, withRouteInstrumentation } from '../../../../lib/server/observability.js';
 import { CODES, toAppError } from '../../../../lib/server/errors.js';
 import { recordPipelineRun } from '../../../../lib/server/pipelineRuns.js';
@@ -54,21 +58,28 @@ export const POST = withRouteInstrumentation('analyze.stream.POST', async functi
     async start(controller) {
       const cached = await getCachedAnalyzeResult(cacheKey);
       if (cached) {
-        controller.enqueue(encoder.encode(writeSse('pipeline_completed', {
-          step: 'pipeline',
-          state: 'pipeline_completed',
-          cached: true,
-        })));
+        controller.enqueue(
+          encoder.encode(
+            writeSse('pipeline_completed', {
+              step: 'pipeline',
+              state: 'pipeline_completed',
+              cached: true,
+            }),
+          ),
+        );
         controller.enqueue(encoder.encode(writeSse('result', cached)));
         controller.close();
         return;
       }
 
-      const sendProgress = event => {
+      const sendProgress = (event) => {
         const eventName =
-          event.state === 'step_started' ? 'step_started'
-            : event.state === 'step_failed' ? 'step_failed'
-              : event.state === 'pipeline_completed' ? 'pipeline_completed'
+          event.state === 'step_started'
+            ? 'step_started'
+            : event.state === 'step_failed'
+              ? 'step_failed'
+              : event.state === 'pipeline_completed'
+                ? 'pipeline_completed'
                 : 'step_completed';
 
         controller.enqueue(encoder.encode(writeSse(eventName, event)));
@@ -78,8 +89,11 @@ export const POST = withRouteInstrumentation('analyze.stream.POST', async functi
       // from killing the connection during long pipeline steps and gives
       // the client a clear signal that we're alive vs dead.
       const heartbeat = setInterval(() => {
-        try { controller.enqueue(encoder.encode(`: ping ${Date.now()}\n\n`)); }
-        catch { /* connection already closed */ }
+        try {
+          controller.enqueue(encoder.encode(`: ping ${Date.now()}\n\n`));
+        } catch {
+          /* connection already closed */
+        }
       }, 10_000);
 
       try {
@@ -100,24 +114,40 @@ export const POST = withRouteInstrumentation('analyze.stream.POST', async functi
         const { code, statusCode } = mapAnalyzeError(error);
 
         if (statusCode >= 500 && code !== CODES.AI_UNAVAILABLE) {
-          await captureError(error, { route: 'analyze.stream', phase: 'pipeline', kind: error.kind }).catch(() => {});
+          await captureError(error, {
+            route: 'analyze.stream',
+            phase: 'pipeline',
+            kind: error.kind,
+          }).catch(() => {});
         }
 
-        controller.enqueue(encoder.encode(writeSse('step_failed', {
-          step: 'pipeline',
-          state: 'step_failed',
-          error: error.message,
-          code,
-        })));
-        controller.enqueue(encoder.encode(writeSse('error', {
-          error: 'AI pipeline failed',
-          code,
-          status: statusCode,
-          detail: error.message,
-        })));
+        controller.enqueue(
+          encoder.encode(
+            writeSse('step_failed', {
+              step: 'pipeline',
+              state: 'step_failed',
+              error: error.message,
+              code,
+            }),
+          ),
+        );
+        controller.enqueue(
+          encoder.encode(
+            writeSse('error', {
+              error: 'AI pipeline failed',
+              code,
+              status: statusCode,
+              detail: error.message,
+            }),
+          ),
+        );
       } finally {
         clearInterval(heartbeat);
-        try { controller.close(); } catch { /* already closed */ }
+        try {
+          controller.close();
+        } catch {
+          /* already closed */
+        }
       }
     },
     cancel() {

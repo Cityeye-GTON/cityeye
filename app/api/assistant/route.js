@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { buildAssistantResponse } from '../../../lib/server/assistantService.js';
 import { validateAssistantPayload } from '../../../lib/server/apiValidation.js';
-import { enforceRateLimit, rateLimitResponse, rateLimitHeaders } from '../../../lib/server/rateLimit.js';
+import {
+  enforceRateLimit,
+  rateLimitResponse,
+  rateLimitHeaders,
+} from '../../../lib/server/rateLimit.js';
 import { captureError, withRouteInstrumentation } from '../../../lib/server/observability.js';
 import { CODES, toAppError } from '../../../lib/server/errors.js';
 import { LLMTransportError } from '../../../backend/src/alemServices.js';
@@ -20,13 +24,17 @@ export const POST = withRouteInstrumentation('assistant.POST', async function PO
   } catch (error) {
     if (error instanceof LLMTransportError) {
       const isBreakerOpen = error.kind === 'breaker_open';
-      const code = error.kind === 'timeout' ? CODES.AI_TIMEOUT
-        : isBreakerOpen ? CODES.AI_UNAVAILABLE
-        : CODES.UPSTREAM;
-      if (!isBreakerOpen) await captureError(error, { route: 'assistant.POST', kind: error.kind }).catch(() => {});
+      const code =
+        error.kind === 'timeout'
+          ? CODES.AI_TIMEOUT
+          : isBreakerOpen
+            ? CODES.AI_UNAVAILABLE
+            : CODES.UPSTREAM;
+      if (!isBreakerOpen)
+        await captureError(error, { route: 'assistant.POST', kind: error.kind }).catch(() => {});
       return NextResponse.json(
         { error: 'Assistant temporarily unavailable', code, detail: error.message },
-        { status: isBreakerOpen ? 503 : 502 }
+        { status: isBreakerOpen ? 503 : 502 },
       );
     }
 

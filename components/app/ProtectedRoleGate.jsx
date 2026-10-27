@@ -24,13 +24,20 @@ export function ProtectedRoleGate({ role, children }) {
     return (
       <PageLayout maxWidth="max-w-[720px]">
         <div className="glass-panel-matte rounded-[28px] p-8 shadow-matte-xl">
-          <div className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">Доступ только по роли</div>
+          <div className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">
+            Доступ только по роли
+          </div>
           <p className="mt-3 text-sm leading-6 text-slate-600">
-            Для этого кабинета нужно войти под {role === 'government' ? 'аккаунтом акимата' : 'аккаунтом подрядчика'}.
+            Для этого кабинета нужно войти под{' '}
+            {role === 'government' ? 'аккаунтом акимата' : 'аккаунтом подрядчика'}.
           </p>
           <div className="mt-5 flex gap-3">
-            <Link href={href} className="glass-button-primary px-5 py-3">Открыть вход</Link>
-            <Link href="/map" className="glass-button-secondary px-5 py-3">На карту</Link>
+            <Link href={href} className="glass-button-primary px-5 py-3">
+              Открыть вход
+            </Link>
+            <Link href="/map" className="glass-button-secondary px-5 py-3">
+              На карту
+            </Link>
           </div>
         </div>
       </PageLayout>
@@ -41,12 +48,16 @@ export function ProtectedRoleGate({ role, children }) {
     return (
       <PageLayout maxWidth="max-w-[720px]">
         <div className="glass-panel-matte rounded-[28px] p-8 shadow-matte-xl">
-          <div className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">Заявка подрядчика ждёт подтверждения</div>
+          <div className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">
+            Заявка подрядчика ждёт подтверждения
+          </div>
           <p className="mt-3 text-sm leading-6 text-slate-600">
             Кабинет подрядчика откроется после смены статуса на <strong>active</strong>.
           </p>
           <div className="mt-5">
-            <Link href="/map" className="glass-button-secondary px-5 py-3">На карту</Link>
+            <Link href="/map" className="glass-button-secondary px-5 py-3">
+              На карту
+            </Link>
           </div>
         </div>
       </PageLayout>
@@ -57,12 +68,17 @@ export function ProtectedRoleGate({ role, children }) {
     return (
       <PageLayout maxWidth="max-w-[720px]">
         <div className="glass-panel-matte rounded-[28px] p-8 shadow-matte-xl">
-          <div className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">Недостаточно прав</div>
+          <div className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">
+            Недостаточно прав
+          </div>
           <p className="mt-3 text-sm leading-6 text-slate-600">
-            Этот маршрут доступен только для роли <strong>{role === 'government' ? 'government' : 'business'}</strong>.
+            Этот маршрут доступен только для роли{' '}
+            <strong>{role === 'government' ? 'government' : 'business'}</strong>.
           </p>
           <div className="mt-5">
-            <Link href="/map" className="glass-button-secondary px-5 py-3">На карту</Link>
+            <Link href="/map" className="glass-button-secondary px-5 py-3">
+              На карту
+            </Link>
           </div>
         </div>
       </PageLayout>

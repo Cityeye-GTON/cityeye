@@ -21,14 +21,14 @@
  * `clarification_prompt` — the weakest factor becomes the question.
  */
 
-const CERTAIN_THRESHOLD = 0.80;
+const CERTAIN_THRESHOLD = 0.8;
 const UNCERTAIN_THRESHOLD = 0.55;
 const MIN_SCORE = 0.05;
 const MAX_SCORE = 0.98;
 
 const SOURCE_PRIOR = {
   knn_fastpath: 0.85,
-  few_shot_llm: 0.70,
+  few_shot_llm: 0.7,
   zero_shot_llm: 0.55,
 };
 
@@ -76,7 +76,7 @@ export function computeCalibratedConfidence({ classification, routing, dedup, ct
   // kNN similarity boost: 0.60 → 0, 0.95 → +0.12
   const topSim = Number(meta.top_similarity ?? meta.knn_top_similarity ?? 0);
   if (topSim > 0) {
-    const simBump = clamp((topSim - 0.60) * 0.35, 0, 0.12);
+    const simBump = clamp((topSim - 0.6) * 0.35, 0, 0.12);
     score += simBump;
     if (simBump > 0.01) {
       factors.push({
@@ -107,13 +107,17 @@ export function computeCalibratedConfidence({ classification, routing, dedup, ct
     factors.push({ name: 'route_agreement', contribution: 0.05, reason: 'AI и правила согласны' });
   } else if (routing) {
     score -= 0.05;
-    factors.push({ name: 'route_disagreement', contribution: -0.05, reason: 'AI и правила расходятся' });
+    factors.push({
+      name: 'route_disagreement',
+      contribution: -0.05,
+      reason: 'AI и правила расходятся',
+    });
   }
 
   // Case history agreement
   const history = routing?.caseHistory;
   if (history && history.count >= 3) {
-    const bump = clamp((history.dept_agreement - 0.5) * 0.2, -0.05, 0.10);
+    const bump = clamp((history.dept_agreement - 0.5) * 0.2, -0.05, 0.1);
     score += bump;
     if (Math.abs(bump) > 0.01) {
       factors.push({
@@ -126,10 +130,10 @@ export function computeCalibratedConfidence({ classification, routing, dedup, ct
 
   // Contradicts KB → penalty
   if (routing?.routingHints?.contradicts_kb) {
-    score -= 0.10;
+    score -= 0.1;
     factors.push({
       name: 'kb_contradiction',
-      contribution: -0.10,
+      contribution: -0.1,
       reason: 'история противоречит нормативу KB',
     });
   }
@@ -137,7 +141,11 @@ export function computeCalibratedConfidence({ classification, routing, dedup, ct
   // Fallback (Anthropic used instead of primary) — slightly lower trust for classify
   if (ctx?.fallback_used) {
     score -= 0.05;
-    factors.push({ name: 'llm_fallback', contribution: -0.05, reason: 'основной LLM недоступен, использован fallback' });
+    factors.push({
+      name: 'llm_fallback',
+      contribution: -0.05,
+      reason: 'основной LLM недоступен, использован fallback',
+    });
   }
 
   // Weak input — very short comment without photo or address
@@ -197,7 +205,9 @@ export function computeCalibratedConfidence({ classification, routing, dedup, ct
  * addressed to the reporter / operator.
  */
 function buildClarificationPrompt({ factors, classification, routing, ctx }) {
-  const penalties = factors.filter(f => f.contribution < 0).sort((a, b) => a.contribution - b.contribution);
+  const penalties = factors
+    .filter((f) => f.contribution < 0)
+    .sort((a, b) => a.contribution - b.contribution);
   const worst = penalties[0];
 
   if (worst?.name === 'weak_input') {

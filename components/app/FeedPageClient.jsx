@@ -13,12 +13,15 @@ export default function FeedPageClient() {
   const { reports } = useReportsResource({ limit: 120, view: 'feed' });
 
   return (
-    <PageLayout maxWidth="max-w-[1440px]" contentClassName="bg-[radial-gradient(circle_at_top_left,#f4fbff_0%,#eef4ec_68%,#f7faf7_100%)]">
+    <PageLayout
+      maxWidth="max-w-[1440px]"
+      contentClassName="bg-[radial-gradient(circle_at_top_left,#f4fbff_0%,#eef4ec_68%,#f7faf7_100%)]"
+    >
       <FeedTab
         reports={reports}
         user={user}
-        onTabChange={tabId => router.push(hrefForTab(tabId))}
-        onOpenReportOnMap={report => router.push(`/map?report=${encodeURIComponent(report.id)}`)}
+        onTabChange={(tabId) => router.push(hrefForTab(tabId))}
+        onOpenReportOnMap={(report) => router.push(`/map?report=${encodeURIComponent(report.id)}`)}
       />
     </PageLayout>
   );

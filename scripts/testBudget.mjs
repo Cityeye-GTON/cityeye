@@ -7,14 +7,23 @@
 
 import { Budget, NO_BUDGET } from '../backend/src/budget.js';
 
-let passed = 0, failed = 0;
+let passed = 0,
+  failed = 0;
 function assert(cond, label) {
-  if (cond) { console.log(`  \u2713 ${label}`); passed++; }
-  else { console.error(`  \u2717 ${label}`); failed++; }
+  if (cond) {
+    console.log(`  \u2713 ${label}`);
+    passed++;
+  } else {
+    console.error(`  \u2717 ${label}`);
+    failed++;
+  }
 }
-function group(name, fn) { console.log(`\n${name}`); return fn(); }
+function group(name, fn) {
+  console.log(`\n${name}`);
+  return fn();
+}
 
-const sleep = ms => new Promise(r => setTimeout(r, ms));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 await group('fresh budget reports remaining ≈ total', async () => {
   const b = new Budget(1000);

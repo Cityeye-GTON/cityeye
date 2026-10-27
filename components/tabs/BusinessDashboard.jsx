@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AITriagePanel } from '../AITriagePanel';
 import { CollaborationTimeline, PartnerCommentBox } from '../CollaborationWidgets';
+import { GlassCard, GlassPanel } from '../GlassPanel';
 import { VerifyBadge } from '../VerifyBadge';
 import { Badge, Button, Card, EmptyState, SEVERITY_TONES, STATUS_TONES } from '../ui';
 import { supabase } from '../../lib/client/supabase';
@@ -207,28 +208,28 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
 
   const fileInputs = useRef({});
 
-  if (user?.role !== 'business' || user?.status !== 'active') {
-    return <AccessDenied onBack={() => onTabChange?.('map')} />;
-  }
-
   const ownReports = useMemo(
-    () => [...reports]
-      .filter(report => isVisibleToBusiness(report, user))
-      .sort((a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime()),
-    [reports, user]
+    () =>
+      [...reports]
+        .filter((report) => isVisibleToBusiness(report, user))
+        .sort(
+          (a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime(),
+        ),
+    [reports, user],
   );
 
   const filteredReports = useMemo(
-    () => ownReports.filter(report => {
-      const queueKey = inferWorkOrderStatus(report);
-      const responsibilityMode = inferResponsibilityMode(report);
-      const severityKey = normalizeSeverity(report.severity);
-      const severityMatch = severityFilter === 'all' || severityKey === severityFilter;
-      const queueMatch = queueFilter === 'all' || queueKey === queueFilter;
-      const modeMatch = modeFilter === 'all' || responsibilityMode === modeFilter;
-      return severityMatch && queueMatch && modeMatch;
-    }),
-    [modeFilter, ownReports, queueFilter, severityFilter]
+    () =>
+      ownReports.filter((report) => {
+        const queueKey = inferWorkOrderStatus(report);
+        const responsibilityMode = inferResponsibilityMode(report);
+        const severityKey = normalizeSeverity(report.severity);
+        const severityMatch = severityFilter === 'all' || severityKey === severityFilter;
+        const queueMatch = queueFilter === 'all' || queueKey === queueFilter;
+        const modeMatch = modeFilter === 'all' || responsibilityMode === modeFilter;
+        return severityMatch && queueMatch && modeMatch;
+      }),
+    [modeFilter, ownReports, queueFilter, severityFilter],
   );
 
   useEffect(() => {
@@ -237,37 +238,54 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
       return;
     }
 
-    if (!filteredReports.some(report => report.id === selectedReportId)) {
+    if (!filteredReports.some((report) => report.id === selectedReportId)) {
       setSelectedReportId(filteredReports[0].id);
     }
   }, [filteredReports, selectedReportId]);
 
   const selectedReport = useMemo(
-    () => filteredReports.find(report => report.id === selectedReportId) ?? filteredReports[0] ?? null,
-    [filteredReports, selectedReportId]
+    () =>
+      filteredReports.find((report) => report.id === selectedReportId) ??
+      filteredReports[0] ??
+      null,
+    [filteredReports, selectedReportId],
   );
 
   const queueCounts = useMemo(
-    () => Object.keys(QUEUE_META).reduce((accumulator, key) => {
-      accumulator[key] = key === 'all'
-        ? ownReports.length
-        : ownReports.filter(report => inferWorkOrderStatus(report) === key).length;
-      return accumulator;
-    }, {}),
-    [ownReports]
+    () =>
+      Object.keys(QUEUE_META).reduce((accumulator, key) => {
+        accumulator[key] =
+          key === 'all'
+            ? ownReports.length
+            : ownReports.filter((report) => inferWorkOrderStatus(report) === key).length;
+        return accumulator;
+      }, {}),
+    [ownReports],
   );
 
   const stats = useMemo(() => {
-    const activeReports = ownReports.filter(report => ['assigned', 'accepted', 'blocked', 'disputed'].includes(inferWorkOrderStatus(report)));
-    const blockedReports = ownReports.filter(report => inferWorkOrderStatus(report) === 'blocked');
-    const disputedReports = ownReports.filter(report => inferWorkOrderStatus(report) === 'disputed');
-    const verifyQueue = ownReports.filter(report => ['completed', 'verified'].includes(inferWorkOrderStatus(report)));
-    const slaRisk = ownReports.filter(report => {
+    const activeReports = ownReports.filter((report) =>
+      ['assigned', 'accepted', 'blocked', 'disputed'].includes(inferWorkOrderStatus(report)),
+    );
+    const blockedReports = ownReports.filter(
+      (report) => inferWorkOrderStatus(report) === 'blocked',
+    );
+    const disputedReports = ownReports.filter(
+      (report) => inferWorkOrderStatus(report) === 'disputed',
+    );
+    const verifyQueue = ownReports.filter((report) =>
+      ['completed', 'verified'].includes(inferWorkOrderStatus(report)),
+    );
+    const slaRisk = ownReports.filter((report) => {
       const deadline = getDeadlineState(report);
       return deadline.tone === 'risk' || deadline.tone === 'overdue';
     });
-    const verifiedCount = ownReports.filter(report => inferWorkOrderStatus(report) === 'verified').length;
-    const completedCount = ownReports.filter(report => ['completed', 'verified'].includes(inferWorkOrderStatus(report))).length;
+    const verifiedCount = ownReports.filter(
+      (report) => inferWorkOrderStatus(report) === 'verified',
+    ).length;
+    const completedCount = ownReports.filter((report) =>
+      ['completed', 'verified'].includes(inferWorkOrderStatus(report)),
+    ).length;
     const verifyRate = completedCount > 0 ? Math.round((verifiedCount / completedCount) * 100) : 0;
 
     return {
@@ -277,16 +295,20 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
       blocked: blockedReports.length,
       disputed: disputedReports.length,
       verifyQueue: verifyQueue.length,
-      shared: ownReports.filter(report => inferResponsibilityMode(report) === 'shared').length,
+      shared: ownReports.filter((report) => inferResponsibilityMode(report) === 'shared').length,
       verifyRate,
     };
   }, [ownReports]);
+
+  if (user?.role !== 'business' || user?.status !== 'active') {
+    return <AccessDenied onBack={() => onTabChange?.('map')} />;
+  }
 
   function handleCompletionFileChange(reportId, event) {
     const file = event.target.files?.[0] ?? null;
     setError(null);
 
-    setCompletionFiles(prev => {
+    setCompletionFiles((prev) => {
       const next = { ...prev };
       if (file) next[reportId] = file;
       else delete next[reportId];
@@ -294,7 +316,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
     });
 
     if (!file) {
-      setCompletionPreviews(prev => {
+      setCompletionPreviews((prev) => {
         const next = { ...prev };
         delete next[reportId];
         return next;
@@ -304,18 +326,18 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
 
     const reader = new FileReader();
     reader.onload = () => {
-      setCompletionPreviews(prev => ({ ...prev, [reportId]: reader.result }));
+      setCompletionPreviews((prev) => ({ ...prev, [reportId]: reader.result }));
     };
     reader.readAsDataURL(file);
   }
 
   function clearCompletionDraft(reportId) {
-    setCompletionFiles(prev => {
+    setCompletionFiles((prev) => {
       const next = { ...prev };
       delete next[reportId];
       return next;
     });
-    setCompletionPreviews(prev => {
+    setCompletionPreviews((prev) => {
       const next = { ...prev };
       delete next[reportId];
       return next;
@@ -380,9 +402,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
 
         if (uploadError) throw new Error(uploadError.message);
 
-        const { data: publicUrl } = supabase.storage
-          .from('reports-images')
-          .getPublicUrl(fileName);
+        const { data: publicUrl } = supabase.storage.from('reports-images').getPublicUrl(fileName);
 
         completionImageUrl = publicUrl.publicUrl;
       }
@@ -429,7 +449,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
       await updateReport(report.id, {
         partner_comment: buildPartnerCommentEntry(report, user, draft),
       });
-      setCommentDrafts(prev => {
+      setCommentDrafts((prev) => {
         const next = { ...prev };
         delete next[report.id];
         return next;
@@ -470,10 +490,30 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
             </div>
 
             <div className="grid grid-cols-2 gap-3 border-t border-city-border bg-city-surface2 p-4">
-              <MetricCard title="Активно" value={stats.active} hint="live work orders" tone="neutral" />
-              <MetricCard title="SLA риск" value={stats.slaRisk} hint="нужна реакция" tone="alert" />
-              <MetricCard title="Ждёт акимат" value={stats.blocked} hint="есть блокеры" tone="blocked" />
-              <MetricCard title="Verify rate" value={`${stats.verifyRate}%`} hint="подтверждено" tone="done" />
+              <MetricCard
+                title="Активно"
+                value={stats.active}
+                hint="live work orders"
+                tone="neutral"
+              />
+              <MetricCard
+                title="SLA риск"
+                value={stats.slaRisk}
+                hint="нужна реакция"
+                tone="alert"
+              />
+              <MetricCard
+                title="Ждёт акимат"
+                value={stats.blocked}
+                hint="есть блокеры"
+                tone="blocked"
+              />
+              <MetricCard
+                title="Verify rate"
+                value={`${stats.verifyRate}%`}
+                hint="подтверждено"
+                tone="done"
+              />
             </div>
           </Card>
 
@@ -536,7 +576,9 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                       Рабочие задания от акимата
                     </h1>
                     <div className="mt-3 text-sm leading-7 text-city-muted">
-                      Здесь подрядчик видит не поток жалоб, а оформленные execution tickets: SLA, контур ответственности, proof-of-execution и shared-case апдейты в одном рабочем слое.
+                      Здесь подрядчик видит не поток жалоб, а оформленные execution tickets: SLA,
+                      контур ответственности, proof-of-execution и shared-case апдейты в одном
+                      рабочем слое.
                     </div>
                   </div>
 
@@ -553,8 +595,16 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                 <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
                   <HeroMetric label="Всего заданий" value={stats.total} hint="в contractor queue" />
                   <HeroMetric label="В работе" value={stats.active} hint="назначено и принято" />
-                  <HeroMetric label="SLA под риском" value={stats.slaRisk} hint="нужен апдейт или выезд" />
-                  <HeroMetric label="На verify" value={stats.verifyQueue} hint="proof ждёт подтверждения" />
+                  <HeroMetric
+                    label="SLA под риском"
+                    value={stats.slaRisk}
+                    hint="нужен апдейт или выезд"
+                  />
+                  <HeroMetric
+                    label="На verify"
+                    value={stats.verifyQueue}
+                    hint="proof ждёт подтверждения"
+                  />
                 </div>
               </div>
             </div>
@@ -584,7 +634,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                 <div>
                   <SectionLabel>Контур ответственности</SectionLabel>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {MODE_FILTERS.map(filter => (
+                    {MODE_FILTERS.map((filter) => (
                       <FilterChip
                         key={filter.id}
                         active={modeFilter === filter.id}
@@ -600,7 +650,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                 <div>
                   <SectionLabel>Приоритет</SectionLabel>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    {SEVERITY_FILTERS.map(filter => (
+                    {SEVERITY_FILTERS.map((filter) => (
                       <FilterChip
                         key={filter.id}
                         active={severityFilter === filter.id}
@@ -632,7 +682,9 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                 В этой очереди пока пусто
               </div>
               <div className="max-w-[560px] text-sm leading-7 text-slate-600">
-                Новые назначения, гарантийные кейсы и shared-case появятся здесь, когда акимат направит их в execution layer подрядчика или ТОО оставит следующий апдейт по работам.
+                Новые назначения, гарантийные кейсы и shared-case появятся здесь, когда акимат
+                направит их в execution layer подрядчика или ТОО оставит следующий апдейт по
+                работам.
               </div>
             </GlassPanel>
           ) : (
@@ -645,11 +697,13 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                       {filteredReports.length} в текущей выборке
                     </div>
                   </div>
-                  <ToneBadge variant="dark">{queueCounts[queueFilter] ?? filteredReports.length}</ToneBadge>
+                  <ToneBadge variant="dark">
+                    {queueCounts[queueFilter] ?? filteredReports.length}
+                  </ToneBadge>
                 </div>
 
                 <div className="mt-4 grid gap-3 2xl:max-h-[calc(100vh-21rem)] 2xl:overflow-y-auto 2xl:pr-1">
-                  {filteredReports.map(report => (
+                  {filteredReports.map((report) => (
                     <TicketListItem
                       key={report.id}
                       report={report}
@@ -667,15 +721,19 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                   busy={busyId === selectedReport.id}
                   draftPreview={completionPreviews[selectedReport.id]}
                   commentDraft={commentDrafts[selectedReport.id] ?? ''}
-                  onPickFile={event => handleCompletionFileChange(selectedReport.id, event)}
+                  onPickFile={(event) => handleCompletionFileChange(selectedReport.id, event)}
                   onAccept={() => acceptWork(selectedReport)}
                   onBlock={() => markBlocked(selectedReport)}
                   onDispute={() => markBlocked(selectedReport, true)}
                   onResolve={() => resolveReport(selectedReport)}
                   onEnableShared={() => enableSharedWork(selectedReport)}
-                  onCommentChange={value => setCommentDrafts(prev => ({ ...prev, [selectedReport.id]: value }))}
+                  onCommentChange={(value) =>
+                    setCommentDrafts((prev) => ({ ...prev, [selectedReport.id]: value }))
+                  }
                   onSaveComment={() => savePartnerComment(selectedReport)}
-                  registerInput={node => { fileInputs.current[selectedReport.id] = node; }}
+                  registerInput={(node) => {
+                    fileInputs.current[selectedReport.id] = node;
+                  }}
                 />
               ) : null}
             </div>
@@ -696,7 +754,8 @@ function AccessDenied({ onBack }) {
         Доступ только для подрядчика
       </div>
       <div className="max-w-[440px] text-sm leading-6 text-slate-600">
-        Войдите под contractor-аккаунтом ТОО, чтобы видеть назначенные work orders, загружать proof-of-execution и синхронизировать shared-case с акиматом.
+        Войдите под contractor-аккаунтом ТОО, чтобы видеть назначенные work orders, загружать
+        proof-of-execution и синхронизировать shared-case с акиматом.
       </div>
       <button onClick={onBack} className={actionButtonClasses('primary')}>
         Вернуться на карту
@@ -724,18 +783,33 @@ function TicketListItem({ report, active, onClick }) {
         'rounded-[26px] border p-4 text-left transition shadow-[0_14px_32px_rgba(15,23,42,0.04)]',
         active
           ? 'border-emerald-300 bg-emerald-50/80 text-slate-950 ring-1 ring-emerald-200/70'
-          : 'border-white/85 bg-white/76 text-slate-950 hover:border-slate-200 hover:bg-white'
+          : 'border-white/85 bg-white/76 text-slate-950 hover:border-slate-200 hover:bg-white',
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
-          <div className={cx('text-[10px] font-semibold uppercase tracking-[0.16em]', active ? 'text-emerald-700' : 'text-slate-500')}>
+          <div
+            className={cx(
+              'text-[10px] font-semibold uppercase tracking-[0.16em]',
+              active ? 'text-emerald-700' : 'text-slate-500',
+            )}
+          >
             {getCategoryLabel(report)}
           </div>
-          <div className={cx('mt-2 text-[15px] font-bold leading-6', active ? 'text-slate-950' : 'text-slate-950')}>
+          <div
+            className={cx(
+              'mt-2 text-[15px] font-bold leading-6',
+              active ? 'text-slate-950' : 'text-slate-950',
+            )}
+          >
             {getReportTitle(report)}
           </div>
-          <div className={cx('mt-1 text-[12px] leading-5', active ? 'text-slate-600' : 'text-slate-500')}>
+          <div
+            className={cx(
+              'mt-1 text-[12px] leading-5',
+              active ? 'text-slate-600' : 'text-slate-500',
+            )}
+          >
             {report.address || 'Алматы'}
           </div>
         </div>
@@ -744,12 +818,25 @@ function TicketListItem({ report, active, onClick }) {
       </div>
 
       <div className="mt-3 flex flex-wrap gap-2">
-        <CompactBadge active={active} variant={severity.variant}>{severity.label}</CompactBadge>
-        <CompactBadge active={active} variant={getWorkOrderVariant(workOrderKey)}>{workOrder.label}</CompactBadge>
-        <CompactBadge active={active} variant={getResponsibilityVariant(responsibilityModeKey)}>{responsibilityMode.label}</CompactBadge>
+        <CompactBadge active={active} variant={severity.variant}>
+          {severity.label}
+        </CompactBadge>
+        <CompactBadge active={active} variant={getWorkOrderVariant(workOrderKey)}>
+          {workOrder.label}
+        </CompactBadge>
+        <CompactBadge active={active} variant={getResponsibilityVariant(responsibilityModeKey)}>
+          {responsibilityMode.label}
+        </CompactBadge>
       </div>
 
-      <div className={cx('mt-3 rounded-[18px] border px-3 py-2.5 text-[12px] leading-5', active ? 'border-emerald-200 bg-white/80 text-slate-700' : 'border-slate-100 bg-slate-50/80 text-slate-600')}>
+      <div
+        className={cx(
+          'mt-3 rounded-[18px] border px-3 py-2.5 text-[12px] leading-5',
+          active
+            ? 'border-emerald-200 bg-white/80 text-slate-700'
+            : 'border-slate-100 bg-slate-50/80 text-slate-600',
+        )}
+      >
         {deadline.label}
       </div>
     </motion.button>
@@ -800,203 +887,268 @@ function WorkOrderDetailPanel({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
     >
-    <GlassPanel className="rounded-[32px] border-white/85 bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(248,250,248,0.84))] p-0 shadow-[0_24px_64px_rgba(15,23,42,0.05)]">
-      <div className="border-b border-slate-100 px-5 py-5 sm:px-6">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 flex-1">
-            <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-              Execution ticket · {getCategoryLabel(report)}
+      <GlassPanel className="rounded-[32px] border-white/85 bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(248,250,248,0.84))] p-0 shadow-[0_24px_64px_rgba(15,23,42,0.05)]">
+        <div className="border-b border-slate-100 px-5 py-5 sm:px-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                Execution ticket · {getCategoryLabel(report)}
+              </div>
+              <div className="mt-2 text-[24px] font-bold tracking-[-0.04em] text-slate-950">
+                {getReportTitle(report)}
+              </div>
+              <div className="mt-2 text-sm leading-7 text-slate-600">
+                {report.address || 'Алматы'} · обновлено{' '}
+                {formatDateTime(report.updated_at || report.created_at)}
+              </div>
             </div>
-            <div className="mt-2 text-[24px] font-bold tracking-[-0.04em] text-slate-950">
-              {getReportTitle(report)}
-            </div>
-            <div className="mt-2 text-sm leading-7 text-slate-600">
-              {report.address || 'Алматы'} · обновлено {formatDateTime(report.updated_at || report.created_at)}
-            </div>
-          </div>
 
-          <div className="flex flex-wrap gap-2">
-            <ToneBadge variant={severity.variant}>{severity.label}</ToneBadge>
-            <ToneBadge variant={getWorkOrderVariant(workOrderKey)}>{workOrder.label}</ToneBadge>
-            <ToneBadge variant={getResponsibilityVariant(responsibilityModeKey)}>{responsibilityMode.label}</ToneBadge>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-4 p-5 sm:p-6">
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
-          <SectionCard title="Почему назначено">
-            <div className="text-[15px] font-semibold leading-7 text-slate-900">
-              {getLiabilityNarrative(report)}
-            </div>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <ToneBadge variant={getDeadlineVariant(deadline.tone)}>
-                <Clock3 size={13} className="mr-1.5" />
-                {deadline.label}
-              </ToneBadge>
-              <ToneBadge variant={getProofVariant(proofStatusKey)}>
-                {proofStatus.label}
-              </ToneBadge>
-            </div>
-          </SectionCard>
-
-          <SectionCard title="Контур актива">
             <div className="flex flex-wrap gap-2">
-              <ToneBadge variant={getResponsibilityVariant(responsibilityModeKey)}>{responsibilityMode.label}</ToneBadge>
+              <ToneBadge variant={severity.variant}>{severity.label}</ToneBadge>
               <ToneBadge variant={getWorkOrderVariant(workOrderKey)}>{workOrder.label}</ToneBadge>
-              <ToneBadge variant={getProofVariant(proofStatusKey)}>{proofStatus.label}</ToneBadge>
+              <ToneBadge variant={getResponsibilityVariant(responsibilityModeKey)}>
+                {responsibilityMode.label}
+              </ToneBadge>
             </div>
-            <div className="mt-3 text-sm leading-6 text-slate-600">
-              {responsibilityMode.caption}
-            </div>
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-              <SideInfo label="Назначено ТОО" value={assignedOrg} />
-              <SideInfo label="Контур" value={RESPONSIBILITY_LABEL[responsibility] ?? 'Акимат'} />
-              <SideInfo label="Актив" value={report.asset_type || 'Городская инфраструктура'} />
-              <SideInfo label="Гарантия" value={report.warranty_until ? formatDateOnly(report.warranty_until) : 'По сервисному контракту'} />
-            </div>
-          </SectionCard>
+          </div>
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <SectionCard title="Следующий шаг">
-            <div className="text-sm font-semibold leading-7 text-slate-900">
-              {getNextRequiredAction(report)}
-            </div>
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
-              <MetaCell label="SLA дедлайн" value={deadline.dueAt ? formatDateTime(deadline.dueAt) : 'Уточняется'} />
-              <MetaCell label="Зона" value={report.service_zone || report.district || 'Алматы'} />
-              <MetaCell label="Владелец" value={report.asset_owner || 'Город Алматы'} />
-            </div>
-          </SectionCard>
+        <div className="grid gap-4 p-5 sm:p-6">
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
+            <SectionCard title="Почему назначено">
+              <div className="text-[15px] font-semibold leading-7 text-slate-900">
+                {getLiabilityNarrative(report)}
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <ToneBadge variant={getDeadlineVariant(deadline.tone)}>
+                  <Clock3 size={13} className="mr-1.5" />
+                  {deadline.label}
+                </ToneBadge>
+                <ToneBadge variant={getProofVariant(proofStatusKey)}>{proofStatus.label}</ToneBadge>
+              </div>
+            </SectionCard>
 
-          <SectionCard title="Статус исполнения">
-            <div className="grid gap-2.5">
-              <SideInfo label="Proof status" value={proofStatus.label} badgeVariant={getProofVariant(proofStatusKey)} />
-              <SideInfo label="Создано" value={formatDateTime(report.created_at)} />
-              <SideInfo label="Обновлено" value={formatDateTime(report.updated_at || report.created_at)} />
-            </div>
-          </SectionCard>
-        </div>
+            <SectionCard title="Контур актива">
+              <div className="flex flex-wrap gap-2">
+                <ToneBadge variant={getResponsibilityVariant(responsibilityModeKey)}>
+                  {responsibilityMode.label}
+                </ToneBadge>
+                <ToneBadge variant={getWorkOrderVariant(workOrderKey)}>{workOrder.label}</ToneBadge>
+                <ToneBadge variant={getProofVariant(proofStatusKey)}>{proofStatus.label}</ToneBadge>
+              </div>
+              <div className="mt-3 text-sm leading-6 text-slate-600">
+                {responsibilityMode.caption}
+              </div>
+              <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                <SideInfo label="Назначено ТОО" value={assignedOrg} />
+                <SideInfo label="Контур" value={RESPONSIBILITY_LABEL[responsibility] ?? 'Акимат'} />
+                <SideInfo label="Актив" value={report.asset_type || 'Городская инфраструктура'} />
+                <SideInfo
+                  label="Гарантия"
+                  value={
+                    report.warranty_until
+                      ? formatDateOnly(report.warranty_until)
+                      : 'По сервисному контракту'
+                  }
+                />
+              </div>
+            </SectionCard>
+          </div>
 
-        {showPartnerBox ? (
-          <InfoBanner
-            variant={responsibility === 'shared' ? 'high' : 'violet'}
-            title={responsibility === 'shared' ? 'Shared-case активен' : 'Кейс в блокировке'}
-            text={
-              responsibility === 'shared'
-                ? 'Подрядчик и акимат работают в одном контуре. Оставляйте рабочие апдейты, чтобы не потерять SLA и договорённости по выезду.'
-                : 'Оставьте ясный апдейт для акимата: что уже сделано, что блокирует бригаду и какое решение требуется.'
-            }
-          />
-        ) : null}
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <SectionCard title="Следующий шаг">
+              <div className="text-sm font-semibold leading-7 text-slate-900">
+                {getNextRequiredAction(report)}
+              </div>
+              <div className="mt-4 grid gap-3 md:grid-cols-3">
+                <MetaCell
+                  label="SLA дедлайн"
+                  value={deadline.dueAt ? formatDateTime(deadline.dueAt) : 'Уточняется'}
+                />
+                <MetaCell label="Зона" value={report.service_zone || report.district || 'Алматы'} />
+                <MetaCell label="Владелец" value={report.asset_owner || 'Город Алматы'} />
+              </div>
+            </SectionCard>
 
-        <div className="grid gap-4 lg:grid-cols-2">
-          <SectionCard title="Фото до" padded={false}>
-            <ImageCard title={null} image={originalImage} emptyLabel="Фото обращения отсутствует" />
-          </SectionCard>
-          <SectionCard title="Фото после / proof" padded={false}>
-            <ImageCard title={null} image={completionImage} emptyLabel="Загрузите итоговое фото после работ" />
-          </SectionCard>
-        </div>
+            <SectionCard title="Статус исполнения">
+              <div className="grid gap-2.5">
+                <SideInfo
+                  label="Proof status"
+                  value={proofStatus.label}
+                  badgeVariant={getProofVariant(proofStatusKey)}
+                />
+                <SideInfo label="Создано" value={formatDateTime(report.created_at)} />
+                <SideInfo
+                  label="Обновлено"
+                  value={formatDateTime(report.updated_at || report.created_at)}
+                />
+              </div>
+            </SectionCard>
+          </div>
 
-        {['resolved', 'verified'].includes(report.status) && originalImage && report.completion_image_url ? (
-          <SectionCard title="AI Verify">
-            <VerifyBadge
-              beforeUrl={originalImage}
-              afterUrl={report.completion_image_url}
-              type={report.type}
-              description={report.detected_issue_title || report.title}
+          {showPartnerBox ? (
+            <InfoBanner
+              variant={responsibility === 'shared' ? 'high' : 'violet'}
+              title={responsibility === 'shared' ? 'Shared-case активен' : 'Кейс в блокировке'}
+              text={
+                responsibility === 'shared'
+                  ? 'Подрядчик и акимат работают в одном контуре. Оставляйте рабочие апдейты, чтобы не потерять SLA и договорённости по выезду.'
+                  : 'Оставьте ясный апдейт для акимата: что уже сделано, что блокирует бригаду и какое решение требуется.'
+              }
             />
-          </SectionCard>
-        ) : null}
+          ) : null}
 
-        <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_340px]">
-          <SectionCard title="AI routing dossier" padded={false}>
-            <AITriagePanel data={report} compact={false} title="AI routing dossier" showHeader={false} />
-          </SectionCard>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <SectionCard title="Фото до" padded={false}>
+              <ImageCard
+                title={null}
+                image={originalImage}
+                emptyLabel="Фото обращения отсутствует"
+              />
+            </SectionCard>
+            <SectionCard title="Фото после / proof" padded={false}>
+              <ImageCard
+                title={null}
+                image={completionImage}
+                emptyLabel="Загрузите итоговое фото после работ"
+              />
+            </SectionCard>
+          </div>
 
-          <SectionCard title="Ход исполнения">
-            <CollaborationTimeline report={report} title="Текущий статус" />
-          </SectionCard>
-        </div>
+          {['resolved', 'verified'].includes(report.status) &&
+          originalImage &&
+          report.completion_image_url ? (
+            <SectionCard title="AI Verify">
+              <VerifyBadge
+                beforeUrl={originalImage}
+                afterUrl={report.completion_image_url}
+                type={report.type}
+                description={report.detected_issue_title || report.title}
+              />
+            </SectionCard>
+          ) : null}
 
-        {showPartnerBox ? (
-          <SectionCard title="Координация с акиматом" padded={false}>
-            <PartnerCommentBox
-              report={report}
-              draft={commentDraft}
-              onDraftChange={onCommentChange}
-              onSave={onSaveComment}
-              busy={busy}
-              placeholder="Оставьте апдейт для акимата: что уже сделали, что блокирует бригаду, нужен ли общий выезд или уточнение контура ответственности…"
-            />
-          </SectionCard>
-        ) : null}
+          <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_340px]">
+            <SectionCard title="AI routing dossier" padded={false}>
+              <AITriagePanel
+                data={report}
+                compact={false}
+                title="AI routing dossier"
+                showHeader={false}
+              />
+            </SectionCard>
 
-        <SectionCard title="Действия бригады">
-          <div className="flex flex-wrap gap-2.5">
-            {workOrderKey === 'assigned' ? (
-              <button onClick={onAccept} disabled={busy} className={actionButtonClasses('primary')}>
-                {busy ? 'Назначаем…' : 'Принять задание'}
-                <ArrowRight size={14} />
-              </button>
-            ) : null}
+            <SectionCard title="Ход исполнения">
+              <CollaborationTimeline report={report} title="Текущий статус" />
+            </SectionCard>
+          </div>
 
-            {['accepted', 'blocked', 'disputed'].includes(workOrderKey) ? (
-              <>
-                <label className={cx(actionButtonClasses('secondary'), 'cursor-pointer')}>
-                  <Camera size={15} />
-                  {completionImage ? 'Обновить proof' : 'Загрузить proof'}
-                  <input
-                    ref={registerInput}
-                    type="file"
-                    accept="image/*"
-                    onChange={onPickFile}
-                    className="hidden"
-                  />
-                </label>
+          {showPartnerBox ? (
+            <SectionCard title="Координация с акиматом" padded={false}>
+              <PartnerCommentBox
+                report={report}
+                draft={commentDraft}
+                onDraftChange={onCommentChange}
+                onSave={onSaveComment}
+                busy={busy}
+                placeholder="Оставьте апдейт для акимата: что уже сделали, что блокирует бригаду, нужен ли общий выезд или уточнение контура ответственности…"
+              />
+            </SectionCard>
+          ) : null}
 
-                <button onClick={onResolve} disabled={busy || !canResolve} className={actionButtonClasses('primary')}>
-                  {busy ? 'Передаём…' : 'Передать на verify'}
+          <SectionCard title="Действия бригады">
+            <div className="flex flex-wrap gap-2.5">
+              {workOrderKey === 'assigned' ? (
+                <button
+                  onClick={onAccept}
+                  disabled={busy}
+                  className={actionButtonClasses('primary')}
+                >
+                  {busy ? 'Назначаем…' : 'Принять задание'}
                   <ArrowRight size={14} />
                 </button>
+              ) : null}
 
-                <button onClick={onBlock} disabled={busy} className={actionButtonClasses('secondary')}>
-                  <Handshake size={15} />
-                  Ждёт акимат
-                </button>
+              {['accepted', 'blocked', 'disputed'].includes(workOrderKey) ? (
+                <>
+                  <label className={cx(actionButtonClasses('secondary'), 'cursor-pointer')}>
+                    <Camera size={15} />
+                    {completionImage ? 'Обновить proof' : 'Загрузить proof'}
+                    <input
+                      ref={registerInput}
+                      type="file"
+                      accept="image/*"
+                      onChange={onPickFile}
+                      className="hidden"
+                    />
+                  </label>
 
-                <button onClick={onDispute} disabled={busy} className={actionButtonClasses('secondary')}>
-                  <ShieldAlert size={15} />
-                  Оспорить зону
-                </button>
-
-                {responsibility === 'business' ? (
-                  <button onClick={onEnableShared} disabled={busy} className={actionButtonClasses('warning')}>
-                    Нужен общий выезд
+                  <button
+                    onClick={onResolve}
+                    disabled={busy || !canResolve}
+                    className={actionButtonClasses('primary')}
+                  >
+                    {busy ? 'Передаём…' : 'Передать на verify'}
+                    <ArrowRight size={14} />
                   </button>
-                ) : null}
-              </>
-            ) : null}
 
-            {workOrderKey === 'completed' ? (
-              <div className={cx('inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[13px] font-semibold', badgeClasses('soft-success'))}>
-                <ShieldCheck size={16} />
-                Proof загружен, ждём verify
-              </div>
-            ) : null}
+                  <button
+                    onClick={onBlock}
+                    disabled={busy}
+                    className={actionButtonClasses('secondary')}
+                  >
+                    <Handshake size={15} />
+                    Ждёт акимат
+                  </button>
 
-            {workOrderKey === 'verified' ? (
-              <div className={cx('inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[13px] font-semibold', badgeClasses('success'))}>
-                <CheckCircle2 size={16} />
-                Задание закрыто и подтверждено
-              </div>
-            ) : null}
-          </div>
-        </SectionCard>
-      </div>
-    </GlassPanel>
+                  <button
+                    onClick={onDispute}
+                    disabled={busy}
+                    className={actionButtonClasses('secondary')}
+                  >
+                    <ShieldAlert size={15} />
+                    Оспорить зону
+                  </button>
+
+                  {responsibility === 'business' ? (
+                    <button
+                      onClick={onEnableShared}
+                      disabled={busy}
+                      className={actionButtonClasses('warning')}
+                    >
+                      Нужен общий выезд
+                    </button>
+                  ) : null}
+                </>
+              ) : null}
+
+              {workOrderKey === 'completed' ? (
+                <div
+                  className={cx(
+                    'inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[13px] font-semibold',
+                    badgeClasses('soft-success'),
+                  )}
+                >
+                  <ShieldCheck size={16} />
+                  Proof загружен, ждём verify
+                </div>
+              ) : null}
+
+              {workOrderKey === 'verified' ? (
+                <div
+                  className={cx(
+                    'inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-[13px] font-semibold',
+                    badgeClasses('success'),
+                  )}
+                >
+                  <CheckCircle2 size={16} />
+                  Задание закрыто и подтверждено
+                </div>
+              ) : null}
+            </div>
+          </SectionCard>
+        </div>
+      </GlassPanel>
     </motion.div>
   );
 }
@@ -1015,28 +1167,25 @@ function HeroMetric({ label, value, hint }) {
       <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
         {label}
       </div>
-      <div className="mt-2 text-[24px] font-bold leading-none text-slate-950">
-        {value}
-      </div>
-      <div className="mt-2 text-[12px] text-slate-500">
-        {hint}
-      </div>
+      <div className="mt-2 text-[24px] font-bold leading-none text-slate-950">{value}</div>
+      <div className="mt-2 text-[12px] text-slate-500">{hint}</div>
     </div>
   );
 }
 
 function MetricCard({ title, value, hint, tone }) {
   return (
-    <GlassCard className={cx('rounded-[24px] border p-4 shadow-[0_16px_34px_rgba(15,23,42,0.04)]', metricClasses(tone))}>
+    <GlassCard
+      className={cx(
+        'rounded-[24px] border p-4 shadow-[0_16px_34px_rgba(15,23,42,0.04)]',
+        metricClasses(tone),
+      )}
+    >
       <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
         {title}
       </div>
-      <div className="mt-2 text-[28px] font-bold leading-none">
-        {value}
-      </div>
-      <div className="mt-2 text-[12px] text-slate-500">
-        {hint}
-      </div>
+      <div className="mt-2 text-[28px] font-bold leading-none">{value}</div>
+      <div className="mt-2 text-[12px] text-slate-500">{hint}</div>
     </GlassCard>
   );
 }
@@ -1073,15 +1222,13 @@ function FilterChip({ active, variant = 'neutral', children, count, icon: Icon, 
         'inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-[12px] font-semibold transition',
         active
           ? badgeClasses(variant)
-          : 'border-white/90 bg-white/78 text-slate-700 hover:bg-white'
+          : 'border-white/90 bg-white/78 text-slate-700 hover:bg-white',
       )}
     >
       {Icon ? <Icon size={13} /> : null}
       <span>{children}</span>
       {typeof count === 'number' ? (
-        <span className={cx('text-[11px]', active ? 'opacity-70' : 'text-slate-400')}>
-          {count}
-        </span>
+        <span className={cx('text-[11px]', active ? 'opacity-70' : 'text-slate-400')}>{count}</span>
       ) : null}
     </motion.button>
   );
@@ -1093,9 +1240,7 @@ function InfoBanner({ title, text, variant }) {
       <div className="text-[12px] font-semibold uppercase tracking-[0.14em] opacity-80">
         {title}
       </div>
-      <div className="mt-1.5 text-[13px] leading-6">
-        {text}
-      </div>
+      <div className="mt-1.5 text-[13px] leading-6">{text}</div>
     </div>
   );
 }
@@ -1108,7 +1253,7 @@ function SectionCard({ title, children, padded = true }) {
       animate="animate"
       className={cx(
         'rounded-[28px] border border-white/85 bg-white/76 shadow-[0_16px_34px_rgba(15,23,42,0.035)]',
-        padded ? 'p-4 sm:p-5' : 'overflow-hidden'
+        padded ? 'p-4 sm:p-5' : 'overflow-hidden',
       )}
     >
       {title ? (
@@ -1116,21 +1261,21 @@ function SectionCard({ title, children, padded = true }) {
           <SectionLabel>{title}</SectionLabel>
         </div>
       ) : null}
-      <div className={cx(!padded && title ? 'px-4 pb-4 pt-3 sm:px-5' : null)}>
-        {children}
-      </div>
+      <div className={cx(!padded && title ? 'px-4 pb-4 pt-3 sm:px-5' : null)}>{children}</div>
     </motion.div>
   );
 }
 
 function CompactBadge({ active, variant, children }) {
   return (
-    <span className={cx(
-      'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold',
-      active
-        ? 'border-white/90 bg-white text-slate-700 shadow-[0_8px_18px_rgba(15,23,42,0.06)]'
-        : badgeClasses(variant)
-    )}>
+    <span
+      className={cx(
+        'inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold',
+        active
+          ? 'border-white/90 bg-white text-slate-700 shadow-[0_8px_18px_rgba(15,23,42,0.06)]'
+          : badgeClasses(variant),
+      )}
+    >
       {children}
     </span>
   );
@@ -1139,7 +1284,9 @@ function CompactBadge({ active, variant, children }) {
 function MetaCell({ label, value }) {
   return (
     <div className="rounded-[22px] border border-white/85 bg-white/74 px-4 py-3 shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{label}</div>
+      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+        {label}
+      </div>
       <div className="mt-1.5 text-[14px] font-semibold leading-6 text-slate-900">{value}</div>
     </div>
   );
@@ -1148,7 +1295,9 @@ function MetaCell({ label, value }) {
 function SideInfo({ label, value, badgeVariant }) {
   return (
     <div className="rounded-[22px] border border-white/85 bg-white/74 px-4 py-3 shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">{label}</div>
+      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+        {label}
+      </div>
       {badgeVariant ? (
         <div className="mt-2">
           <ToneBadge variant={badgeVariant}>{value}</ToneBadge>
@@ -1187,7 +1336,12 @@ function ImageCard({ title, image, emptyLabel }) {
 
 function ToneBadge({ variant, children }) {
   return (
-    <span className={cx('inline-flex items-center rounded-full border px-3 py-1.5 text-[12px] font-semibold', badgeClasses(variant))}>
+    <span
+      className={cx(
+        'inline-flex items-center rounded-full border px-3 py-1.5 text-[12px] font-semibold',
+        badgeClasses(variant),
+      )}
+    >
       {children}
     </span>
   );

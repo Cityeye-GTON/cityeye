@@ -16,16 +16,17 @@ export async function recordCalibration({ supabase, reportId, prediction }) {
   const predictedType = classification?.type ?? prediction.type ?? null;
 
   try {
-    const { error } = await supabase
-      .from('ai_predictions_calibration')
-      .insert({
-        report_id: reportId,
-        predicted_score: confidence.score,
-        predicted_label: confidence.label,
-        predicted_type: predictedType,
-        features: confidence.features_snapshot,
-      });
-    if (error && !/ai_predictions_calibration|relation .* does not exist/i.test(error.message || '')) {
+    const { error } = await supabase.from('ai_predictions_calibration').insert({
+      report_id: reportId,
+      predicted_score: confidence.score,
+      predicted_label: confidence.label,
+      predicted_type: predictedType,
+      features: confidence.features_snapshot,
+    });
+    if (
+      error &&
+      !/ai_predictions_calibration|relation .* does not exist/i.test(error.message || '')
+    ) {
       console.warn('[calibrationStore] insert failed:', error.message);
     }
   } catch (err) {

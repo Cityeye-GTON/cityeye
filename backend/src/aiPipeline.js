@@ -120,7 +120,11 @@ function extractJson(text) {
     .trim();
   const m = clean.match(/\{[\s\S]*\}/);
   if (!m) return null;
-  try { return JSON.parse(m[0]); } catch { return null; }
+  try {
+    return JSON.parse(m[0]);
+  } catch {
+    return null;
+  }
 }
 
 function normSeverity(v) {
@@ -157,9 +161,20 @@ function aggregateUsage(calls) {
 
   const safeCalls = Array.isArray(calls) ? calls.filter(Boolean) : [];
   if (safeCalls.length === 0) {
-    return { total_calls: 0, prompt_tokens: 0, completion_tokens: 0, total_tokens: 0, fallback_used: false, providers: [], calls: [] };
+    return {
+      total_calls: 0,
+      prompt_tokens: 0,
+      completion_tokens: 0,
+      total_tokens: 0,
+      fallback_used: false,
+      providers: [],
+      calls: [],
+    };
   }
-  let prompt = 0, completion = 0, total = 0, fallback = false;
+  let prompt = 0,
+    completion = 0,
+    total = 0,
+    fallback = false;
   const providers = new Set();
   for (const c of safeCalls) {
     const t = tokensFrom(c);
@@ -173,7 +188,7 @@ function aggregateUsage(calls) {
     total_calls: safeCalls.length,
     prompt_tokens: prompt,
     completion_tokens: completion,
-    total_tokens: total || (prompt + completion),
+    total_tokens: total || prompt + completion,
     fallback_used: fallback,
     providers: [...providers],
     calls: safeCalls,
@@ -311,12 +326,15 @@ async function stepClassify(ctx, supabase, span, onUsage, signal = null) {
   if (exemplarBlock) classifierSource = 'few_shot_llm';
 
   const ocrHint = ctx.ocrText ? `\n- OCR с фото: ${ctx.ocrText.slice(0, 300)}` : '';
-  const visionHint = ctx.visionType ? `\n- AI-классификация фото: тип="${ctx.visionType}", описание="${ctx.visionDescription || ''}"` : '';
+  const visionHint = ctx.visionType
+    ? `\n- AI-классификация фото: тип="${ctx.visionType}", описание="${ctx.visionDescription || ''}"`
+    : '';
 
   // Almaty KB: сезонный контекст + категория улицы
   const seasonal = getSeasonalContext();
   const streetCat = detectStreetCategory(ctx.address || '');
-  const streetCatLabel = streetCat === 'A' ? 'магистральная (А)' : streetCat === 'B' ? 'городская (Б)' : 'местная';
+  const streetCatLabel =
+    streetCat === 'A' ? 'магистральная (А)' : streetCat === 'B' ? 'городская (Б)' : 'местная';
   const kbHint = `\n- Сезон (месяц ${new Date().getMonth() + 1}): ${seasonal.context}\n- Категория улицы: ${streetCatLabel}\n- Типично для сезона: ${seasonal.topTypes.join(', ')}`;
 
   const prompt = `/no_think
@@ -345,7 +363,8 @@ async function stepClassify(ctx, supabase, span, onUsage, signal = null) {
   let classification = null;
   try {
     const raw = await chatCompletion({
-      system: 'Ты — AI-анализатор городских проблем акимата Алматы. Классифицируй обращение точно по type и severity. Отвечай ТОЛЬКО JSON, без рассуждений и пояснений.',
+      system:
+        'Ты — AI-анализатор городских проблем акимата Алматы. Классифицируй обращение точно по type и severity. Отвечай ТОЛЬКО JSON, без рассуждений и пояснений.',
       user: prompt,
       onUsage,
       signal,
@@ -363,7 +382,8 @@ async function stepClassify(ctx, supabase, span, onUsage, signal = null) {
   const result = {
     type,
     severity,
-    detected_issue_title: classification?.detected_issue_title || `${TYPE_LABELS[type] || 'городская проблема'}`,
+    detected_issue_title:
+      classification?.detected_issue_title || `${TYPE_LABELS[type] || 'городская проблема'}`,
     ai_comment: classification?.ai_comment || '',
     risk_for: classification?.risk_for || '',
     recommended_action: classification?.recommended_action || '',
@@ -444,10 +464,10 @@ async function stepDedup(ctx, classification, embedding, supabase, span) {
           .limit(20);
 
         if (data?.length > 0) {
-          candidates = data.filter(r => {
+          candidates = data.filter((r) => {
             if (r.lat == null || r.lng == null) return false;
             const dLat = (r.lat - ctx.lat) * 111320;
-            const dLng = (r.lng - ctx.lng) * 111320 * Math.cos(ctx.lat * Math.PI / 180);
+            const dLng = (r.lng - ctx.lng) * 111320 * Math.cos((ctx.lat * Math.PI) / 180);
             return Math.sqrt(dLat * dLat + dLng * dLng) < 200;
           });
           dedupMethod = 'geo';
@@ -477,7 +497,7 @@ async function stepDedup(ctx, classification, embedding, supabase, span) {
 
         if (queryText) {
           try {
-            const docs = candidates.map(r => `${r.title || ''} ${r.address || ''}`);
+            const docs = candidates.map((r) => `${r.title || ''} ${r.address || ''}`);
             const ranked = await rerank({
               query: queryText,
               documents: docs,
@@ -486,8 +506,8 @@ async function stepDedup(ctx, classification, embedding, supabase, span) {
             // Higher threshold for text-only (0.8) vs geo-confirmed (0.7)
             const threshold = dedupMethod === 'text_only' ? 0.8 : 0.7;
             similarReports = ranked
-              .filter(r => r.relevance_score > threshold)
-              .map(r => candidates[r.index]);
+              .filter((r) => r.relevance_score > threshold)
+              .map((r) => candidates[r.index]);
             duplicateLikely = similarReports.length > 0;
             similarCount = similarReports.length;
           } catch {
@@ -508,7 +528,11 @@ async function stepDedup(ctx, classification, embedding, supabase, span) {
   }
 
   s.end({
-    output: { duplicate_likely: duplicateLikely, similar_count: similarCount, dedup_method: dedupMethod },
+    output: {
+      duplicate_likely: duplicateLikely,
+      similar_count: similarCount,
+      dedup_method: dedupMethod,
+    },
     metadata: { latency_ms: Date.now() - start },
   });
 
@@ -519,7 +543,15 @@ async function stepDedup(ctx, classification, embedding, supabase, span) {
 /*  STEP 4  –  ROUTE  decide responsible party                         */
 /* ------------------------------------------------------------------ */
 
-async function stepRoute(ctx, classification, dedup, embedding, supabase, span, budget = NO_BUDGET) {
+async function stepRoute(
+  ctx,
+  classification,
+  dedup,
+  embedding,
+  supabase,
+  span,
+  budget = NO_BUDGET,
+) {
   const s = span.span({ name: 'step_4_route' });
   const start = Date.now();
 
@@ -555,7 +587,7 @@ async function stepRoute(ctx, classification, dedup, embedding, supabase, span, 
           embedding,
           type: classification.type,
           topK: 5,
-          minSimilarity: 0.60,
+          minSimilarity: 0.6,
         });
         caseHistory = summarizeCaseHistory(rows);
         routingHints = deriveRoutingHints(caseHistory, kbCtx);
@@ -571,18 +603,19 @@ async function stepRoute(ctx, classification, dedup, embedding, supabase, span, 
   if (isRagConfigured()) {
     if (budget.exceededBy(STEP_MARGIN_MS.rag)) {
       budget.skip('rag', 'budget_exceeded');
-    } else try {
-      ragContext = await getRoutingContext({
-        type: classification.type,
-        severity: classification.severity,
-        address: ctx.address,
-        reporterRole: ctx.reporterRole,
-        aiComment: classification.ai_comment,
-      });
-      ragUsed = ragContext.length > 0;
-    } catch (err) {
-      console.warn('RAG retrieval failed:', err.message);
-    }
+    } else
+      try {
+        ragContext = await getRoutingContext({
+          type: classification.type,
+          severity: classification.severity,
+          address: ctx.address,
+          reporterRole: ctx.reporterRole,
+          aiComment: classification.ai_comment,
+        });
+        ragUsed = ragContext.length > 0;
+      } catch (err) {
+        console.warn('RAG retrieval failed:', err.message);
+      }
   }
 
   // LLM уточняет только когда есть дополнительный RAG-контекст или дубликаты
@@ -590,7 +623,12 @@ async function stepRoute(ctx, classification, dedup, embedding, supabase, span, 
   let routeReasoning = kbCtx.reasoning;
 
   // LLM вызывается если есть противоречие с KB, дубликаты, RAG или хронический backlog.
-  const needsLLM = (ragUsed || dedup.duplicateLikely || routingHints.contradicts_kb || routingHints.chronic_backlog) && isConfigured();
+  const needsLLM =
+    (ragUsed ||
+      dedup.duplicateLikely ||
+      routingHints.contradicts_kb ||
+      routingHints.chronic_backlog) &&
+    isConfigured();
   if (needsLLM) {
     try {
       const duplicateContext = dedup.duplicateLikely
@@ -628,7 +666,8 @@ async function stepRoute(ctx, classification, dedup, embedding, supabase, span, 
 ${kbBlock}${historyBlock}${ragSection}${contradictionNote}${backlogNote}`;
 
       const raw = await chatCompletion({
-        system: 'Ты — AI-маршрутизатор акимата Алматы. База знаний уже дала ответ. Уточни только если видишь явное основание. Отвечай ТОЛЬКО JSON.',
+        system:
+          'Ты — AI-маршрутизатор акимата Алматы. База знаний уже дала ответ. Уточни только если видишь явное основание. Отвечай ТОЛЬКО JSON.',
         user: routePrompt,
         onUsage: ctx.__onUsage,
         signal: ctx.__signal,
@@ -689,8 +728,8 @@ function stepScore(ctx, classification, dedup, routing, span) {
   const start = Date.now();
 
   // Категория улицы влияет на приоритет: магистраль (A) получает буст
-  const streetCategoryBoost = routing.kbCtx?.streetCategory === 'A' ? 10
-    : routing.kbCtx?.streetCategory === 'B' ? 5 : 0;
+  const streetCategoryBoost =
+    routing.kbCtx?.streetCategory === 'A' ? 10 : routing.kbCtx?.streetCategory === 'B' ? 5 : 0;
 
   // Сезонный буст если тип совпадает с горячим сезоном
   const seasonalBoost = routing.kbCtx?.isSeasonallyHot ? 5 : 0;
@@ -737,7 +776,16 @@ function stepScore(ctx, classification, dedup, routing, span) {
     });
   }
 
-  s.end({ output: { score, factors, street_boost: streetCategoryBoost, seasonal_boost: seasonalBoost, backlog_boost: backlogBoost }, metadata: { latency_ms: Date.now() - start } });
+  s.end({
+    output: {
+      score,
+      factors,
+      street_boost: streetCategoryBoost,
+      seasonal_boost: seasonalBoost,
+      backlog_boost: backlogBoost,
+    },
+    metadata: { latency_ms: Date.now() - start },
+  });
   return { score, factors };
 }
 
@@ -797,12 +845,18 @@ function stepExplain(ctx, classification, dedup, routing, scoring) {
  * @param {object}  [supabase]  optional supabase client for dedup queries
  * @returns {Promise<object>} full triage result with explainability
  */
-export async function runTriagePipeline(input, supabase = null, onProgressOrOpts = null, maybeOpts = null) {
+export async function runTriagePipeline(
+  input,
+  supabase = null,
+  onProgressOrOpts = null,
+  maybeOpts = null,
+) {
   // Backward-compatible signature: 3rd arg may be onProgress (legacy) or an
   // options object. New shape: runTriagePipeline(input, supabase, { onProgress, deadlineMs }).
-  const opts = typeof onProgressOrOpts === 'function'
-    ? { onProgress: onProgressOrOpts, ...(maybeOpts || {}) }
-    : (onProgressOrOpts || {});
+  const opts =
+    typeof onProgressOrOpts === 'function'
+      ? { onProgress: onProgressOrOpts, ...(maybeOpts || {}) }
+      : onProgressOrOpts || {};
   const onProgress = opts.onProgress || null;
   const deadlineMs = Number.isFinite(opts.deadlineMs) ? opts.deadlineMs : DEFAULT_DEADLINE_MS;
   const budget = deadlineMs > 0 ? new Budget(deadlineMs) : NO_BUDGET;
@@ -821,7 +875,7 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
   // Per-pipeline LLM usage accumulator. Each upstream call appends one
   // entry; we sum totals at the end and persist for cost analytics.
   const llmCalls = [];
-  const onUsage = info => {
+  const onUsage = (info) => {
     if (!info) return;
     llmCalls.push({
       provider: info.provider || 'unknown',
@@ -841,7 +895,7 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
   });
 
   const pipelineTrace = [];
-  const emitProgress = payload => {
+  const emitProgress = (payload) => {
     if (typeof onProgress !== 'function') return;
     try {
       onProgress(payload);
@@ -858,7 +912,11 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
     // Side-channel for nested LLM calls — see onUsage comment above.
     enrichedCtx.__onUsage = onUsage;
     enrichedCtx.__signal = signal;
-    const step0 = { step: 'input_ocr', latency_ms: Date.now() - t0, result: enrichedCtx.ocrText ? 'ocr_extracted' : 'no_ocr' };
+    const step0 = {
+      step: 'input_ocr',
+      latency_ms: Date.now() - t0,
+      result: enrichedCtx.ocrText ? 'ocr_extracted' : 'no_ocr',
+    };
     pipelineTrace.push(step0);
     emitProgress({ ...step0, state: 'step_completed' });
 
@@ -868,7 +926,7 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
     emitProgress({ step: 'embed', state: 'step_started', meta: { branch: 'parallel' } });
 
     const classifyPromise = stepClassify(enrichedCtx, supabase, trace, onUsage, signal)
-      .then(classification => {
+      .then((classification) => {
         const event = {
           step: 'classify',
           latency_ms: Date.now() - t12,
@@ -880,8 +938,13 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
         emitProgress({ ...event, state: 'step_completed', meta: { branch: 'parallel' } });
         return classification;
       })
-      .catch(error => {
-        emitProgress({ step: 'classify', state: 'step_failed', error: error.message, meta: { branch: 'parallel' } });
+      .catch((error) => {
+        emitProgress({
+          step: 'classify',
+          state: 'step_failed',
+          error: error.message,
+          meta: { branch: 'parallel' },
+        });
         throw error;
       });
 
@@ -897,8 +960,13 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
         emitProgress({ ...event, state: 'step_completed', meta: { branch: 'parallel' } });
         return { embedding };
       })
-      .catch(error => {
-        emitProgress({ step: 'embed', state: 'step_failed', error: error.message, meta: { branch: 'parallel' } });
+      .catch((error) => {
+        emitProgress({
+          step: 'embed',
+          state: 'step_failed',
+          error: error.message,
+          meta: { branch: 'parallel' },
+        });
         throw error;
       });
 
@@ -917,7 +985,11 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
       const t3 = Date.now();
       emitProgress({ step: 'dedup', state: 'step_started' });
       dedup = await stepDedup(enrichedCtx, classification, embedding, supabase, trace);
-      const step3 = { step: 'dedup', latency_ms: Date.now() - t3, result: `${dedup.similarCount} similar` };
+      const step3 = {
+        step: 'dedup',
+        latency_ms: Date.now() - t3,
+        result: `${dedup.similarCount} similar`,
+      };
       pipelineTrace.push(step3);
       emitProgress({ ...step3, state: 'step_completed' });
     }
@@ -927,7 +999,15 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
     // gated by the budget via routing's own checks.
     const t4 = Date.now();
     emitProgress({ step: 'route', state: 'step_started' });
-    const routing = await stepRoute(enrichedCtx, classification, dedup, embedding, supabase, trace, budget);
+    const routing = await stepRoute(
+      enrichedCtx,
+      classification,
+      dedup,
+      embedding,
+      supabase,
+      trace,
+      budget,
+    );
     const step4 = {
       step: 'route',
       latency_ms: Date.now() - t4,
@@ -959,15 +1039,22 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
     pipelineTrace.push(totalEvent);
     emitProgress({ ...totalEvent, state: 'pipeline_completed' });
 
-    trace.update({ output: { score: scoring.score, route: routing.route, severity: classification.severity } });
+    trace.update({
+      output: { score: scoring.score, route: routing.route, severity: classification.severity },
+    });
 
     const result = {
       // Core triage fields (backward-compatible with old single-call format)
       detected_issue_title: classification.detected_issue_title,
       type: classification.type,
-      severity: classification.severity === 'critical' ? 'КРИТИЧНО'
-        : classification.severity === 'high' ? 'ВЫСОКО'
-          : classification.severity === 'low' ? 'НИЗКО' : 'СРЕДНЕ',
+      severity:
+        classification.severity === 'critical'
+          ? 'КРИТИЧНО'
+          : classification.severity === 'high'
+            ? 'ВЫСОКО'
+            : classification.severity === 'low'
+              ? 'НИЗКО'
+              : 'СРЕДНЕ',
       priority_score: scoring.score,
       ai_comment: classification.ai_comment,
       recommended_action: classification.recommended_action,
@@ -999,33 +1086,38 @@ export async function runTriagePipeline(input, supabase = null, onProgressOrOpts
       },
 
       // Case-based reasoning: эмпирическая память по закрытым кейсам
-      case_history: routing.caseHistory && routing.caseHistory.count > 0 ? {
-        count: routing.caseHistory.count,
-        median_hours: routing.caseHistory.median_hours,
-        p75_hours: routing.caseHistory.p75_hours,
-        top_similarity: routing.caseHistory.top_similarity,
-        empirical_dept: routing.caseHistory.dept_mode,
-        dept_agreement: routing.caseHistory.dept_agreement,
-        empirical_org: routing.caseHistory.org_mode,
-        org_agreement: routing.caseHistory.org_agreement,
-        examples: routing.caseHistory.examples,
-        contradicts_kb: routing.routingHints.contradicts_kb,
-        chronic_backlog: routing.routingHints.chronic_backlog,
-      } : null,
+      case_history:
+        routing.caseHistory && routing.caseHistory.count > 0
+          ? {
+              count: routing.caseHistory.count,
+              median_hours: routing.caseHistory.median_hours,
+              p75_hours: routing.caseHistory.p75_hours,
+              top_similarity: routing.caseHistory.top_similarity,
+              empirical_dept: routing.caseHistory.dept_mode,
+              dept_agreement: routing.caseHistory.dept_agreement,
+              empirical_org: routing.caseHistory.org_mode,
+              org_agreement: routing.caseHistory.org_agreement,
+              examples: routing.caseHistory.examples,
+              contradicts_kb: routing.routingHints.contradicts_kb,
+              chronic_backlog: routing.routingHints.chronic_backlog,
+            }
+          : null,
 
       // Almaty KB: точные данные из базы знаний города
-      almaty_context: routing.kbCtx ? {
-        district: routing.kbCtx.district,
-        district_akim: routing.kbCtx.districtAkim,
-        district_phone: routing.kbCtx.districtPhone,
-        street_category: routing.kbCtx.streetCategory,
-        street_category_label: routing.kbCtx.streetCategoryLabel,
-        primary_department: routing.kbCtx.primaryDepartment,
-        primary_department_phone: routing.kbCtx.primaryDepartmentPhone,
-        sla_hours: routing.kbCtx.slaHours,
-        seasonal_context: routing.kbCtx.seasonalContext,
-        is_seasonally_hot: routing.kbCtx.isSeasonallyHot,
-      } : null,
+      almaty_context: routing.kbCtx
+        ? {
+            district: routing.kbCtx.district,
+            district_akim: routing.kbCtx.districtAkim,
+            district_phone: routing.kbCtx.districtPhone,
+            street_category: routing.kbCtx.streetCategory,
+            street_category_label: routing.kbCtx.streetCategoryLabel,
+            primary_department: routing.kbCtx.primaryDepartment,
+            primary_department_phone: routing.kbCtx.primaryDepartmentPhone,
+            sla_hours: routing.kbCtx.slaHours,
+            seasonal_context: routing.kbCtx.seasonalContext,
+            is_seasonally_hot: routing.kbCtx.isSeasonallyHot,
+          }
+        : null,
 
       // NEW: pipeline trace for transparency
       ai_pipeline_trace: pipelineTrace,

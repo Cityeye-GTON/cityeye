@@ -12,9 +12,12 @@ export default function AuthRouteClient({ view }) {
   const searchParams = useSearchParams();
   const { authError, authLoading, loginDemo, logout, user } = useCityEye();
   const safeView = VALID_VIEWS.has(view) ? view : 'sign-in';
-  const roleHint = safeView === 'gov'
-    ? 'government'
-    : (searchParams.get('role') === 'business' ? 'business' : 'citizen');
+  const roleHint =
+    safeView === 'gov'
+      ? 'government'
+      : searchParams.get('role') === 'business'
+        ? 'business'
+        : 'citizen';
 
   return (
     <AuthPage
@@ -23,7 +26,7 @@ export default function AuthRouteClient({ view }) {
       user={user}
       loading={authLoading}
       externalError={authError}
-      onViewChange={nextView => router.push(hrefForAuthView(nextView, roleHint))}
+      onViewChange={(nextView) => router.push(hrefForAuthView(nextView, roleHint))}
       onRoleChange={() => {}}
       onBack={() => router.push('/map')}
       onLogout={logout}

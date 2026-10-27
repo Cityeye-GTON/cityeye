@@ -54,7 +54,8 @@ function matchesPrimaryFilter(report, filterId) {
 
   if (filterId === 'all') return true;
   if (filterId === 'priority') return severity === 'critical' || severity === 'high';
-  if (filterId === 'in_progress') return status === 'in_progress' || status === 'waiting_partner' || status === 'triage';
+  if (filterId === 'in_progress')
+    return status === 'in_progress' || status === 'waiting_partner' || status === 'triage';
   if (filterId === 'shared') return isSharedCase(report);
   if (filterId === 'resolved') return status === 'resolved' || status === 'verified';
   return true;
@@ -88,37 +89,41 @@ function getPrimaryImage(report) {
 }
 
 function getSeverityLabel(report) {
-  return {
-    critical: 'Критично',
-    high: 'Высокий',
-    medium: 'Средний',
-    low: 'Низкий',
-    resolved: 'Решено',
-  }[normalizeSeverityKey(report?.severity, report?.status)] ?? 'Средний';
+  return (
+    {
+      critical: 'Критично',
+      high: 'Высокий',
+      medium: 'Средний',
+      low: 'Низкий',
+      resolved: 'Решено',
+    }[normalizeSeverityKey(report?.severity, report?.status)] ?? 'Средний'
+  );
 }
 
 function formatReportCount(count) {
   const lastTwo = count % 100;
   const last = count % 10;
-  const word = lastTwo >= 11 && lastTwo <= 14
-    ? 'обращений'
-    : last === 1
-      ? 'обращение'
-      : last >= 2 && last <= 4
-        ? 'обращения'
-        : 'обращений';
+  const word =
+    lastTwo >= 11 && lastTwo <= 14
+      ? 'обращений'
+      : last === 1
+        ? 'обращение'
+        : last >= 2 && last <= 4
+          ? 'обращения'
+          : 'обращений';
   return `${count} ${word} в обзоре`;
 }
 
 function SeverityBadge({ report }) {
   const level = normalizeSeverityKey(report?.severity, report?.status);
-  const color = {
-    critical: '#dc2626',
-    high: '#d97706',
-    medium: '#2563eb',
-    low: '#7c3aed',
-    resolved: '#16a34a',
-  }[level] ?? '#64748b';
+  const color =
+    {
+      critical: '#dc2626',
+      high: '#d97706',
+      medium: '#2563eb',
+      low: '#7c3aed',
+      resolved: '#16a34a',
+    }[level] ?? '#64748b';
 
   return (
     <span
@@ -134,47 +139,46 @@ export default function MapPageClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useCityEye();
-  const {
-    reports,
-    page,
-  } = useReportsResource({ limit: 260, view: 'map' });
-  const {
-    analyticsOverview,
-  } = useAnalyticsOverview();
+  const { reports, page } = useReportsResource({ limit: 260, view: 'map' });
+  const { analyticsOverview } = useAnalyticsOverview();
   const [activeFilter, setActiveFilter] = useState('all');
-  const [mapLayerMode, setMapLayerMode] = useState(user?.role === 'government' || user?.role === 'business' ? 'both' : 'pins');
+  const [mapLayerMode, setMapLayerMode] = useState(
+    user?.role === 'government' || user?.role === 'business' ? 'both' : 'pins',
+  );
 
   const selectedReportId = searchParams.get('report');
   const filteredReports = useMemo(
-    () => sortReports(reports.filter(report => matchesPrimaryFilter(report, activeFilter))),
-    [activeFilter, reports]
+    () => sortReports(reports.filter((report) => matchesPrimaryFilter(report, activeFilter))),
+    [activeFilter, reports],
   );
 
   const selectedReport = useMemo(
-    () => filteredReports.find(report => String(report.id) === String(selectedReportId))
-      || reports.find(report => String(report.id) === String(selectedReportId))
-      || null,
-    [filteredReports, reports, selectedReportId]
+    () =>
+      filteredReports.find((report) => String(report.id) === String(selectedReportId)) ||
+      reports.find((report) => String(report.id) === String(selectedReportId)) ||
+      null,
+    [filteredReports, reports, selectedReportId],
   );
 
   const filteredReportIds = useMemo(
-    () => new Set(filteredReports.map(report => String(report.id))),
-    [filteredReports]
+    () => new Set(filteredReports.map((report) => String(report.id))),
+    [filteredReports],
   );
 
   const filteredHeatmapPoints = useMemo(() => {
-    const points = analyticsOverview?.geo_heatmap_points ?? analyticsOverview?.geoHeatmapPoints ?? [];
+    const points =
+      analyticsOverview?.geo_heatmap_points ?? analyticsOverview?.geoHeatmapPoints ?? [];
     if (!Array.isArray(points)) return [];
-    return points.filter(point => filteredReportIds.has(String(point.id)));
+    return points.filter((point) => filteredReportIds.has(String(point.id)));
   }, [analyticsOverview, filteredReportIds]);
 
   const filteredHotspots = useMemo(
     () => buildGeoHotspotsFromPoints(filteredHeatmapPoints),
-    [filteredHeatmapPoints]
+    [filteredHeatmapPoints],
   );
   useEffect(() => {
     if (!selectedReportId) return;
-    const exists = reports.some(report => String(report.id) === String(selectedReportId));
+    const exists = reports.some((report) => String(report.id) === String(selectedReportId));
     if (!exists) {
       router.replace('/map');
     }
@@ -217,7 +221,7 @@ export default function MapPageClient() {
             </div>
 
             <div className="flex flex-wrap gap-2 pb-1">
-              {FILTERS.map(filter => {
+              {FILTERS.map((filter) => {
                 const Icon = filter.icon;
                 const active = activeFilter === filter.id;
                 return (
@@ -240,7 +244,7 @@ export default function MapPageClient() {
             </div>
 
             <div className="flex flex-wrap gap-2 pb-1">
-              {MAP_LAYER_MODES.map(mode => (
+              {MAP_LAYER_MODES.map((mode) => (
                 <button
                   key={mode.id}
                   onClick={() => setMapLayerMode(mode.id)}
@@ -253,7 +257,10 @@ export default function MapPageClient() {
                   {mode.label}
                 </button>
               ))}
-              <button onClick={() => router.push('/report')} className="glass-button-primary min-h-10 shrink-0 whitespace-nowrap px-4 py-2 text-[13px]">
+              <button
+                onClick={() => router.push('/report')}
+                className="glass-button-primary min-h-10 shrink-0 whitespace-nowrap px-4 py-2 text-[13px]"
+              >
                 Подать обращение
               </button>
             </div>
@@ -267,13 +274,23 @@ export default function MapPageClient() {
             <div className="glass-panel-matte max-h-[calc(100vh-112px)] overflow-y-auto rounded-[26px] p-5 shadow-matte-xl">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-city-subtle">Выбранное обращение</div>
-                  <div className="mt-1 text-[20px] font-bold leading-[1.15] text-city-text">{getReportTitle(selectedReport)}</div>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-city-subtle">
+                    Выбранное обращение
+                  </div>
+                  <div className="mt-1 text-[20px] font-bold leading-[1.15] text-city-text">
+                    {getReportTitle(selectedReport)}
+                  </div>
                   <div className="mt-1 text-[12px] text-city-muted">
-                    {selectedReport.address || 'Алматы'} · {formatRelativeTime(selectedReport.created_at)}
+                    {selectedReport.address || 'Алматы'} ·{' '}
+                    {formatRelativeTime(selectedReport.created_at)}
                   </div>
                 </div>
-                <button onClick={clearSelectedReport} className="glass-button-secondary px-3 py-2 text-[12px]">Закрыть</button>
+                <button
+                  onClick={clearSelectedReport}
+                  className="glass-button-secondary px-3 py-2 text-[12px]"
+                >
+                  Закрыть
+                </button>
               </div>
 
               {getPrimaryImage(selectedReport) ? (
@@ -286,13 +303,21 @@ export default function MapPageClient() {
 
               <div className="mt-4 flex flex-wrap gap-2">
                 <SeverityBadge report={selectedReport} />
-                <span className="glass-chip">{REPORT_STATUS_LABEL[selectedReport.status] ?? 'Новый'}</span>
+                <span className="glass-chip">
+                  {REPORT_STATUS_LABEL[selectedReport.status] ?? 'Новый'}
+                </span>
                 <span
                   className="inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] font-bold"
                   style={{
-                    background: (RESPONSIBILITY_STYLE[getResponsibleRole(selectedReport)] ?? RESPONSIBILITY_STYLE.government).bg,
+                    background: (
+                      RESPONSIBILITY_STYLE[getResponsibleRole(selectedReport)] ??
+                      RESPONSIBILITY_STYLE.government
+                    ).bg,
                     border: `1px solid ${(RESPONSIBILITY_STYLE[getResponsibleRole(selectedReport)] ?? RESPONSIBILITY_STYLE.government).border}`,
-                    color: (RESPONSIBILITY_STYLE[getResponsibleRole(selectedReport)] ?? RESPONSIBILITY_STYLE.government).color,
+                    color: (
+                      RESPONSIBILITY_STYLE[getResponsibleRole(selectedReport)] ??
+                      RESPONSIBILITY_STYLE.government
+                    ).color,
                   }}
                 >
                   {RESPONSIBILITY_LABEL[getResponsibleRole(selectedReport)]}
@@ -301,7 +326,10 @@ export default function MapPageClient() {
 
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <InfoCard label="Источник" value={getReporterName(selectedReport)} />
-                <InfoCard label="Исполнитель" value={getAssignedOrgName(selectedReport) || 'Назначается акиматом'} />
+                <InfoCard
+                  label="Исполнитель"
+                  value={getAssignedOrgName(selectedReport) || 'Назначается акиматом'}
+                />
               </div>
 
               {getAIDossier(selectedReport)?.hasTriage ? (
@@ -311,10 +339,13 @@ export default function MapPageClient() {
               ) : null}
 
               <div className="mt-4 flex gap-2">
-                <button onClick={() => router.push('/report')} className="glass-button-secondary flex-1 px-4 py-3 text-[13px]">
+                <button
+                  onClick={() => router.push('/report')}
+                  className="glass-button-secondary flex-1 px-4 py-3 text-[13px]"
+                >
                   Новое обращение
                 </button>
-                {(user?.role === 'government' || user?.role === 'business') ? (
+                {user?.role === 'government' || user?.role === 'business' ? (
                   <button
                     onClick={() => router.push(user?.role === 'business' ? '/contractor' : '/gov')}
                     className="glass-button-primary flex-1 px-4 py-3 text-[13px]"
@@ -330,15 +361,28 @@ export default function MapPageClient() {
             <div className="glass-panel-matte rounded-[24px] p-4 shadow-matte-xl">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-city-subtle">Выбрано на карте</div>
-                  <div className="mt-1 truncate text-[16px] font-bold text-city-text">{getReportTitle(selectedReport)}</div>
-                  <div className="mt-1 text-[12px] text-city-muted">{selectedReport.address || 'Алматы'}</div>
+                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-city-subtle">
+                    Выбрано на карте
+                  </div>
+                  <div className="mt-1 truncate text-[16px] font-bold text-city-text">
+                    {getReportTitle(selectedReport)}
+                  </div>
+                  <div className="mt-1 text-[12px] text-city-muted">
+                    {selectedReport.address || 'Алматы'}
+                  </div>
                 </div>
-                <button onClick={clearSelectedReport} className="glass-button-secondary px-3 py-2 text-[12px]">Закрыть</button>
+                <button
+                  onClick={clearSelectedReport}
+                  className="glass-button-secondary px-3 py-2 text-[12px]"
+                >
+                  Закрыть
+                </button>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
                 <SeverityBadge report={selectedReport} />
-                <span className="glass-chip">{REPORT_STATUS_LABEL[selectedReport.status] ?? 'Новый'}</span>
+                <span className="glass-chip">
+                  {REPORT_STATUS_LABEL[selectedReport.status] ?? 'Новый'}
+                </span>
               </div>
             </div>
           </div>
@@ -354,9 +398,7 @@ function InfoCard({ label, value }) {
       <div className="mb-[5px] text-[10px] font-bold uppercase tracking-[0.08em] text-city-subtle">
         {label}
       </div>
-      <div className="text-[13px] font-semibold leading-[1.5] text-city-text">
-        {value}
-      </div>
+      <div className="text-[13px] font-semibold leading-[1.5] text-city-text">{value}</div>
     </div>
   );
 }

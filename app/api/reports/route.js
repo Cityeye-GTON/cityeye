@@ -11,7 +11,11 @@ import {
 } from '../../../lib/server/reportValidation.js';
 import { toAppError } from '../../../lib/server/errors.js';
 import { captureError, withRouteInstrumentation } from '../../../lib/server/observability.js';
-import { getIdempotencyKey, lookupIdempotent, storeIdempotent } from '../../../lib/server/idempotency.js';
+import {
+  getIdempotencyKey,
+  lookupIdempotent,
+  storeIdempotent,
+} from '../../../lib/server/idempotency.js';
 import { createServerSupabaseClient } from '../../../lib/server/supabaseServer.js';
 
 export const runtime = 'nodejs';
@@ -24,7 +28,8 @@ export const GET = withRouteInstrumentation('reports.GET', async function GET(re
     return NextResponse.json(page);
   } catch (error) {
     const appError = toAppError(error, 'Failed to read reports');
-    if (appError.statusCode >= 500) await captureError(error, { route: 'reports.GET' }).catch(() => {});
+    if (appError.statusCode >= 500)
+      await captureError(error, { route: 'reports.GET' }).catch(() => {});
     return NextResponse.json(appError.toJSON(), { status: appError.statusCode });
   }
 });
@@ -38,7 +43,7 @@ export const POST = withRouteInstrumentation('reports.POST', async function POST
   } catch (error) {
     return NextResponse.json(
       { error: error.message || 'Authentication required' },
-      { status: error.statusCode || 401 }
+      { status: error.statusCode || 401 },
     );
   }
 
@@ -46,10 +51,7 @@ export const POST = withRouteInstrumentation('reports.POST', async function POST
   try {
     validateCreateReportPayload(payload);
   } catch (error) {
-    return NextResponse.json(
-      { error: error.message },
-      { status: error.statusCode || 400 }
-    );
+    return NextResponse.json({ error: error.message }, { status: error.statusCode || 400 });
   }
 
   const { ai_prediction: aiPrediction, ...reportPayload } = payload || {};
@@ -81,7 +83,7 @@ export const POST = withRouteInstrumentation('reports.POST', async function POST
         ...reportPayload,
         ...buildReportAuthorFields(auth.profile),
       },
-      { authToken: auth.token, aiPrediction: aiPrediction || null }
+      { authToken: auth.token, aiPrediction: aiPrediction || null },
     );
 
     if (idempotencyKey) {
@@ -98,7 +100,8 @@ export const POST = withRouteInstrumentation('reports.POST', async function POST
     return NextResponse.json(report, { status: 201 });
   } catch (error) {
     const appError = toAppError(error, 'Failed to create report');
-    if (appError.statusCode >= 500) await captureError(error, { route: 'reports.POST' }).catch(() => {});
+    if (appError.statusCode >= 500)
+      await captureError(error, { route: 'reports.POST' }).catch(() => {});
     return NextResponse.json(appError.toJSON(), { status: appError.statusCode });
   }
 });

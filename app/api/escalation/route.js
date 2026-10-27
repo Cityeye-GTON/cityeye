@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient } from '../../../lib/server/supabaseServer.js';
 import { requireAuthenticatedRequest } from '../../../lib/server/requestAuth.js';
-import { enforceRateLimit, rateLimitResponse, rateLimitHeaders } from '../../../lib/server/rateLimit.js';
+import {
+  enforceRateLimit,
+  rateLimitResponse,
+  rateLimitHeaders,
+} from '../../../lib/server/rateLimit.js';
 import { withRouteInstrumentation, captureError } from '../../../lib/server/observability.js';
 import { CODES, toAppError } from '../../../lib/server/errors.js';
 
@@ -60,17 +64,19 @@ async function findEscalationCandidates(supabase) {
   // O(roundtrip). With 4 rules and ~150ms each, this is ~450ms saved.
   const now = Date.now();
 
-  const queries = ESCALATION_RULES.map(rule => {
+  const queries = ESCALATION_RULES.map((rule) => {
     const cutoff = new Date(now - rule.maxAgeHours * 3600000).toISOString();
     let query = supabase
       .from('reports')
-      .select('id, title, detected_issue_title, type, severity, status, address, created_at, updated_at, priority_score, responsible_role, assigned_org_name')
+      .select(
+        'id, title, detected_issue_title, type, severity, status, address, created_at, updated_at, priority_score, responsible_role, assigned_org_name',
+      )
       .in('status', rule.statuses)
       .lt('updated_at', cutoff)
       .order('priority_score', { ascending: false })
       .limit(20);
     if (rule.severities) query = query.in('severity', rule.severities);
-    return query.then(res => ({ rule, res }));
+    return query.then((res) => ({ rule, res }));
   });
 
   const settled = await Promise.all(queries);
@@ -90,7 +96,7 @@ async function findEscalationCandidates(supabase) {
       escalation_level: rule.escalation_level,
       max_age_hours: rule.maxAgeHours,
       count: data.length,
-      reports: data.map(r => ({
+      reports: data.map((r) => ({
         id: r.id,
         title: r.detected_issue_title || r.title || r.type,
         address: r.address,
@@ -128,7 +134,7 @@ export const GET = withRouteInstrumentation('escalation.GET', async function GET
   } catch (error) {
     return NextResponse.json(
       { error: error.message || 'Authentication required', code: error.code },
-      { status: error.statusCode || 401 }
+      { status: error.statusCode || 401 },
     );
   }
 
@@ -137,10 +143,10 @@ export const GET = withRouteInstrumentation('escalation.GET', async function GET
     const escalations = await findEscalationCandidates(supabase);
 
     const urgentCount = escalations
-      .filter(e => e.escalation_level === 'urgent')
+      .filter((e) => e.escalation_level === 'urgent')
       .reduce((sum, e) => sum + e.count, 0);
     const warningCount = escalations
-      .filter(e => e.escalation_level === 'warning')
+      .filter((e) => e.escalation_level === 'warning')
       .reduce((sum, e) => sum + e.count, 0);
     const totalCount = escalations.reduce((sum, e) => sum + e.count, 0);
 
@@ -154,11 +160,12 @@ export const GET = withRouteInstrumentation('escalation.GET', async function GET
           checked_at: new Date().toISOString(),
         },
       },
-      { headers: rateLimitHeaders(rl) }
+      { headers: rateLimitHeaders(rl) },
     );
   } catch (error) {
     const appError = toAppError(error, 'Escalation check failed');
-    if (appError.statusCode >= 500) await captureError(error, { route: 'escalation.GET' }).catch(() => {});
+    if (appError.statusCode >= 500)
+      await captureError(error, { route: 'escalation.GET' }).catch(() => {});
     return NextResponse.json(appError.toJSON(), { status: appError.statusCode });
   }
 });
@@ -174,7 +181,7 @@ export const POST = withRouteInstrumentation('escalation.POST', async function P
   } catch (error) {
     return NextResponse.json(
       { error: error.message || 'Authentication required', code: error.code },
-      { status: error.statusCode || 401 }
+      { status: error.statusCode || 401 },
     );
   }
 
@@ -185,7 +192,7 @@ export const POST = withRouteInstrumentation('escalation.POST', async function P
     // Run all urgent updates in parallel — they target distinct rows.
     // Also dedupe: if the same id already appears under another rule (rare
     // overlap, but possible), only write once.
-    const urgentRules = escalations.filter(e => e.escalation_level === 'urgent');
+    const urgentRules = escalations.filter((e) => e.escalation_level === 'urgent');
     const seen = new Set();
     const updates = [];
     for (const rule of urgentRules) {
@@ -199,13 +206,13 @@ export const POST = withRouteInstrumentation('escalation.POST', async function P
             .update({ partner_comment: comment, updated_at: new Date().toISOString() })
             .eq('id', report.id)
             .then(({ error }) => ({ id: report.id, ok: !error, error: error?.message }))
-            .catch(err => ({ id: report.id, ok: false, error: err.message }))
+            .catch((err) => ({ id: report.id, ok: false, error: err.message })),
         );
       }
     }
 
     const outcomes = await Promise.all(updates);
-    const escalatedCount = outcomes.filter(o => o.ok).length;
+    const escalatedCount = outcomes.filter((o) => o.ok).length;
     for (const o of outcomes) {
       if (!o.ok) console.warn(`Failed to escalate report ${o.id}: ${o.error}`);
     }
@@ -216,11 +223,12 @@ export const POST = withRouteInstrumentation('escalation.POST', async function P
         auto_escalated: escalatedCount,
         checked_at: new Date().toISOString(),
       },
-      { headers: rateLimitHeaders(rl) }
+      { headers: rateLimitHeaders(rl) },
     );
   } catch (error) {
     const appError = toAppError(error, 'Auto-escalation failed');
-    if (appError.statusCode >= 500) await captureError(error, { route: 'escalation.POST' }).catch(() => {});
+    if (appError.statusCode >= 500)
+      await captureError(error, { route: 'escalation.POST' }).catch(() => {});
     return NextResponse.json(appError.toJSON(), { status: appError.statusCode });
   }
 });

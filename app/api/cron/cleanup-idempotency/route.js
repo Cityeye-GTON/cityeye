@@ -35,7 +35,10 @@ export async function GET(request) {
       .delete({ count: 'exact' })
       .lt('expires_at', nowIso);
 
-    if (expiredErr && !/relation .* does not exist|idempotency_keys/i.test(expiredErr.message || '')) {
+    if (
+      expiredErr &&
+      !/relation .* does not exist|idempotency_keys/i.test(expiredErr.message || '')
+    ) {
       throw expiredErr;
     }
 
@@ -58,7 +61,7 @@ export async function GET(request) {
     console.error('[cron/cleanup-idempotency] failed:', error);
     return NextResponse.json(
       { ok: false, error: error.message || 'cleanup failed' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

@@ -50,7 +50,7 @@ export async function GET(request) {
     console.error('[cron/cleanup-pipeline-runs] failed:', error);
     return NextResponse.json(
       { ok: false, error: error.message || 'cleanup failed' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

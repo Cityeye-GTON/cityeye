@@ -2,7 +2,11 @@ import { NextResponse } from 'next/server';
 import { runTriagePipeline } from '../../../backend/src/aiPipeline.js';
 import { createOptionalSupabaseClient } from '../../../lib/server/analyzeContext.js';
 import { getCachedAnalyzeResult } from '../../../lib/server/analyzeCache.js';
-import { enforceRateLimit, rateLimitResponse, rateLimitHeaders } from '../../../lib/server/rateLimit.js';
+import {
+  enforceRateLimit,
+  rateLimitResponse,
+  rateLimitHeaders,
+} from '../../../lib/server/rateLimit.js';
 import { captureError, withRouteInstrumentation } from '../../../lib/server/observability.js';
 import { CODES } from '../../../lib/server/errors.js';
 import { recordPipelineRun } from '../../../lib/server/pipelineRuns.js';
@@ -53,23 +57,27 @@ export const POST = withRouteInstrumentation('analyze.POST', async function POST
     const mapped = mapAnalyzeError(error);
     if (mapped.isTransport) {
       void recordPipelineRun({ supabase: supabaseForFailureLog, result: null, error, startedAt });
-      if (!mapped.isBreakerOpen) await captureError(error, { route: 'analyze.POST', kind: error.kind }).catch(() => {});
+      if (!mapped.isBreakerOpen)
+        await captureError(error, { route: 'analyze.POST', kind: error.kind }).catch(() => {});
 
-      return NextResponse.json({
-        error: 'AI pipeline failed',
-        code: mapped.code,
-        detail: error.message,
-        // Soft fallback payload so the client UI degrades gracefully.
-        detected_issue_title: 'Ошибка AI-анализа',
-        type: 'other',
-        severity: 'СРЕДНЕ',
-        priority_score: 50,
-        ai_comment: mapped.isBreakerOpen
-          ? 'AI временно недоступен (защита от каскадных сбоев). Попробуйте через минуту.'
-          : 'AI-пайплайн временно недоступен. Кейс принят без автоматической классификации.',
-        suggested_responsible_role: 'government',
-        confidence_label: 'low',
-      }, { status: mapped.statusCode });
+      return NextResponse.json(
+        {
+          error: 'AI pipeline failed',
+          code: mapped.code,
+          detail: error.message,
+          // Soft fallback payload so the client UI degrades gracefully.
+          detected_issue_title: 'Ошибка AI-анализа',
+          type: 'other',
+          severity: 'СРЕДНЕ',
+          priority_score: 50,
+          ai_comment: mapped.isBreakerOpen
+            ? 'AI временно недоступен (защита от каскадных сбоев). Попробуйте через минуту.'
+            : 'AI-пайплайн временно недоступен. Кейс принят без автоматической классификации.',
+          suggested_responsible_role: 'government',
+          confidence_label: 'low',
+        },
+        { status: mapped.statusCode },
+      );
     }
 
     const appError = mapped.appError;

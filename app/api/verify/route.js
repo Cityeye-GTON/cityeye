@@ -60,7 +60,7 @@ export async function POST(request) {
     console.error('Verify failed:', error.message);
     return NextResponse.json(
       { error: 'Verification failed', detail: error.message },
-      { status: error.statusCode || 500 }
+      { status: error.statusCode || 500 },
     );
   }
 }

@@ -39,7 +39,8 @@ const supabase = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const INSTRUCTION = 'Ты классифицируешь городские обращения жителей Алматы. Верни JSON с полями type, severity, detected_issue_title, ai_comment, risk_for, recommended_action, estimated_fix_time, responsible_dept.';
+const INSTRUCTION =
+  'Ты классифицируешь городские обращения жителей Алматы. Верни JSON с полями type, severity, detected_issue_title, ai_comment, risk_for, recommended_action, estimated_fix_time, responsible_dept.';
 
 function confidenceRank(label) {
   return { high: 3, medium: 2, low: 1 }[String(label || '').toLowerCase()] || 0;
@@ -75,7 +76,9 @@ async function main() {
 
   let query = supabase
     .from('reports')
-    .select('id, type, verified_type, severity, address, comment, description, reporter_role, image_url, detected_issue_title, ai_comment, risk_for, recommended_action, estimated_fix_time, responsible_dept, confidence_label, lat, lng, status, created_at')
+    .select(
+      'id, type, verified_type, severity, address, comment, description, reporter_role, image_url, detected_issue_title, ai_comment, risk_for, recommended_action, estimated_fix_time, responsible_dept, confidence_label, lat, lng, status, created_at',
+    )
     .in('status', ['verified', 'resolved'])
     .not('verified_type', 'is', null)
     .order('created_at', { ascending: false })
@@ -110,16 +113,18 @@ async function main() {
       lat: row.lat,
       lng: row.lng,
     });
-    lines.push(JSON.stringify({
-      instruction: INSTRUCTION,
-      input: buildInput(row, kb),
-      output: JSON.stringify(buildOutput(row, kb)),
-      meta: {
-        id: row.id,
-        confidence: row.confidence_label || null,
-        created_at: row.created_at,
-      },
-    }));
+    lines.push(
+      JSON.stringify({
+        instruction: INSTRUCTION,
+        input: buildInput(row, kb),
+        output: JSON.stringify(buildOutput(row, kb)),
+        meta: {
+          id: row.id,
+          confidence: row.confidence_label || null,
+          created_at: row.created_at,
+        },
+      }),
+    );
     stats.kept++;
   }
 
@@ -133,4 +138,7 @@ async function main() {
   console.log('[export] stats:', stats);
 }
 
-main().catch(err => { console.error(err); process.exit(1); });
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

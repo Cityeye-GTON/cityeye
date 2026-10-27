@@ -17,7 +17,7 @@ export function ServiceWorkerRegistrar() {
     if (!('serviceWorker' in navigator)) return;
 
     const register = () => {
-      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(err => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
         console.warn('[sw] register failed:', err?.message);
       });
     };

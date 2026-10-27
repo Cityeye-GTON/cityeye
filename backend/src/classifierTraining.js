@@ -50,12 +50,7 @@ export function knnFastPathEnabled() {
  * @param {number}   [opts.minSimilarity=0.55]
  * @returns {Promise<Array<{id:string, verified_type:string, similarity:number, comment:string, address:string, title:string}>>}
  */
-export async function fetchExemplars({
-  supabase,
-  embedding,
-  topK = 8,
-  minSimilarity = 0.55,
-}) {
+export async function fetchExemplars({ supabase, embedding, topK = 8, minSimilarity = 0.55 }) {
   if (!supabase || !Array.isArray(embedding) || embedding.length === 0) {
     return [];
   }
@@ -75,8 +70,8 @@ export async function fetchExemplars({
 
     const rows = Array.isArray(data) ? data : [];
     return rows
-      .filter(row => row && VALID_TYPES.has(row.verified_type))
-      .map(row => ({
+      .filter((row) => row && VALID_TYPES.has(row.verified_type))
+      .map((row) => ({
         id: row.id,
         verified_type: row.verified_type,
         similarity: Number(row.similarity) || 0,
@@ -101,11 +96,10 @@ export async function fetchExemplars({
  *
  * Returns null if any check fails — caller should fall back to the LLM.
  */
-export function knnPredict(exemplars, {
-  topSimilarity = 0.88,
-  agreementRatio = 0.6,
-  minNeighbors = 3,
-} = {}) {
+export function knnPredict(
+  exemplars,
+  { topSimilarity = 0.88, agreementRatio = 0.6, minNeighbors = 3 } = {},
+) {
   if (!Array.isArray(exemplars) || exemplars.length < minNeighbors) return null;
 
   const top = exemplars[0];
@@ -148,11 +142,8 @@ export function knnPredict(exemplars, {
 export function formatExemplarsForPrompt(exemplars, maxExamples = 5) {
   if (!Array.isArray(exemplars) || exemplars.length === 0) return '';
 
-  const picked = exemplars.slice(0, maxExamples).map(ex => {
-    const text = (ex.comment || ex.title || '')
-      .trim()
-      .replace(/\s+/g, ' ')
-      .slice(0, 200);
+  const picked = exemplars.slice(0, maxExamples).map((ex) => {
+    const text = (ex.comment || ex.title || '').trim().replace(/\s+/g, ' ').slice(0, 200);
     const addr = (ex.address || '').trim().slice(0, 120);
     const addrHint = addr ? ` | Адрес: "${addr}"` : '';
     const sim = ex.similarity ? ` (sim=${ex.similarity.toFixed(2)})` : '';

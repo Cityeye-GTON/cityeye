@@ -12,4 +12,3 @@ if (fs.existsSync(nextDir)) {
 }
 
 console.log('Recovery flow: npm run build && npm run start');
-

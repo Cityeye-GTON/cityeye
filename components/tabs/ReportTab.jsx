@@ -12,63 +12,111 @@ const MAX_ANALYZE_IMAGE_BYTES = 1_500_000;
 
 const TYPES = [
   {
-    id: 'road', label: 'Яма / Дорога',
+    id: 'road',
+    label: 'Яма / Дорога',
     icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-        <line x1="12" y1="9" x2="12" y2="13"/>
-        <line x1="12" y1="17" x2="12.01" y2="17"/>
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
     ),
   },
   {
-    id: 'lighting', label: 'Освещение',
+    id: 'lighting',
+    label: 'Освещение',
     icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <circle cx="12" cy="12" r="5"/>
-        <line x1="12" y1="1" x2="12" y2="3"/>
-        <line x1="12" y1="21" x2="12" y2="23"/>
-        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
-        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-        <line x1="1" y1="12" x2="3" y2="12"/>
-        <line x1="21" y1="12" x2="23" y2="12"/>
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <circle cx="12" cy="12" r="5" />
+        <line x1="12" y1="1" x2="12" y2="3" />
+        <line x1="12" y1="21" x2="12" y2="23" />
+        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+        <line x1="1" y1="12" x2="3" y2="12" />
+        <line x1="21" y1="12" x2="23" y2="12" />
       </svg>
     ),
   },
   {
-    id: 'waste', label: 'Мусор',
+    id: 'waste',
+    label: 'Мусор',
     icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <polyline points="3 6 5 6 21 6"/>
-        <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2"/>
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a1 1 0 011-1h4a1 1 0 011 1v2" />
       </svg>
     ),
   },
   {
-    id: 'vandal', label: 'Вандализм',
+    id: 'vandal',
+    label: 'Вандализм',
     icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <path d="M12 20h9"/>
-        <path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4z"/>
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <path d="M12 20h9" />
+        <path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4z" />
       </svg>
     ),
   },
   {
-    id: 'parking', label: 'Парковка',
+    id: 'parking',
+    label: 'Парковка',
     icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <rect x="3" y="3" width="18" height="18" rx="2"/>
-        <path d="M9 17V7h4a3 3 0 010 6H9"/>
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <path d="M9 17V7h4a3 3 0 010 6H9" />
       </svg>
     ),
   },
   {
-    id: 'other', label: 'Другое',
+    id: 'other',
+    label: 'Другое',
     icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-        <circle cx="12" cy="12" r="10"/>
-        <line x1="12" y1="8" x2="12" y2="12"/>
-        <line x1="12" y1="16" x2="12.01" y2="16"/>
+      <svg
+        width="24"
+        height="24"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="8" x2="12" y2="12" />
+        <line x1="12" y1="16" x2="12.01" y2="16" />
       </svg>
     ),
   },
@@ -83,15 +131,61 @@ const PIN_SVG = encodeURIComponent(`
 `);
 
 function PipelineIcon({ name, size = 14, color = 'currentColor' }) {
-  const props = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: color, strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' };
+  const props = {
+    width: size,
+    height: size,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: color,
+    strokeWidth: '2',
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+  };
   const paths = {
-    camera: <><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></>,
-    brain: <><path d="M12 2a4 4 0 0 0-4 4v1a4 4 0 0 0-4 4 4 4 0 0 0 3 3.87V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-5.13A4 4 0 0 0 20 11a4 4 0 0 0-4-4V6a4 4 0 0 0-4-4z"/></>,
-    link: <><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></>,
-    search: <><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></>,
-    route: <><circle cx="6" cy="19" r="3"/><path d="M9 19h8.5a3.5 3.5 0 0 0 0-7H6a3.5 3.5 0 0 1 0-7h12"/><circle cx="18" cy="5" r="3"/></>,
-    target: <><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></>,
-    lightbulb: <><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></>,
+    camera: (
+      <>
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+        <circle cx="12" cy="13" r="4" />
+      </>
+    ),
+    brain: (
+      <>
+        <path d="M12 2a4 4 0 0 0-4 4v1a4 4 0 0 0-4 4 4 4 0 0 0 3 3.87V20a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-5.13A4 4 0 0 0 20 11a4 4 0 0 0-4-4V6a4 4 0 0 0-4-4z" />
+      </>
+    ),
+    link: (
+      <>
+        <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+        <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="11" cy="11" r="8" />
+        <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      </>
+    ),
+    route: (
+      <>
+        <circle cx="6" cy="19" r="3" />
+        <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7H6a3.5 3.5 0 0 1 0-7h12" />
+        <circle cx="18" cy="5" r="3" />
+      </>
+    ),
+    target: (
+      <>
+        <circle cx="12" cy="12" r="10" />
+        <circle cx="12" cy="12" r="6" />
+        <circle cx="12" cy="12" r="2" />
+      </>
+    ),
+    lightbulb: (
+      <>
+        <path d="M9 18h6" />
+        <path d="M10 22h4" />
+        <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" />
+      </>
+    ),
   };
   return <svg {...props}>{paths[name]}</svg>;
 }
@@ -109,7 +203,7 @@ const PIPELINE_STEP_META = {
 const PIPELINE_ORDER = ['input_ocr', 'classify', 'embed', 'dedup', 'route', 'score', 'explain'];
 
 function createInitialPipelineState() {
-  return PIPELINE_ORDER.map(step => ({
+  return PIPELINE_ORDER.map((step) => ({
     step,
     state: 'pending',
     latency_ms: null,
@@ -120,8 +214,8 @@ function createInitialPipelineState() {
 }
 
 function mergePipelineState(current, incoming) {
-  const next = current.map(step => ({ ...step }));
-  const targetIndex = next.findIndex(step => step.step === incoming.step);
+  const next = current.map((step) => ({ ...step }));
+  const targetIndex = next.findIndex((step) => step.step === incoming.step);
   if (targetIndex === -1) return current;
 
   next[targetIndex] = {
@@ -165,7 +259,8 @@ function PipelineStepCard({ step, compact = false }) {
           style={{
             position: 'absolute',
             inset: 0,
-            background: 'linear-gradient(120deg, rgba(99,102,241,0.04) 0%, rgba(99,102,241,0.12) 48%, rgba(99,102,241,0.04) 100%)',
+            background:
+              'linear-gradient(120deg, rgba(99,102,241,0.04) 0%, rgba(99,102,241,0.12) 48%, rgba(99,102,241,0.04) 100%)',
             animation: 'traceSweep 1.9s linear infinite',
             transform: 'translateX(-100%)',
           }}
@@ -186,26 +281,47 @@ function PipelineStepCard({ step, compact = false }) {
             flexShrink: 0,
           }}
         >
-          {isDone
-            ? <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#15803d" strokeWidth="2.5" strokeLinecap="round"><polyline points="20 6 9 17 4 12"/></svg>
-            : <PipelineIcon name={meta.icon} size={14} color={palette.title} />}
+          {isDone ? (
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#15803d"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
+          ) : (
+            <PipelineIcon name={meta.icon} size={14} color={palette.title} />
+          )}
         </div>
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: palette.title }}>{meta.label}</div>
           <div style={{ marginTop: 4, fontSize: 11, color: palette.sub, lineHeight: 1.45 }}>
-            {isFailed ? (step.error || 'Шаг завершился с ошибкой') : (step.result || meta.sub)}
+            {isFailed ? step.error || 'Шаг завершился с ошибкой' : step.result || meta.sub}
           </div>
         </div>
         {isRunning ? (
-          <div style={{
-            width: 14, height: 14, border: '2px solid #6366f1', borderTopColor: 'transparent',
-            borderRadius: '50%', animation: 'spin 0.8s linear infinite', marginTop: 4,
-          }} />
+          <div
+            style={{
+              width: 14,
+              height: 14,
+              border: '2px solid #6366f1',
+              borderTopColor: 'transparent',
+              borderRadius: '50%',
+              animation: 'spin 0.8s linear infinite',
+              marginTop: 4,
+            }}
+          />
         ) : null}
       </div>
 
       {(step.latency_ms != null || step.meta?.branch === 'parallel') && (
-        <div style={{ position: 'relative', marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <div
+          style={{ position: 'relative', marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}
+        >
           {step.meta?.branch === 'parallel' && (
             <span style={pipelineMetaBadgeStyle}>Parallel branch</span>
           )}
@@ -218,31 +334,45 @@ function PipelineStepCard({ step, compact = false }) {
   );
 }
 
-function LivePipelineTrace({
-  steps,
-  loading,
-  totalLatency,
-  streamMode,
-  fallbackNotice,
-}) {
-  if (!loading && !steps.some(step => step.state !== 'pending')) return null;
+function LivePipelineTrace({ steps, loading, totalLatency, streamMode, fallbackNotice }) {
+  if (!loading && !steps.some((step) => step.state !== 'pending')) return null;
 
-  const verticalSteps = steps.filter(step => !['classify', 'embed'].includes(step.step));
-  const classifyStep = steps.find(step => step.step === 'classify');
-  const embedStep = steps.find(step => step.step === 'embed');
+  const verticalSteps = steps.filter((step) => !['classify', 'embed'].includes(step.step));
+  const classifyStep = steps.find((step) => step.step === 'classify');
+  const embedStep = steps.find((step) => step.step === 'embed');
 
   return (
-    <div style={{
-      borderRadius: 20,
-      background: 'linear-gradient(145deg, rgba(255,255,255,0.96), rgba(239,244,255,0.94))',
-      border: '1px solid #dbe4ff',
-      padding: 18,
-      marginBottom: 16,
-      boxShadow: '0 16px 40px rgba(15,23,42,0.06)',
-    }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
+    <div
+      style={{
+        borderRadius: 20,
+        background: 'linear-gradient(145deg, rgba(255,255,255,0.96), rgba(239,244,255,0.94))',
+        border: '1px solid #dbe4ff',
+        padding: 18,
+        marginBottom: 16,
+        boxShadow: '0 16px 40px rgba(15,23,42,0.06)',
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          marginBottom: 14,
+          flexWrap: 'wrap',
+        }}
+      >
         <div>
-          <div style={{ fontSize: 11, fontWeight: 800, color: '#6366f1', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 4 }}>
+          <div
+            style={{
+              fontSize: 11,
+              fontWeight: 800,
+              color: '#6366f1',
+              textTransform: 'uppercase',
+              letterSpacing: '0.8px',
+              marginBottom: 4,
+            }}
+          >
             AI decision timeline
           </div>
           <div style={{ fontSize: 16, fontWeight: 800, color: '#0f172a' }}>
@@ -250,37 +380,46 @@ function LivePipelineTrace({
           </div>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <span style={pipelineMetaBadgeStyle}>{streamMode === 'live' ? 'Live SSE' : 'Standard analyze'}</span>
-          {totalLatency != null ? <span style={pipelineMetaBadgeStyle}>Total {totalLatency}ms</span> : null}
+          <span style={pipelineMetaBadgeStyle}>
+            {streamMode === 'live' ? 'Live SSE' : 'Standard analyze'}
+          </span>
+          {totalLatency != null ? (
+            <span style={pipelineMetaBadgeStyle}>Total {totalLatency}ms</span>
+          ) : null}
         </div>
       </div>
 
       {fallbackNotice ? (
-        <div style={{
-          marginBottom: 12,
-          borderRadius: 12,
-          border: '1px solid #fde68a',
-          background: '#fffbeb',
-          color: '#92400e',
-          padding: '10px 12px',
-          fontSize: 12,
-          lineHeight: 1.5,
-        }}>
+        <div
+          style={{
+            marginBottom: 12,
+            borderRadius: 12,
+            border: '1px solid #fde68a',
+            background: '#fffbeb',
+            color: '#92400e',
+            padding: '10px 12px',
+            fontSize: 12,
+            lineHeight: 1.5,
+          }}
+        >
           {fallbackNotice}
         </div>
       ) : null}
 
       <div style={{ display: 'grid', gap: 10 }}>
-        {verticalSteps.slice(0, 1).map(step => (
+        {verticalSteps.slice(0, 1).map((step) => (
           <PipelineStepCard key={step.step} step={step} />
         ))}
 
-        <div className="report-pipeline-pair" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div
+          className="report-pipeline-pair"
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}
+        >
           <PipelineStepCard step={classifyStep} compact />
           <PipelineStepCard step={embedStep} compact />
         </div>
 
-        {verticalSteps.slice(1).map(step => (
+        {verticalSteps.slice(1).map((step) => (
           <PipelineStepCard key={step.step} step={step} />
         ))}
       </div>
@@ -344,7 +483,7 @@ function shouldFallbackToStandardAnalyze(error) {
 function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = loadEvent => resolve(loadEvent.target?.result || null);
+    reader.onload = (loadEvent) => resolve(loadEvent.target?.result || null);
     reader.onerror = () => reject(new Error('Не удалось прочитать изображение.'));
     reader.readAsDataURL(file);
   });
@@ -414,7 +553,9 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   const hasPhoto = Boolean(photoFile);
   const hasAnalyzablePhoto = Boolean(photoFile && photoPreview);
   const isPreparingPhoto = hasPhoto && !photoPreview;
-  const hasContext = Boolean(selectedType || address.trim() || comment.trim().length >= MIN_CONTEXT_COMMENT);
+  const hasContext = Boolean(
+    selectedType || address.trim() || comment.trim().length >= MIN_CONTEXT_COMMENT,
+  );
   const contextSignature = buildContextSignature({
     photoFile,
     selectedType,
@@ -426,7 +567,8 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     lng: location?.lng,
   });
   const isResultFresh = Boolean(result) && analyzedSignature === contextSignature;
-  const isResultStale = Boolean(result) && Boolean(analyzedSignature) && analyzedSignature !== contextSignature;
+  const isResultStale =
+    Boolean(result) && Boolean(analyzedSignature) && analyzedSignature !== contextSignature;
   const canManualAnalyze = hasAnalyzablePhoto && hasContext && !loading;
   const successDossier = result ? getAIDossier(result) : null;
 
@@ -439,10 +581,10 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       mapInstance.current = new window.ymaps.Map(
         mapRef.current,
         { center: [43.238949, 76.889709], zoom: 13, controls: ['zoomControl'] },
-        { suppressMapOpenBlock: true }
+        { suppressMapOpenBlock: true },
       );
 
-      mapInstance.current.events.add('click', async event => {
+      mapInstance.current.events.add('click', async (event) => {
         const coords = event.get('coords');
 
         if (placemarkRef.current) {
@@ -457,7 +599,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             iconImageHref: `data:image/svg+xml,${PIN_SVG}`,
             iconImageSize: [28, 36],
             iconImageOffset: [-14, -36],
-          }
+          },
         );
         mapInstance.current.geoObjects.add(placemarkRef.current);
 
@@ -538,7 +680,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             if (pendingAnalyzeSignature.current !== signature) return;
 
             if (event === 'step_started' || event === 'step_completed' || event === 'step_failed') {
-              setPipelineSteps(current => mergePipelineState(current, eventData));
+              setPipelineSteps((current) => mergePipelineState(current, eventData));
               return;
             }
 
@@ -559,7 +701,9 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         }
 
         setTraceMode('fallback');
-        setTraceFallbackNotice('Streaming progress недоступен. Переключились на стандартный analyze без live-таймлайна.');
+        setTraceFallbackNotice(
+          'Streaming progress недоступен. Переключились на стандартный analyze без live-таймлайна.',
+        );
         data = await analyzeImage(payload);
       }
 
@@ -569,10 +713,12 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       setAnalyzedSignature(signature);
       setPipelineLatency(data?.pipeline_latency_ms ?? null);
       if (Array.isArray(data?.ai_pipeline_trace) && data.ai_pipeline_trace.length > 0) {
-        setPipelineSteps(current => data.ai_pipeline_trace.reduce(
-          (acc, step) => mergePipelineState(acc, { ...step, state: 'step_completed' }),
-          current
-        ));
+        setPipelineSteps((current) =>
+          data.ai_pipeline_trace.reduce(
+            (acc, step) => mergePipelineState(acc, { ...step, state: 'step_completed' }),
+            current,
+          ),
+        );
       }
     } catch (err) {
       if (err?.name === 'AbortError') return;
@@ -590,12 +736,24 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     if (!hasAnalyzablePhoto || !hasContext || saving || submitted || loading) return;
     if (!contextSignature || analyzedSignature === contextSignature) return;
 
-    const timeout = setTimeout(() => {
-      runAnalyze(contextSignature, false);
-    }, isResultStale ? 350 : 700);
+    const timeout = setTimeout(
+      () => {
+        runAnalyze(contextSignature, false);
+      },
+      isResultStale ? 350 : 700,
+    );
 
     return () => clearTimeout(timeout);
-  }, [hasAnalyzablePhoto, hasContext, saving, submitted, loading, contextSignature, analyzedSignature, isResultStale]);
+  }, [
+    hasAnalyzablePhoto,
+    hasContext,
+    saving,
+    submitted,
+    loading,
+    contextSignature,
+    analyzedSignature,
+    isResultStale,
+  ]);
 
   function resetAnalyzeState() {
     analyzeAbortRef.current?.abort?.();
@@ -717,9 +875,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           throw new Error(uploadError.message);
         }
 
-        const { data: urlData } = supabase.storage
-          .from('reports-images')
-          .getPublicUrl(fileName);
+        const { data: urlData } = supabase.storage.from('reports-images').getPublicUrl(fileName);
 
         imageUrl = urlData.publicUrl;
       }
@@ -732,8 +888,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       // Network-style failures → fall back to the offline queue so the
       // citizen's work isn't lost. We still surface the error as a notice.
       const looksLikeNetwork =
-        err instanceof TypeError
-        || /network|failed to fetch|load failed/i.test(err?.message || '');
+        err instanceof TypeError || /network|failed to fetch|load failed/i.test(err?.message || '');
 
       if (looksLikeNetwork) {
         try {
@@ -776,19 +931,29 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     return (
       <div className="report-tab-root" style={pageStyle}>
         <div style={{ ...cardStyle, textAlign: 'center', padding: '48px 24px' }}>
-          <div style={{
-            width: 72,
-            height: 72,
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, #0f172a, #334155)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            margin: '0 auto 20px',
-            boxShadow: '0 8px 24px rgba(15,23,42,0.25)',
-          }}>
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round">
-              <polyline points="20 6 9 17 4 12"/>
+          <div
+            style={{
+              width: 72,
+              height: 72,
+              borderRadius: '50%',
+              background: 'linear-gradient(135deg, #0f172a, #334155)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              margin: '0 auto 20px',
+              boxShadow: '0 8px 24px rgba(15,23,42,0.25)',
+            }}
+          >
+            <svg
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
           <h2 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 700, color: '#0f172a' }}>
@@ -801,25 +966,42 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           </p>
 
           {successDossier?.hasTriage && (
-            <div style={{
-              margin: '0 auto 24px',
-              maxWidth: 440,
-              padding: '16px 18px',
-              borderRadius: 16,
-              background: 'linear-gradient(135deg,#f8fbff,#eef4ff)',
-              border: '1px solid #c7d2fe',
-              textAlign: 'left',
-            }}>
-              <div style={{ fontSize: 11, color: '#6366f1', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>
+            <div
+              style={{
+                margin: '0 auto 24px',
+                maxWidth: 440,
+                padding: '16px 18px',
+                borderRadius: 16,
+                background: 'linear-gradient(135deg,#f8fbff,#eef4ff)',
+                border: '1px solid #c7d2fe',
+                textAlign: 'left',
+              }}
+            >
+              <div
+                style={{
+                  fontSize: 11,
+                  color: '#6366f1',
+                  fontWeight: 800,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.8px',
+                  marginBottom: 6,
+                }}
+              >
                 AI-досье
               </div>
               <div style={{ fontSize: 16, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
                 {successDossier.diagnosisTitle}
               </div>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10 }}>
-                <SummaryBadge tone={successDossier.severity}>{successDossier.severity.label}</SummaryBadge>
-                <SummaryBadge tone={successDossier.confidence}>{successDossier.confidence.shortLabel}</SummaryBadge>
-                <SummaryBadge tone={successDossier.suggestedRole}>{successDossier.suggestedRole.label}</SummaryBadge>
+                <SummaryBadge tone={successDossier.severity}>
+                  {successDossier.severity.label}
+                </SummaryBadge>
+                <SummaryBadge tone={successDossier.confidence}>
+                  {successDossier.confidence.shortLabel}
+                </SummaryBadge>
+                <SummaryBadge tone={successDossier.suggestedRole}>
+                  {successDossier.suggestedRole.label}
+                </SummaryBadge>
               </div>
               <div style={{ fontSize: 13, color: '#475569', lineHeight: 1.65 }}>
                 {successDossier.aiComment}
@@ -827,7 +1009,9 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             </div>
           )}
 
-          <button onClick={reset} style={btnPrimary}>Подать ещё одно обращение</button>
+          <button onClick={reset} style={btnPrimary}>
+            Подать ещё одно обращение
+          </button>
         </div>
       </div>
     );
@@ -845,17 +1029,29 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       </div>
 
       {isBusinessAuthor && (
-        <div style={{
-          background: 'linear-gradient(135deg, rgba(15,118,110,0.08), rgba(20,184,166,0.08))',
-          border: '1px solid rgba(20,184,166,0.18)',
-          borderRadius: 14,
-          padding: '14px 16px',
-        }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#0f766e', textTransform: 'uppercase', letterSpacing: '0.8px', marginBottom: 6 }}>
+        <div
+          style={{
+            background: 'linear-gradient(135deg, rgba(15,118,110,0.08), rgba(20,184,166,0.08))',
+            border: '1px solid rgba(20,184,166,0.18)',
+            borderRadius: 14,
+            padding: '14px 16px',
+          }}
+        >
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: '#0f766e',
+              textTransform: 'uppercase',
+              letterSpacing: '0.8px',
+              marginBottom: 6,
+            }}
+          >
             Shared-case mode
           </div>
           <div style={{ fontSize: 14, color: '#475569', lineHeight: 1.65 }}>
-            Кейс от подрядчика сразу получает AI-triage и уходит в видимый контур совместной работы с акиматом.
+            Кейс от подрядчика сразу получает AI-triage и уходит в видимый контур совместной работы
+            с акиматом.
           </div>
         </div>
       )}
@@ -880,22 +1076,37 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           }}
         >
           {photoPreview ? (
-            <img src={photoPreview} alt="preview" style={{ width: '100%', height: 220, objectFit: 'cover', display: 'block' }} />
+            <img
+              src={photoPreview}
+              alt="preview"
+              style={{ width: '100%', height: 220, objectFit: 'cover', display: 'block' }}
+            />
           ) : (
             <>
-              <div style={{
-                width: 56,
-                height: 56,
-                borderRadius: 16,
-                background: '#f1f5f9',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                margin: '0 auto 12px',
-              }}>
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                  <circle cx="12" cy="13" r="4"/>
+              <div
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 16,
+                  background: '#f1f5f9',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  margin: '0 auto 12px',
+                }}
+              >
+                <svg
+                  width="22"
+                  height="22"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="#94a3b8"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                  <circle cx="12" cy="13" r="4" />
                 </svg>
               </div>
               <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
@@ -910,25 +1121,43 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
 
         {photoPreview && (
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <button type="button" onClick={() => fileInputRef.current?.click()} style={btnSecondary}>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              style={btnSecondary}
+            >
               Заменить
             </button>
             <button
               type="button"
               onClick={removePhoto}
-              style={{ ...btnSecondary, color: '#ef4444', borderColor: '#fecaca', background: '#fef2f2' }}
+              style={{
+                ...btnSecondary,
+                color: '#ef4444',
+                borderColor: '#fecaca',
+                background: '#fef2f2',
+              }}
             >
               Удалить
             </button>
           </div>
         )}
-        <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoChange} />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          style={{ display: 'none' }}
+          onChange={handlePhotoChange}
+        />
       </div>
 
       <div className="report-card" style={cardStyle}>
         <SectionTitle>Тип проблемы</SectionTitle>
-        <div className="report-type-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
-          {TYPES.map(type => (
+        <div
+          className="report-type-grid"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}
+        >
+          {TYPES.map((type) => (
             <div
               key={type.id}
               onClick={() => setSelectedType(type.id)}
@@ -948,11 +1177,13 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
               }}
             >
               {type.icon}
-              <span style={{
-                fontSize: 12,
-                fontWeight: 500,
-                color: selectedType === type.id ? '#0f172a' : '#6b7280',
-              }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  fontWeight: 500,
+                  color: selectedType === type.id ? '#0f172a' : '#6b7280',
+                }}
+              >
                 {type.label}
               </span>
             </div>
@@ -972,29 +1203,68 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             stroke="#94a3b8"
             strokeWidth="2.5"
             strokeLinecap="round"
-            style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+            style={{
+              position: 'absolute',
+              left: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              pointerEvents: 'none',
+            }}
           >
-            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
-            <circle cx="12" cy="10" r="3"/>
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+            <circle cx="12" cy="10" r="3" />
           </svg>
           <input
             type="text"
             placeholder="ул. Абая 10, Алматы"
             value={address}
-            onChange={event => setAddress(event.target.value)}
+            onChange={(event) => setAddress(event.target.value)}
             style={inputStyle}
           />
         </div>
 
         <div>
-          <label style={{ fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 8, display: 'block' }}>
+          <label
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: '#374151',
+              marginBottom: 8,
+              display: 'block',
+            }}
+          >
             Отметьте на карте
           </label>
-          <div ref={mapRef} style={{ height: 220, borderRadius: 12, overflow: 'hidden', border: '1px solid #e5e7eb' }} />
+          <div
+            ref={mapRef}
+            style={{
+              height: 220,
+              borderRadius: 12,
+              overflow: 'hidden',
+              border: '1px solid #e5e7eb',
+            }}
+          />
           {location && (
-            <div style={{ marginTop: 8, fontSize: 12, color: '#6366f1', display: 'flex', alignItems: 'center', gap: 4 }}>
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="2.5" strokeLinecap="round">
-                <polyline points="20 6 9 17 4 12"/>
+            <div
+              style={{
+                marginTop: 8,
+                fontSize: 12,
+                color: '#6366f1',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+              }}
+            >
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="#6366f1"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              >
+                <polyline points="20 6 9 17 4 12" />
               </svg>
               Место отмечено: {address}
             </div>
@@ -1003,10 +1273,17 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       </div>
 
       <div className="report-card" style={cardStyle}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: 4,
+          }}
+        >
           <SectionTitle>Контекст для AI</SectionTitle>
           <VoiceInput
-            onTranscript={(text) => setComment(prev => prev ? prev + ' ' + text : text)}
+            onTranscript={(text) => setComment((prev) => (prev ? prev + ' ' + text : text))}
             disabled={loading}
           />
         </div>
@@ -1014,7 +1291,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           rows={4}
           placeholder="Коротко опишите проблему или нажмите микрофон для голосового ввода на казахском/русском."
           value={comment}
-          onChange={event => setComment(event.target.value)}
+          onChange={(event) => setComment(event.target.value)}
           style={textareaStyle}
         />
         <div style={{ marginTop: 10, fontSize: 12, color: '#94a3b8', lineHeight: 1.6 }}>
@@ -1028,46 +1305,56 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             ? 'neutral'
             : isPreparingPhoto
               ? 'info'
-            : loading
-              ? 'info'
-              : isResultFresh
-                ? 'success'
-                : hasContext
-                  ? 'info'
-                  : 'warning'
+              : loading
+                ? 'info'
+                : isResultFresh
+                  ? 'success'
+                  : hasContext
+                    ? 'info'
+                    : 'warning'
         }
         title={
           !hasPhoto
             ? 'Загрузите фото'
             : isPreparingPhoto
               ? 'Подготовка изображения'
-            : loading
-              ? 'Анализ обращения'
-              : isResultFresh
-                ? 'Готово к отправке'
-                : hasContext
-                  ? 'Анализ запускается автоматически'
-                  : 'Заполните детали обращения'
+              : loading
+                ? 'Анализ обращения'
+                : isResultFresh
+                  ? 'Готово к отправке'
+                  : hasContext
+                    ? 'Анализ запускается автоматически'
+                    : 'Заполните детали обращения'
         }
         text={
           !hasPhoto
             ? 'Начните с фотографии проблемы — это ускорит обработку обращения.'
             : isPreparingPhoto
               ? 'Подготавливаем изображение для анализа.'
-            : loading
-              ? 'Система определяет категорию, приоритет и маршрут исполнения.'
-              : isResultFresh
-                ? 'Обращение проанализировано. Определены приоритет, маршрут и план действий.'
-                : hasContext
-                  ? 'Через мгновение система подготовит обращение к отправке.'
-                  : 'Укажите тип проблемы, адрес или добавьте описание.'
+              : loading
+                ? 'Система определяет категорию, приоритет и маршрут исполнения.'
+                : isResultFresh
+                  ? 'Обращение проанализировано. Определены приоритет, маршрут и план действий.'
+                  : hasContext
+                    ? 'Через мгновение система подготовит обращение к отправке.'
+                    : 'Укажите тип проблемы, адрес или добавьте описание.'
         }
       />
 
       {error && (
         <div style={errorStyle}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="2.5" strokeLinecap="round">
-            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="#ef4444"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          >
+            <circle cx="12" cy="12" r="10" />
+            <line x1="12" y1="8" x2="12" y2="12" />
+            <line x1="12" y1="16" x2="12.01" y2="16" />
           </svg>
           {error}
         </div>
@@ -1167,11 +1454,23 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
               }}
             >
               {saving ? (
-                <><div style={spinnerStyle} />Отправляем обращение...</>
+                <>
+                  <div style={spinnerStyle} />
+                  Отправляем обращение...
+                </>
               ) : (
                 <>
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-                    <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                  <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                  >
+                    <line x1="22" y1="2" x2="11" y2="13" />
+                    <polygon points="22 2 15 22 11 13 2 9 22 2" />
                   </svg>
                   Отправить обращение
                 </>
@@ -1180,7 +1479,17 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           </div>
 
           {isResultStale && (
-            <div style={{ marginTop: 12, fontSize: 12, color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 10, padding: '10px 12px' }}>
+            <div
+              style={{
+                marginTop: 12,
+                fontSize: 12,
+                color: '#92400e',
+                background: '#fffbeb',
+                border: '1px solid #fde68a',
+                borderRadius: 10,
+                padding: '10px 12px',
+              }}
+            >
               Данные обращения изменились. Дождитесь завершения повторного анализа.
             </div>
           )}
@@ -1201,8 +1510,17 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             background: '#fff',
           }}
         >
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-            <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
           Запустить AI triage сейчас
         </button>
@@ -1229,22 +1547,28 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
 }
 
 function SectionTitle({ children }) {
-  return <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', marginBottom: 14 }}>{children}</div>;
+  return (
+    <div style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', marginBottom: 14 }}>
+      {children}
+    </div>
+  );
 }
 
 function SummaryBadge({ tone, children }) {
   return (
-    <span style={{
-      display: 'inline-flex',
-      alignItems: 'center',
-      padding: '5px 10px',
-      borderRadius: 999,
-      background: tone.bg,
-      color: tone.color,
-      border: `1px solid ${tone.border}`,
-      fontSize: 12,
-      fontWeight: 700,
-    }}>
+    <span
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        padding: '5px 10px',
+        borderRadius: 999,
+        background: tone.bg,
+        color: tone.color,
+        border: `1px solid ${tone.border}`,
+        fontSize: 12,
+        fontWeight: 700,
+      }}
+    >
       {children}
     </span>
   );
@@ -1259,13 +1583,18 @@ function InfoBanner({ tone, title, text }) {
   }[tone];
 
   return (
-    <div style={{ borderRadius: 14, border: `1px solid ${palette.border}`, background: palette.bg, padding: '14px 16px' }}>
+    <div
+      style={{
+        borderRadius: 14,
+        border: `1px solid ${palette.border}`,
+        background: palette.bg,
+        padding: '14px 16px',
+      }}
+    >
       <div style={{ fontSize: 13, fontWeight: 800, color: palette.title, marginBottom: 4 }}>
         {title}
       </div>
-      <div style={{ fontSize: 13, color: palette.text, lineHeight: 1.65 }}>
-        {text}
-      </div>
+      <div style={{ fontSize: 13, color: palette.text, lineHeight: 1.65 }}>{text}</div>
     </div>
   );
 }

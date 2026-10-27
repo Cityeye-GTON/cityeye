@@ -15,7 +15,9 @@ export default function ReportPageClient() {
       <ReportTab
         user={user}
         onNewReport={() => {}}
-        onRequireAuth={(view = 'sign-in', roleHint = 'citizen') => router.push(hrefForAuthView(view, roleHint))}
+        onRequireAuth={(view = 'sign-in', roleHint = 'citizen') =>
+          router.push(hrefForAuthView(view, roleHint))
+        }
       />
     </PageLayout>
   );

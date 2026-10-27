@@ -3,18 +3,21 @@
  * Юнит-тесты для caseMemory.js — агрегаты и правила роутинга.
  */
 
-import {
-  summarizeCaseHistory,
-  deriveRoutingHints,
-} from '../backend/src/caseMemory.js';
+import { summarizeCaseHistory, deriveRoutingHints } from '../backend/src/caseMemory.js';
 
 let passed = 0;
 let failed = 0;
 const failures = [];
 
 function assert(name, cond, details) {
-  if (cond) { passed++; process.stdout.write('.'); }
-  else { failed++; failures.push({ name, details }); process.stdout.write('F'); }
+  if (cond) {
+    passed++;
+    process.stdout.write('.');
+  } else {
+    failed++;
+    failures.push({ name, details });
+    process.stdout.write('F');
+  }
 }
 
 /* ---------- summarizeCaseHistory: пустой ---------- */
@@ -50,39 +53,51 @@ assert('outlier filtered: median uses only valid', withOutlier.median_hours === 
 
 /* ---------- deriveRoutingHints ---------- */
 // мало кейсов → нет выводов
-const h1 = deriveRoutingHints(summarizeCaseHistory([
-  { hours_to_close: 10, responsible_dept: 'X' },
-  { hours_to_close: 10, responsible_dept: 'X' },
-]), { slaHours: 24, primaryDepartment: 'KB Dept' });
+const h1 = deriveRoutingHints(
+  summarizeCaseHistory([
+    { hours_to_close: 10, responsible_dept: 'X' },
+    { hours_to_close: 10, responsible_dept: 'X' },
+  ]),
+  { slaHours: 24, primaryDepartment: 'KB Dept' },
+);
 assert('hints: <3 → no contradicts', h1.contradicts_kb === false);
 assert('hints: <3 → no chronic', h1.chronic_backlog === false);
 
 // хронический backlog
-const h2 = deriveRoutingHints(summarizeCaseHistory([
-  { hours_to_close: 50, responsible_dept: 'УГМ' },
-  { hours_to_close: 55, responsible_dept: 'УГМ' },
-  { hours_to_close: 60, responsible_dept: 'УГМ' },
-  { hours_to_close: 45, responsible_dept: 'УГМ' },
-]), { slaHours: 24, primaryDepartment: 'Управление городской мобильности' });
+const h2 = deriveRoutingHints(
+  summarizeCaseHistory([
+    { hours_to_close: 50, responsible_dept: 'УГМ' },
+    { hours_to_close: 55, responsible_dept: 'УГМ' },
+    { hours_to_close: 60, responsible_dept: 'УГМ' },
+    { hours_to_close: 45, responsible_dept: 'УГМ' },
+  ]),
+  { slaHours: 24, primaryDepartment: 'Управление городской мобильности' },
+);
 assert('hints: chronic backlog detected (median 52.5 > 24*1.5)', h2.chronic_backlog === true);
 
 // эмпирия противоречит KB
-const h3 = deriveRoutingHints(summarizeCaseHistory([
-  { hours_to_close: 10, responsible_dept: 'Алматыдортранс' },
-  { hours_to_close: 12, responsible_dept: 'Алматыдортранс' },
-  { hours_to_close: 14, responsible_dept: 'Алматыдортранс' },
-  { hours_to_close: 11, responsible_dept: 'Алматыдортранс' },
-]), { slaHours: 24, primaryDepartment: 'Жасыл Алматы' });
+const h3 = deriveRoutingHints(
+  summarizeCaseHistory([
+    { hours_to_close: 10, responsible_dept: 'Алматыдортранс' },
+    { hours_to_close: 12, responsible_dept: 'Алматыдортранс' },
+    { hours_to_close: 14, responsible_dept: 'Алматыдортранс' },
+    { hours_to_close: 11, responsible_dept: 'Алматыдортранс' },
+  ]),
+  { slaHours: 24, primaryDepartment: 'Жасыл Алматы' },
+);
 assert('hints: contradicts KB', h3.contradicts_kb === true);
 assert('hints: empirical_dept=Алматыдортранс', h3.empirical_dept === 'Алматыдортранс');
 
 // KB и история согласны — не трогаем
-const h4 = deriveRoutingHints(summarizeCaseHistory([
-  { hours_to_close: 10, responsible_dept: 'Управление городской мобильности' },
-  { hours_to_close: 12, responsible_dept: 'Управление городской мобильности' },
-  { hours_to_close: 14, responsible_dept: 'Управление городской мобильности' },
-  { hours_to_close: 11, responsible_dept: 'Управление городской мобильности' },
-]), { slaHours: 24, primaryDepartment: 'Управление городской мобильности' });
+const h4 = deriveRoutingHints(
+  summarizeCaseHistory([
+    { hours_to_close: 10, responsible_dept: 'Управление городской мобильности' },
+    { hours_to_close: 12, responsible_dept: 'Управление городской мобильности' },
+    { hours_to_close: 14, responsible_dept: 'Управление городской мобильности' },
+    { hours_to_close: 11, responsible_dept: 'Управление городской мобильности' },
+  ]),
+  { slaHours: 24, primaryDepartment: 'Управление городской мобильности' },
+);
 assert('hints: agreement → no contradiction', h4.contradicts_kb === false);
 
 console.log(`\n\nПройдено: ${passed}  Провалено: ${failed}`);

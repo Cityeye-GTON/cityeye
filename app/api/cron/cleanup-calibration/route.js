@@ -33,7 +33,10 @@ export async function GET(request) {
       .lt('created_at', cutoffIso)
       .is('was_correct', null);
 
-    if (error && !/relation .* does not exist|ai_predictions_calibration/i.test(error.message || '')) {
+    if (
+      error &&
+      !/relation .* does not exist|ai_predictions_calibration/i.test(error.message || '')
+    ) {
       throw error;
     }
 
@@ -47,7 +50,7 @@ export async function GET(request) {
     console.error('[cron/cleanup-calibration] failed:', error);
     return NextResponse.json(
       { ok: false, error: error.message || 'cleanup failed' },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

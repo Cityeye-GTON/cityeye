@@ -15,11 +15,13 @@ const DEFAULT_ZOOM = 13;
 const MAP_CONTROLS = ['zoomControl'];
 
 function hasValidCoords(lat, lng) {
-  return Number.isFinite(lat)
-    && Number.isFinite(lng)
-    && Math.abs(lat) <= 90
-    && Math.abs(lng) <= 180
-    && !(lat === 0 && lng === 0);
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180 &&
+    !(lat === 0 && lng === 0)
+  );
 }
 
 function getCoords(pin) {
@@ -37,7 +39,10 @@ function createPinPlacemark(ymaps, pin, selectedReportId) {
   const coords = getCoords(pin);
   if (!coords) return null;
 
-  const { severity, type, typeColor, isSelected, severityKey } = getPinVisualMeta(pin, selectedReportId);
+  const { severity, type, typeColor, isSelected, severityKey } = getPinVisualMeta(
+    pin,
+    selectedReportId,
+  );
   const svg = pinSvg(typeColor, severity.color, severity.pulse, {
     type,
     selected: isSelected,
@@ -56,17 +61,17 @@ function createPinPlacemark(ymaps, pin, selectedReportId) {
       iconImageSize: pinSize(isSelected),
       iconImageOffset: pinOffset(isSelected),
       hideIconOnBalloonOpen: false,
-    }
+    },
   );
 }
 
 function clearPinLayer(map, pinsRef) {
-  pinsRef.current.forEach(entry => map.geoObjects.remove(entry.placemark));
+  pinsRef.current.forEach((entry) => map.geoObjects.remove(entry.placemark));
   pinsRef.current = [];
 }
 
 function clearGeoObjects(map, objectsRef) {
-  objectsRef.current.forEach(object => map.geoObjects.remove(object));
+  objectsRef.current.forEach((object) => map.geoObjects.remove(object));
   objectsRef.current = [];
 }
 
@@ -80,7 +85,10 @@ function destroyHeatmap(heatmapRef) {
 async function resolveAddress(ymaps, coords) {
   try {
     const result = await ymaps.geocode(coords);
-    return result.geoObjects.get(0)?.getAddressLine?.() ?? `${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}`;
+    return (
+      result.geoObjects.get(0)?.getAddressLine?.() ??
+      `${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}`
+    );
   } catch {
     return `${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}`;
   }
@@ -113,15 +121,28 @@ function MapRuntimeOverlay({ mapState, mapError }) {
           boxShadow: '0 24px 80px rgba(15,23,42,0.08)',
         }}
       >
-        <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#64748b' }}>
+        <div
+          style={{
+            fontSize: 11,
+            fontWeight: 800,
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            color: '#64748b',
+          }}
+        >
           {mapState === 'error' ? 'Карта недоступна' : 'Загрузка карты'}
         </div>
-        <div style={{ marginTop: 8, fontSize: 18, fontWeight: 800, lineHeight: 1.2, color: '#0f172a' }}>
-          {mapState === 'error' ? 'Не удалось загрузить слой Яндекс Карт' : 'Подключаем карту и тепловой слой'}
+        <div
+          style={{ marginTop: 8, fontSize: 18, fontWeight: 800, lineHeight: 1.2, color: '#0f172a' }}
+        >
+          {mapState === 'error'
+            ? 'Не удалось загрузить слой Яндекс Карт'
+            : 'Подключаем карту и тепловой слой'}
         </div>
         <div style={{ marginTop: 10, fontSize: 13, lineHeight: 1.6, color: '#475569' }}>
           {mapState === 'error'
-            ? (mapError || 'Обновите страницу или проверьте доступность network script для Yandex Maps.')
+            ? mapError ||
+              'Обновите страницу или проверьте доступность network script для Yandex Maps.'
             : 'Геослой и пины загружаются. Если состояние зависло, выполните жёсткое обновление страницы.'}
         </div>
       </div>
@@ -147,7 +168,15 @@ function HeatmapFallbackNotice({ heatmapNotice, interactive, mapState }) {
         boxShadow: '0 12px 28px rgba(15,23,42,0.08)',
       }}
     >
-      <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#a16207' }}>
+      <div
+        style={{
+          fontSize: 11,
+          fontWeight: 800,
+          letterSpacing: '0.08em',
+          textTransform: 'uppercase',
+          color: '#a16207',
+        }}
+      >
         Fallback
       </div>
       <div style={{ marginTop: 4, fontSize: 12, lineHeight: 1.5, color: '#854d0e' }}>
@@ -221,7 +250,15 @@ function SelectedAddressOverlay({ interactive, selectedAddress }) {
           justifyContent: 'center',
         }}
       >
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinecap="round">
+        <svg
+          width="13"
+          height="13"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#2563eb"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        >
           <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z" />
           <circle cx="12" cy="10" r="3" />
         </svg>
@@ -273,7 +310,7 @@ export default function YandexMap({
         const map = new ymaps.Map(
           containerRef.current,
           { center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, controls: MAP_CONTROLS },
-          { suppressMapOpenBlock: true, yandexMapAutoSwitch: false }
+          { suppressMapOpenBlock: true, yandexMapAutoSwitch: false },
         );
 
         mapRef.current = map;
@@ -281,14 +318,14 @@ export default function YandexMap({
 
         if (!interactive) return;
 
-        const updateSelection = async coords => {
+        const updateSelection = async (coords) => {
           const address = await resolveAddress(ymaps, coords);
           if (cancelled) return;
           setSelectedAddress(address);
           onLocationSelect?.({ lat: coords[0], lng: coords[1], address });
         };
 
-        mapClickHandler = async event => {
+        mapClickHandler = async (event) => {
           const coords = event.get('coords');
 
           if (userPlacemarkRef.current) {
@@ -310,7 +347,7 @@ export default function YandexMap({
               iconImageSize: [44, 56],
               iconImageOffset: [-22, -50],
               draggable: true,
-            }
+            },
           );
 
           map.geoObjects.add(userPin);
@@ -327,7 +364,10 @@ export default function YandexMap({
       } catch (error) {
         if (cancelled) return;
         setMapState('error');
-        setMapError(error?.message || 'Не удалось инициализировать Яндекс Карты. Обновите страницу и проверьте загрузку Yandex Maps script.');
+        setMapError(
+          error?.message ||
+            'Не удалось инициализировать Яндекс Карты. Обновите страницу и проверьте загрузку Yandex Maps script.',
+        );
       }
     };
 
@@ -362,7 +402,7 @@ export default function YandexMap({
 
     const ymaps = window.ymaps;
 
-    reports.forEach(pin => {
+    reports.forEach((pin) => {
       const placemark = createPinPlacemark(ymaps, pin, selectedReportId);
       if (!placemark) return;
 
@@ -400,7 +440,7 @@ export default function YandexMap({
     setHeatmapStatus('loading');
 
     loadYmapsModule(ymaps, 'Heatmap')
-      .then(Heatmap => {
+      .then((Heatmap) => {
         if (cancelled || !mapRef.current) return;
 
         try {
@@ -437,7 +477,7 @@ export default function YandexMap({
     const ymaps = window.ymaps;
     const nextObjects = [];
 
-    hotspots.forEach(hotspot => {
+    hotspots.forEach((hotspot) => {
       const style = getHotspotStyle(hotspot.route_hint);
       const radius = Number(hotspot.radius_m) || 180;
       const center = [hotspot.center_lat, hotspot.center_lng];
@@ -454,7 +494,7 @@ export default function YandexMap({
           strokeWidth: 2,
           interactivityModel: 'default#transparent',
           zIndex: 1200,
-        }
+        },
       );
 
       const badge = new ymaps.Placemark(
@@ -471,7 +511,7 @@ export default function YandexMap({
           iconImageOffset: [-26, -28],
           hideIconOnBalloonOpen: false,
           zIndex: 1500,
-        }
+        },
       );
 
       mapRef.current.geoObjects.add(zone);
@@ -485,12 +525,14 @@ export default function YandexMap({
   useEffect(() => {
     if (!mapRef.current || interactive) return;
 
-    const selectedEntry = selectedReportId == null
-      ? null
-      : pinsRef.current.find(entry => String(entry.id) === String(selectedReportId));
+    const selectedEntry =
+      selectedReportId == null
+        ? null
+        : pinsRef.current.find((entry) => String(entry.id) === String(selectedReportId));
 
-    const coords = selectedEntry?.placemark?.geometry?.getCoordinates?.()
-      ?? getCoords(reports.find(report => String(report.id) === String(selectedReportId)));
+    const coords =
+      selectedEntry?.placemark?.geometry?.getCoordinates?.() ??
+      getCoords(reports.find((report) => String(report.id) === String(selectedReportId)));
 
     if (coords) {
       mapRef.current.setCenter(coords, Math.max(mapRef.current.getZoom(), 14), { duration: 250 });
@@ -501,7 +543,11 @@ export default function YandexMap({
     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
       <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
       <MapRuntimeOverlay mapState={mapState} mapError={mapError} />
-      <HeatmapFallbackNotice heatmapNotice={heatmapNotice} interactive={interactive} mapState={mapState} />
+      <HeatmapFallbackNotice
+        heatmapNotice={heatmapNotice}
+        interactive={interactive}
+        mapState={mapState}
+      />
       <InteractiveLocationHint interactive={interactive} selectedAddress={selectedAddress} />
       <SelectedAddressOverlay interactive={interactive} selectedAddress={selectedAddress} />
     </div>

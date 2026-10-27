@@ -79,7 +79,10 @@ const slaCases = [
 
 for (const { type, cat, sev, expectHours } of slaCases) {
   const sla = getSLA(type, cat, sev);
-  assert(`getSLA(${type}/${cat}/${sev}) = ${expectHours}h`, sla.hours === expectHours, { expect: expectHours, actual: sla.hours });
+  assert(`getSLA(${type}/${cat}/${sev}) = ${expectHours}h`, sla.hours === expectHours, {
+    expect: expectHours,
+    actual: sla.hours,
+  });
 }
 
 /* ---------- getPrimaryDepartment ---------- */
@@ -93,16 +96,19 @@ const deptCases = [
 
 for (const { type, sev, expect } of deptCases) {
   const d = getPrimaryDepartment(type, sev);
-  assert(`getPrimaryDepartment(${type}/${sev}) = ${expect}`, d.shortName === expect, { expect, actual: d.shortName });
+  assert(`getPrimaryDepartment(${type}/${sev}) = ${expect}`, d.shortName === expect, {
+    expect,
+    actual: d.shortName,
+  });
 }
 
 /* ---------- detectDistrictByCoords ---------- */
 const coordCases = [
-  { lat: 43.2200, lng: 76.9060, expect: 'bostandyk' }, // центр бостандыка
-  { lat: 43.2450, lng: 76.9750, expect: 'medeu' },
-  { lat: 43.3450, lng: 76.8350, expect: 'alatau' },
-  { lat: 43.2050, lng: 76.7700, expect: 'nauryzbay' },
-  { lat: 50.0,    lng: 50.0,    expect: null },        // вне Алматы
+  { lat: 43.22, lng: 76.906, expect: 'bostandyk' }, // центр бостандыка
+  { lat: 43.245, lng: 76.975, expect: 'medeu' },
+  { lat: 43.345, lng: 76.835, expect: 'alatau' },
+  { lat: 43.205, lng: 76.77, expect: 'nauryzbay' },
+  { lat: 50.0, lng: 50.0, expect: null }, // вне Алматы
 ];
 for (const { lat, lng, expect } of coordCases) {
   const r = detectDistrictByCoords(lat, lng);
@@ -124,13 +130,18 @@ assert('e2e: primaryDept УГМ', /УГМ|мобильн/i.test(e2e.primaryDepar
 assert('e2e: route=government', e2e.route === 'government', e2e);
 
 const e2eBiz = buildRoutingContext({
-  type: 'road', severity: 'medium', address: 'ул. Абая 10', reporterRole: 'business',
+  type: 'road',
+  severity: 'medium',
+  address: 'ул. Абая 10',
+  reporterRole: 'business',
 });
 assert('e2e business → shared', e2eBiz.route === 'shared', e2eBiz);
 
 /* ---------- sanity: все районы имеют keywords ---------- */
 for (const [key, d] of Object.entries(DISTRICTS)) {
-  assert(`district ${key} has keywords`, Array.isArray(d.keywords) && d.keywords.length > 0, { key });
+  assert(`district ${key} has keywords`, Array.isArray(d.keywords) && d.keywords.length > 0, {
+    key,
+  });
   assert(`district ${key} has phone`, /\+7/.test(d.phone || ''), { key });
 }
 

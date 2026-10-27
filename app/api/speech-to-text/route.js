@@ -13,7 +13,7 @@ export async function POST(request) {
   if (!isSttConfigured()) {
     return NextResponse.json(
       { error: 'Speech-to-text not configured (ALEM_STT_API_KEY missing)' },
-      { status: 503 }
+      { status: 503 },
     );
   }
 
@@ -30,7 +30,7 @@ export async function POST(request) {
         error: error.statusCode ? 'Invalid speech payload' : 'Speech-to-text failed',
         detail: error.message,
       },
-      { status: error.statusCode || 500 }
+      { status: error.statusCode || 500 },
     );
   }
 }

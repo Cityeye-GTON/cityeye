@@ -29,9 +29,10 @@ export async function GET(request) {
   }
 
   // Build absolute URL — Vercel sets VERCEL_URL on every deployment.
-  const base = process.env.HEALTH_PROBE_BASE_URL
-    || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null)
-    || new URL(request.url).origin;
+  const base =
+    process.env.HEALTH_PROBE_BASE_URL ||
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null) ||
+    new URL(request.url).origin;
 
   const probeUrl = `${base}/api/health?deep=true`;
 
