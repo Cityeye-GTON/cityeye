@@ -1,4 +1,5 @@
 import { buildGeoAnalytics } from './analytics.js';
+import { buildRoutingContext } from './almatyKnowledge.js';
 
 const TYPE_LABELS = {
   road: 'дорожная инфраструктура',
@@ -359,11 +360,24 @@ function buildHotspots(reports = []) {
 
 export function buildReportGuidance(report = {}) {
   const route = inferRoute(report);
-  const department = buildDepartment(report, route);
+  // Almaty KB перекрывает generic SLA/department, когда есть адрес/координаты.
+  const kb = buildRoutingContext({
+    type: normalizeProblemType(report.type ?? report.category),
+    severity: normalizeSeverity(report.severity),
+    address: toNonEmptyString(report.address) || '',
+    reporterRole: report.reporter_role || 'citizen',
+    lat: report.lat,
+    lng: report.lng,
+  });
+  const hasKbHit = Boolean(kb.district && kb.district !== 'район уточняется');
+
+  const department = hasKbHit ? kb.primaryDepartment : buildDepartment(report, route);
   const departmentQueue = buildDepartmentQueue(report, route);
   const controlMode = buildControlMode(route);
-  const slaTarget = buildSlaTarget(report, route);
-  const escalationOwner = buildEscalationOwner(report, route);
+  const slaTarget = hasKbHit ? kb.slaText : buildSlaTarget(report, route);
+  const escalationOwner = hasKbHit
+    ? `${kb.districtAkim}${kb.districtPhone ? ` (${kb.districtPhone})` : ''}`
+    : buildEscalationOwner(report, route);
   const priorityScore = scoreReport(report);
   const title = buildReportTitle(report);
   const confidence = normalizeConfidence(report.confidence_label, report.image_url || report.image ? 'high' : 'medium');
@@ -389,6 +403,18 @@ export function buildReportGuidance(report = {}) {
     oversight_flags: oversightFlags,
     hotspots: [],
     spotlight_reports: [],
+    almaty_context: hasKbHit ? {
+      district: kb.district,
+      district_akim: kb.districtAkim,
+      district_phone: kb.districtPhone,
+      street_category: kb.streetCategory,
+      street_category_label: kb.streetCategoryLabel,
+      primary_department: kb.primaryDepartment,
+      primary_department_phone: kb.primaryDepartmentPhone,
+      sla_hours: kb.slaHours,
+      seasonal_context: kb.seasonalContext,
+      is_seasonally_hot: kb.isSeasonallyHot,
+    } : null,
   };
 }
 

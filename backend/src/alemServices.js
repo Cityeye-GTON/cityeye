@@ -30,68 +30,107 @@ const MODEL_RERANKER = () => process.env.ALEM_RERANKER_MODEL || 'reranker';
 const MODEL_STT      = () => process.env.ALEM_STT_MODEL || 'speech-to-text-kk';
 
 const TIMEOUT_MS = () => Number(process.env.ALEM_TIMEOUT_MS) || 20000;
+const MAX_RETRIES = () => Number(process.env.ALEM_MAX_RETRIES) || 1;
+
+// Anthropic fallback for chat completions
+const KEY_ANTHROPIC  = () => process.env.ANTHROPIC_API_KEY || '';
+const MODEL_ANTHROPIC = () => process.env.ANTHROPIC_MODEL || 'claude-3-5-haiku-latest';
 
 /* ------------------------------------------------------------------ */
-/*  Low-level helpers                                                  */
+/*  Low-level transport — delegates retry/breaker to llmClient         */
 /* ------------------------------------------------------------------ */
 
-function withTimeout(promise, ms) {
-  return Promise.race([
-    promise,
-    new Promise((_, reject) =>
-      setTimeout(() => reject(new Error(`Alem request timed out after ${ms}ms`)), ms),
-    ),
-  ]);
+import { transportJson, transportFetch, LLMTransportError, breakerSnapshot } from './llmClient.js';
+
+export { LLMTransportError, breakerSnapshot };
+
+function assertKey(key, label) {
+  if (!key) {
+    throw new LLMTransportError(`${label}: API key not configured`, { kind: 'client' });
+  }
 }
 
 /**
- * Generic JSON POST to Alem.
- * @param {string} path     e.g. '/chat/completions'
- * @param {string} apiKey   per-service key
- * @param {object} body     request payload
- * @param {number} [timeoutMs]
+ * Anthropic Messages API as fallback for chat completions. Returns the
+ * assistant text or `null` when no fallback key is configured. Uses the
+ * same retry+breaker transport as Alem so a flaky Anthropic doesn't cause
+ * silent stalls.
  */
-async function alemFetch(path, apiKey, body, timeoutMs) {
-  const url = `${ALEM_BASE}${path}`;
-  const res = await withTimeout(
-    fetch(url, {
+async function anthropicFallbackDetailed({ system, user, maxTokens = 3000, signal = null }) {
+  const apiKey = KEY_ANTHROPIC();
+  if (!apiKey) return null;
+
+  const data = await transportJson({
+    url: 'https://api.anthropic.com/v1/messages',
+    init: {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+      },
+      body: JSON.stringify({
+        model: MODEL_ANTHROPIC(),
+        max_tokens: maxTokens,
+        ...(system ? { system } : {}),
+        messages: [{ role: 'user', content: user }],
+      }),
+    },
+    breaker: 'anthropic.messages',
+    timeoutMs: TIMEOUT_MS(),
+    maxRetries: MAX_RETRIES(),
+    signal,
+  });
+
+  const text = data?.content?.filter(b => b.type === 'text').map(b => b.text).join('\n') || '';
+  return {
+    text,
+    provider: 'anthropic',
+    model: data?.model || MODEL_ANTHROPIC(),
+    usage: pickUsage(data?.usage),
+  };
+}
+
+/**
+ * Generic JSON POST to Alem with retry, jittered backoff, breaker.
+ */
+async function alemFetch(path, apiKey, body, timeoutMs, breaker, signal = null) {
+  assertKey(apiKey, `alem${path}`);
+  return transportJson({
+    url: `${ALEM_BASE}${path}`,
+    init: {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(body),
-    }),
-    timeoutMs ?? TIMEOUT_MS(),
-  );
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Alem ${path} error ${res.status}: ${text}`);
-  }
-  return res.json();
+    },
+    breaker: breaker || `alem${path}`,
+    timeoutMs: timeoutMs ?? TIMEOUT_MS(),
+    maxRetries: MAX_RETRIES(),
+    signal,
+  });
 }
 
 /**
- * Multipart form POST (for STT).
+ * Multipart form POST (for STT). FormData can't be replayed, so this uses
+ * transportFetch with maxRetries=0 — STT is safer to fail fast than to
+ * upload audio twice.
  */
-async function alemFetchForm(path, apiKey, formData, timeoutMs) {
-  const url = `${ALEM_BASE}${path}`;
-  const res = await withTimeout(
-    fetch(url, {
+async function alemFetchForm(path, apiKey, formData, timeoutMs, breaker) {
+  assertKey(apiKey, `alem${path}`);
+  const res = await transportFetch({
+    url: `${ALEM_BASE}${path}`,
+    init: {
       method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: { Authorization: `Bearer ${apiKey}` },
       body: formData,
-    }),
-    timeoutMs ?? TIMEOUT_MS(),
-  );
-
-  if (!res.ok) {
-    const text = await res.text().catch(() => '');
-    throw new Error(`Alem ${path} error ${res.status}: ${text}`);
-  }
+    },
+    breaker: breaker || `alem${path}`,
+    timeoutMs: timeoutMs ?? TIMEOUT_MS(),
+    maxRetries: 0,
+  });
   return res.json();
 }
 
@@ -100,45 +139,186 @@ async function alemFetchForm(path, apiKey, formData, timeoutMs) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Send a chat-completion request to Qwen 3.
- * @param {{ system?: string, user: string, model?: string }} opts
- * @returns {Promise<string>} assistant reply text
+ * Send a chat-completion request to Qwen 3 with retry + Anthropic fallback.
+ *
+ * Backwards compatible: returns a string. If `onUsage` is supplied it gets
+ * called once per actual upstream invocation with token + provider info.
+ * Use `chatCompletionDetailed` if you want the same payload as a return
+ * value instead of a side-channel.
+ *
+ * @param {{ system?: string, user: string, model?: string, onUsage?: function }} opts
+ * @returns {Promise<string>}
  */
-export async function chatCompletion({ system, user, model }) {
+export async function chatCompletion({ system, user, model, onUsage, signal }) {
+  const detailed = await chatCompletionDetailed({ system, user, model, signal });
+  if (onUsage) {
+    try { onUsage(detailed); } catch { /* observer must not break the call */ }
+  }
+  return detailed.text;
+}
+
+/**
+ * Same as `chatCompletion` but returns `{ text, provider, model, usage,
+ * fallback_used }`. `usage` follows the OpenAI-shaped fields so callers
+ * can sum across providers.
+ */
+export async function chatCompletionDetailed({ system, user, model, signal = null }) {
   const messages = [];
   if (system) messages.push({ role: 'system', content: system });
   messages.push({ role: 'user', content: user });
 
-  const data = await alemFetch('/chat/completions', KEY_LLM(), {
-    model: model || MODEL_LLM(),
-    messages,
-    max_tokens: 3000,
-    temperature: 0.2,
-    enable_thinking: false,
-  });
+  try {
+    const data = await alemFetch('/chat/completions', KEY_LLM(), {
+      model: model || MODEL_LLM(),
+      messages,
+      max_tokens: 3000,
+      temperature: 0.2,
+      enable_thinking: false,
+    }, undefined, 'alem.chat', signal);
+    const msg = data?.choices?.[0]?.message;
+    const text = msg?.content || msg?.reasoning_content || '';
+    return {
+      text,
+      provider: 'alem',
+      model: data?.model || model || MODEL_LLM(),
+      usage: pickUsage(data?.usage),
+      fallback_used: false,
+    };
+  } catch (alemError) {
+    const kind = alemError?.kind;
+    if (kind === 'client') throw alemError;
+    console.warn(`[alem.chat] failed (${kind}): ${alemError.message} — trying Anthropic fallback`);
+  }
 
-  const msg = data?.choices?.[0]?.message;
-  return msg?.content || msg?.reasoning_content || '';
+  const fallback = await anthropicFallbackDetailed({ system, user, signal });
+  if (fallback) return { ...fallback, fallback_used: true };
+
+  throw new LLMTransportError('All LLM providers failed (Alem + Anthropic)', { kind: 'server' });
+}
+
+function pickUsage(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    prompt_tokens: Number(raw.prompt_tokens ?? raw.input_tokens ?? 0) || 0,
+    completion_tokens: Number(raw.completion_tokens ?? raw.output_tokens ?? 0) || 0,
+    total_tokens: Number(raw.total_tokens ?? ((raw.prompt_tokens ?? 0) + (raw.completion_tokens ?? 0))) || 0,
+  };
 }
 
 /* ------------------------------------------------------------------ */
 /*  2. EMBEDDER  –  text → vector  (model: text-1024)                  */
 /* ------------------------------------------------------------------ */
 
+/* In-memory LRU embedding cache — avoids re-vectorising identical text */
+const EMBED_CACHE_MAX = 200;
+const EMBED_CACHE_TTL = 10 * 60 * 1000; // 10 min
+const _embedCache = new Map();
+
+function _embedCacheKey(text) {
+  return String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 500);
+}
+
+function _getFromEmbedCache(text) {
+  const key = _embedCacheKey(text);
+  const entry = _embedCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.exp) { _embedCache.delete(key); return null; }
+  return entry.vec;
+}
+
+function _setEmbedCache(text, vec) {
+  const key = _embedCacheKey(text);
+  _embedCache.set(key, { vec, exp: Date.now() + EMBED_CACHE_TTL });
+  // LRU eviction
+  while (_embedCache.size > EMBED_CACHE_MAX) {
+    const oldest = _embedCache.keys().next().value;
+    if (oldest) _embedCache.delete(oldest);
+  }
+}
+
+/* In-flight dedup: if two parallel callers ask for the same text we share
+ * one upstream call. Map<embedKey, Promise<vec>>. Cleared on completion. */
+const _embedInflight = new Map();
+
+async function dedupedEmbeddingFetch(texts) {
+  const inflightKeys = texts.map(_embedCacheKey);
+  const need = [];           // unique keys not currently in flight
+  const needTexts = [];      // matching original text for each `need` entry
+  const seen = new Set();
+
+  for (let i = 0; i < texts.length; i++) {
+    const k = inflightKeys[i];
+    if (_embedInflight.has(k) || seen.has(k)) continue;
+    seen.add(k);
+    need.push(k);
+    needTexts.push(texts[i]);
+  }
+
+  if (needTexts.length > 0) {
+    const batchPromise = (async () => {
+      const data = await alemFetch('/embeddings', KEY_EMBEDDER(), {
+        model: MODEL_EMBEDDER(),
+        input: needTexts,
+      }, undefined, 'alem.embeddings');
+      return (data?.data || []).map(d => d.embedding || []);
+    })();
+
+    // Each unique key gets a slice of the same batch promise.
+    need.forEach((k, idx) => {
+      const promise = batchPromise.then(vecs => vecs[idx] || []);
+      promise.finally(() => _embedInflight.delete(k));
+      _embedInflight.set(k, promise);
+    });
+  }
+
+  // Resolve every requested text via its in-flight promise.
+  return Promise.all(inflightKeys.map(k => _embedInflight.get(k) ?? Promise.resolve([])));
+}
+
 /**
  * Get embedding vector(s) for one or more texts.
+ * Uses in-memory LRU cache + in-flight dedup to avoid redundant API calls.
  * @param {string|string[]} input
  * @returns {Promise<number[][]>} array of float vectors
  */
 export async function getEmbeddings(input) {
-  const data = await alemFetch('/embeddings', KEY_EMBEDDER(), {
-    model: MODEL_EMBEDDER(),
-    input: Array.isArray(input) ? input : [input],
-  });
-  return (data?.data || []).map(d => d.embedding);
+  const texts = Array.isArray(input) ? input : [input];
+
+  // Check cache for each text
+  const results = new Array(texts.length);
+  const uncachedIndices = [];
+  const uncachedTexts = [];
+
+  for (let i = 0; i < texts.length; i++) {
+    const cached = _getFromEmbedCache(texts[i]);
+    if (cached) {
+      results[i] = cached;
+    } else {
+      uncachedIndices.push(i);
+      uncachedTexts.push(texts[i]);
+    }
+  }
+
+  // Fetch uncached embeddings in one batch — dedupe in-flight identical
+  // requests so two parallel callers share the same upstream call.
+  if (uncachedTexts.length > 0) {
+    const newVecs = await dedupedEmbeddingFetch(uncachedTexts);
+    for (let j = 0; j < uncachedIndices.length; j++) {
+      const vec = newVecs[j] || [];
+      results[uncachedIndices[j]] = vec;
+      _setEmbedCache(uncachedTexts[j], vec);
+    }
+  }
+
+  // Fill any remaining gaps
+  for (let i = 0; i < results.length; i++) {
+    if (!results[i]) results[i] = [];
+  }
+
+  return results;
 }
 
-/** Single text → single vector shorthand. */
+/** Single text → single vector shorthand (uses cache). */
 export async function getEmbedding(text) {
   const [vec] = await getEmbeddings(text);
   return vec || [];
@@ -158,7 +338,7 @@ export async function rerank({ query, documents, topN }) {
     query,
     documents,
     top_n: topN ?? documents.length,
-  });
+  }, undefined, 'alem.rerank');
   return data?.results || [];
 }
 
@@ -167,13 +347,15 @@ export async function rerank({ query, documents, topN }) {
 /* ------------------------------------------------------------------ */
 
 /**
- * Run OCR on an image URL.
+ * Run OCR + vision classification on an image URL.
  * Uses deepseek-ocr vision model with its own API key.
+ * Returns both text description and classified problem type.
+ *
  * @param {string} imageUrl  public URL
- * @returns {Promise<string>} extracted text & visual description
+ * @returns {Promise<{ text: string, vision_type: string|null, vision_severity: string|null, vision_description: string }>}
  */
 export async function ocrImage(imageUrl) {
-  if (!imageUrl) return '';
+  if (!imageUrl) return { text: '', vision_type: null, vision_severity: null, vision_description: '' };
 
   const data = await alemFetch('/chat/completions', KEY_OCR(), {
     model: MODEL_OCR(),
@@ -188,16 +370,55 @@ export async function ocrImage(imageUrl) {
           },
           {
             type: 'text',
-            text: 'Опиши что видишь на фото: состояние инфраструктуры, видимые повреждения, текст на табличках/вывесках. Кратко, на русском.',
+            text: `/no_think
+Ты анализируешь фото городской проблемы в Алматы. Верни ТОЛЬКО JSON:
+
+{"description":"что видишь на фото (2-3 предложения, на русском)","text_on_signs":"текст на табличках/вывесках если есть","problem_type":"road|lighting|waste|greenery|utilities|parking|vandal|other|none","severity_hint":"critical|high|medium|low|unknown","damage_visible":true/false}
+
+problem_type:
+- road = яма, трещина, разрушенный асфальт, повреждённый бордюр
+- lighting = сломанный/негорящий фонарь, оголённые провода на столбе
+- waste = мусор, свалка, переполненный контейнер
+- greenery = сломанное дерево, заросли, повреждённый газон
+- utilities = прорыв трубы, люк без крышки, затопление
+- parking = неправильная парковка, заблокированный проезд
+- vandal = граффити, разбитая скамейка, сломанная инфраструктура
+- other = не подходит ни к одному типу
+- none = на фото нет видимой городской проблемы
+
+severity_hint:
+- critical = опасно для жизни/здоровья прямо сейчас
+- high = серьёзное повреждение, нужна быстрая реакция
+- medium = заметная проблема, но не срочная
+- low = косметический дефект
+- unknown = невозможно определить`,
           },
         ],
       },
     ],
-    max_tokens: 500,
-  });
+    max_tokens: 600,
+  }, undefined, 'alem.ocr');
 
-  const msg = data?.choices?.[0]?.message;
-  return msg?.content || '';
+  const raw = data?.choices?.[0]?.message?.content || '';
+
+  // Try to parse structured response
+  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  if (jsonMatch) {
+    try {
+      const parsed = JSON.parse(jsonMatch[0]);
+      const validTypes = ['road', 'lighting', 'waste', 'greenery', 'utilities', 'parking', 'vandal', 'other'];
+      const validSeverities = ['critical', 'high', 'medium', 'low'];
+      return {
+        text: [parsed.description, parsed.text_on_signs].filter(Boolean).join(' | '),
+        vision_type: validTypes.includes(parsed.problem_type) ? parsed.problem_type : null,
+        vision_severity: validSeverities.includes(parsed.severity_hint) ? parsed.severity_hint : null,
+        vision_description: parsed.description || '',
+      };
+    } catch { /* fall through to plain text */ }
+  }
+
+  // Fallback: treat entire response as plain description
+  return { text: raw, vision_type: null, vision_severity: null, vision_description: raw };
 }
 
 /* ------------------------------------------------------------------ */
@@ -215,7 +436,7 @@ export async function speechToText(audioBuffer, filename = 'audio.webm') {
   form.append('file', new Blob([audioBuffer]), filename);
   form.append('model', MODEL_STT());
 
-  return alemFetchForm('/audio/transcriptions', KEY_STT(), form).then(d => d?.text || '');
+  return alemFetchForm('/audio/transcriptions', KEY_STT(), form, undefined, 'alem.stt').then(d => d?.text || '');
 }
 
 /* ------------------------------------------------------------------ */
@@ -314,22 +535,31 @@ export async function verifyCompletion(beforeUrl, afterUrl, context = {}) {
           {
             type: 'text',
             text: `/no_think
-Первое фото — проблема (ДО). Второе фото — результат ремонта (ПОСЛЕ).
+Ты проверяешь качество ремонта городской инфраструктуры в Алматы.
+Первое фото — проблема (ДО ремонта). Второе фото — результат (ПОСЛЕ ремонта).
 ${context.type ? `Тип проблемы: ${context.type}.` : ''}
 ${context.description ? `Описание: ${context.description}` : ''}
 
-Сравни два фото и верни ТОЛЬКО JSON:
-{"verdict":"VERIFIED|SUSPICIOUS|NOT_FIXED","confidence":0-100,"reasoning":"1 предложение","changes_detected":"что изменилось"}
+Верни ТОЛЬКО JSON:
+{"verdict":"VERIFIED|SUSPICIOUS|NOT_FIXED","confidence":0-100,"reasoning":"объяснение в 1-2 предложения","changes_detected":"что конкретно изменилось между фото"}
 
-VERIFIED = проблема явно устранена
-SUSPICIOUS = неясно, нужна проверка
-NOT_FIXED = проблема осталась`,
+КРИТЕРИИ ВЕРДИКТА:
+- VERIFIED (confidence 70-100): проблема явно устранена — яма заасфальтирована, мусор убран, фонарь горит, труба починена. Видно чёткое различие между ДО и ПОСЛЕ.
+- SUSPICIOUS (confidence 30-69): неясно — ракурс другой, фото размытое, частичный ремонт, или фото вообще не того места. Нужна ручная проверка.
+- NOT_FIXED (confidence 70-100): проблема осталась — на фото ПОСЛЕ видна та же яма, тот же мусор, фонарь не горит. Фото ДО и ПОСЛЕ практически идентичны.
+
+ПРИМЕРЫ:
+- ДО: яма на дороге. ПОСЛЕ: ровный асфальт на том же месте → {"verdict":"VERIFIED","confidence":92,"reasoning":"Яма заасфальтирована, покрытие ровное.","changes_detected":"Асфальт восстановлен, поверхность выровнена"}
+- ДО: куча мусора у дома. ПОСЛЕ: тот же мусор на месте → {"verdict":"NOT_FIXED","confidence":88,"reasoning":"Мусор не убран, фото идентичны.","changes_detected":"Изменений не обнаружено"}
+- ДО: сломанный фонарь. ПОСЛЕ: фото другого фонаря днём → {"verdict":"SUSPICIOUS","confidence":35,"reasoning":"Невозможно определить — фото сделано днём, другой ракурс.","changes_detected":"Ракурс не совпадает, проверить ночью"}
+
+ТЕПЕРЬ СРАВНИ ДВА ФОТО:`,
           },
         ],
       },
     ],
     max_tokens: 300,
-  }, 30000);
+  }, 30000, 'alem.verify');
 
   const raw = data?.choices?.[0]?.message?.content || '';
   const match = raw.match(/\{[\s\S]*\}/);
@@ -355,6 +585,7 @@ NOT_FIXED = проблема осталась`,
 /*  Health checks                                                      */
 /* ------------------------------------------------------------------ */
 
-export function isConfigured()    { return Boolean(KEY_LLM()); }
+export function isConfigured()    { return Boolean(KEY_LLM()) || Boolean(KEY_ANTHROPIC()); }
 export function isOcrConfigured() { return Boolean(KEY_OCR()); }
 export function isSttConfigured() { return Boolean(KEY_STT()); }
+export function hasFallback()     { return Boolean(KEY_ANTHROPIC()); }
