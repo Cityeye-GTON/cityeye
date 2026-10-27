@@ -10,3 +10,5 @@ dist/
 *.log
 .claude/
 .vercel
+.vinext/
+.cloudflare/

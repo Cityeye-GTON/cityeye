@@ -3,30 +3,54 @@
   "private": true,
   "version": "1.0.0",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18.0"
   },
   "scripts": {
     "setup:env": "node scripts/setup-env.mjs",
     "reset:next": "node scripts/reset-next.mjs",
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "test:kb": "node scripts/testAlmatyKnowledge.mjs",
+    "test:case-memory": "node scripts/testCaseMemory.mjs",
+    "test:confidence": "node scripts/testConfidence.mjs",
+    "test:llm-client": "node scripts/testLlmClient.mjs",
+    "test:budget": "node scripts/testBudget.mjs",
+    "eval:classifier": "node scripts/classifierEval.mjs",
+    "eval:classifier:grid": "node scripts/classifierEval.mjs --threshold-grid",
+    "test:all": "node scripts/testAlmatyKnowledge.mjs && node scripts/testCaseMemory.mjs && node scripts/testConfidence.mjs && node scripts/testLlmClient.mjs && node scripts/testBudget.mjs",
+    "export:training": "node scripts/exportTrainingData.mjs",
+    "dev:vinext": "vite dev --port 3001",
+    "build:vinext": "node scripts/buildVinext.mjs",
+    "start:vinext": "vite preview",
+    "deploy:vinext": "vinext-cloudflare deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",
     "@fontsource/geist": "^5.2.8",
+    "@sentry/nextjs": "^10.48.0",
     "@supabase/supabase-js": "^2.78.0",
+    "@vinext/cloudflare": "^1.1.0",
     "framer-motion": "^12.38.0",
     "langfuse": "^3.38.20",
     "lucide-react": "^1.7.0",
-    "next": "^14.2.30",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "recharts": "^3.8.1"
+    "next": "^16.4.0",
+    "pdfmake": "^0.3.7",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-server-dom-webpack": "^19.3.0",
+    "recharts": "^3.8.1",
+    "vinext": "^1.1.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0-beta.sha-91c870c02",
+    "@vitejs/plugin-react": "^6.1.2",
+    "@vitejs/plugin-rsc": "^0.5.36",
     "autoprefixer": "^10.4.27",
+    "cf": "^1.0.0-beta.14",
     "postcss": "^8.5.8",
-    "tailwindcss": "^3.4.17"
-  }
+    "tailwindcss": "^3.4.17",
+    "vite": "^8.3.0"
+  },
+  "type": "module"
 }
