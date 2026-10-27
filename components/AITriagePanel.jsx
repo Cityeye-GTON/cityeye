@@ -1,4 +1,4 @@
-import { getAIDossier } from '../lib/aiTriage';
+import { getAIDossier } from '../lib/client/aiTriage';
 import { ExplainabilityCard, ConfidenceBanner } from './ExplainabilityCard';
 
 function MetaCell({ label, value }) {

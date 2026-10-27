@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getAnalyticsOverview, getReportsPage } from '../../frontend/src/api';
-import { supabase } from '../../frontend/src/lib/supabase';
+import { getAnalyticsOverview, getReportsPage } from '../../lib/client/api';
+import { supabase } from '../../lib/client/supabase';
 
 function buildChannelId(prefix, value) {
   const source = String(value || prefix);

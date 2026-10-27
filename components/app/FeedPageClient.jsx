@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import FeedTab from '../../frontend/src/tabs/FeedTab';
+import FeedTab from '../tabs/FeedTab';
 import { useCityEye } from './CityEyeProvider';
 import { PageLayout } from './PageLayout';
 import { hrefForTab } from '../../lib/client/routes';

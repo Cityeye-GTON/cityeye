@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AI_ROUTE_META } from '../lib/aiTriage';
+import { AI_ROUTE_META } from '../lib/client/aiTriage';
 
 const RISK_META = {
   critical: { label: 'Критичный риск', cls: 'bg-red-50 text-red-700 border-red-200' },

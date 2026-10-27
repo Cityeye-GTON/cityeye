@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadYmapsModule, waitForYmaps } from './lib/yandexMapLoader';
+import { loadYmapsModule, waitForYmaps } from '../lib/client/yandexMapLoader';
 import {
   buildHeatmapLayerConfig,
   getHotspotStyle,
@@ -8,7 +8,7 @@ import {
   pinOffset,
   pinSize,
   pinSvg,
-} from './lib/yandexMapVisuals';
+} from '../lib/client/yandexMapVisuals';
 
 const DEFAULT_CENTER = [43.238949, 76.889709];
 const DEFAULT_ZOOM = 13;

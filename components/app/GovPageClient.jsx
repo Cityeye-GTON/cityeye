@@ -7,7 +7,7 @@ import { useCityEye } from './CityEyeProvider';
 import { ProtectedRoleGate } from './ProtectedRoleGate';
 import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 
-const Dashboard = dynamic(() => import('../../frontend/src/tabs/Dashboard'), {
+const Dashboard = dynamic(() => import('../tabs/Dashboard'), {
   ssr: false,
   loading: () => <div className="min-h-[60vh] rounded-[28px] bg-white/55" />,
 });

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
-import { transcribeAudio } from '../api';
+import { transcribeAudio } from '../lib/client/api';
 
 /**
  * VoiceInput — record voice and transcribe via Alem STT (Kazakh/Russian).

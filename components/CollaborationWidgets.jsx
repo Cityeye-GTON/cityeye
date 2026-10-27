@@ -1,4 +1,4 @@
-import { getPartnerComment, getReportTimeline } from '../lib/reportCollaboration';
+import { getPartnerComment, getReportTimeline } from '../lib/client/reportCollaboration';
 
 const STEP_CLS = {
   complete: { dot: 'bg-green-100 text-green-700 border-green-300', title: 'text-green-800', caption: 'text-green-600', line: 'bg-green-300' },

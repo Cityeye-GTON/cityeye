@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { supabase } from '../lib/supabase';
-import { analyzeImage, analyzeImageStream, createReport } from '../api';
-import { AITriagePanel } from '../components/AITriagePanel';
-import { getAIDossier } from '../lib/aiTriage';
-import { buildCollaborationFields } from '../lib/reportCollaboration';
-import { VoiceInput } from '../components/VoiceInput';
-import { useOfflineReportQueue } from '../lib/useOfflineReportQueue';
+import { supabase } from '../../lib/client/supabase';
+import { analyzeImage, analyzeImageStream, createReport } from '../../lib/client/api';
+import { AITriagePanel } from '../AITriagePanel';
+import { getAIDossier } from '../../lib/client/aiTriage';
+import { buildCollaborationFields } from '../../lib/client/reportCollaboration';
+import { VoiceInput } from '../VoiceInput';
+import { useOfflineReportQueue } from '../../lib/client/useOfflineReportQueue';
 
 const MIN_CONTEXT_COMMENT = 8;
 const MAX_ANALYZE_IMAGE_BYTES = 1_500_000;

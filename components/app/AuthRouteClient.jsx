@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter, useSearchParams } from 'next/navigation';
-import AuthPage from '../../frontend/src/AuthPage';
+import AuthPage from '../AuthPage';
 import { hrefForAuthView } from '../../lib/client/routes';
 import { useCityEye } from './CityEyeProvider';
 

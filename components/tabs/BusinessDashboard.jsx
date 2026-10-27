@@ -14,12 +14,12 @@ import {
   Sparkles,
   Wrench,
 } from 'lucide-react';
-import { AITriagePanel } from '../components/AITriagePanel';
-import { CollaborationTimeline, PartnerCommentBox } from '../components/CollaborationWidgets';
-import { VerifyBadge } from '../components/VerifyBadge';
+import { AITriagePanel } from '../AITriagePanel';
+import { CollaborationTimeline, PartnerCommentBox } from '../CollaborationWidgets';
+import { VerifyBadge } from '../VerifyBadge';
 import { Badge, Button, Card, EmptyState, SEVERITY_TONES, STATUS_TONES } from '../ui';
-import { supabase } from '../lib/supabase';
-import { updateReport, updateStatus } from '../api';
+import { supabase } from '../../lib/client/supabase';
+import { updateReport, updateStatus } from '../../lib/client/api';
 import {
   getContractorOrgName,
   getDeadlineState,
@@ -31,7 +31,7 @@ import {
   inferProofStatus,
   inferResponsibilityMode,
   inferWorkOrderStatus,
-} from '../lib/contractorModel';
+} from '../../lib/client/contractorModel';
 import {
   buildPartnerCommentEntry,
   buildSharedRouteFields,
@@ -40,7 +40,7 @@ import {
   isSharedCase,
   isVisibleToBusiness,
   RESPONSIBILITY_LABEL,
-} from '../lib/reportCollaboration';
+} from '../../lib/client/reportCollaboration';
 
 const CATEGORY_LABEL = {
   road: 'Дороги',

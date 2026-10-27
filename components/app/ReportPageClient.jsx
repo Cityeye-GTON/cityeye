@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import ReportTab from '../../frontend/src/tabs/ReportTab';
+import ReportTab from '../tabs/ReportTab';
 import { useCityEye } from './CityEyeProvider';
 import { PageLayout } from './PageLayout';
 import { hrefForAuthView } from '../../lib/client/routes';

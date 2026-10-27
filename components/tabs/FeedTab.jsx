@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { getAIDossier, normalizeConfidenceLabel } from '../lib/aiTriage';
+import { getAIDossier, normalizeConfidenceLabel } from '../../lib/client/aiTriage';
 import {
   getAssignedOrgName,
   getReporterName,
@@ -11,8 +11,8 @@ import {
   RESPONSIBILITY_LABEL,
   RESPONSIBILITY_STYLE,
   isSharedCase,
-} from '../lib/reportCollaboration';
-import { readFeedComments, readFeedLikes, writeFeedComments, writeFeedLikes } from '../lib/feedSocial';
+} from '../../lib/client/reportCollaboration';
+import { readFeedComments, readFeedLikes, writeFeedComments, writeFeedLikes } from '../../lib/client/feedSocial';
 
 const VIEW_TABS = [
   { id: 'reports', label: 'Обращения' },

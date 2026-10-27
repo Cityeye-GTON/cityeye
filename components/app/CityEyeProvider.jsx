@@ -2,9 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { supabase } from '../../frontend/src/lib/supabase';
-import { ensureProfileForAuthUser } from '../../frontend/src/lib/auth';
-import { clearDemoUser, readDemoUser, writeDemoUser } from '../../frontend/src/lib/demoAuth';
+import { supabase } from '../../lib/client/supabase';
+import { ensureProfileForAuthUser } from '../../lib/client/auth';
+import { clearDemoUser, readDemoUser, writeDemoUser } from '../../lib/client/demoAuth';
 
 const AUTH_TARGET_STORAGE_KEY = 'cityeye_auth_target';
 const CityEyeContext = createContext(null);

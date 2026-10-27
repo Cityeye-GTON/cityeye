@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import Link from 'next/link';
-import { getAdminMetrics } from '../api';
+import { getAdminMetrics } from '../lib/client/api';
 
 const WINDOWS = [
   { key: '1h', label: '1 час' },

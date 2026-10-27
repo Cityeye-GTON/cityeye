@@ -13,8 +13,8 @@ import {
   Timer,
   UserRound,
 } from 'lucide-react';
-import { supabase, SUPABASE_ANON_KEY, SUPABASE_URL } from './lib/supabase';
-import { buildDemoUser, DEMO_AUTH_ENABLED, DEMO_PRESETS } from './lib/demoAuth';
+import { supabase, SUPABASE_ANON_KEY, SUPABASE_URL } from '../lib/client/supabase';
+import { buildDemoUser, DEMO_AUTH_ENABLED, DEMO_PRESETS } from '../lib/client/demoAuth';
 import { Button, Card } from './ui';
 
 const AUTH_TARGET_STORAGE_KEY = 'cityeye_auth_target';

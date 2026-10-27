@@ -4,8 +4,8 @@ import dynamic from 'next/dynamic';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, CheckCircle2, CircleAlert, Clock3, Handshake, Sparkles } from 'lucide-react';
-import { AITriagePanel } from '../../frontend/src/components/AITriagePanel';
-import { buildGeoHotspotsFromPoints } from '../../frontend/src/lib/analytics';
+import { AITriagePanel } from '../AITriagePanel';
+import { buildGeoHotspotsFromPoints } from '../../lib/client/analytics';
 import {
   getAssignedOrgName,
   getReporterName,
@@ -14,13 +14,13 @@ import {
   REPORT_STATUS_LABEL,
   RESPONSIBILITY_LABEL,
   RESPONSIBILITY_STYLE,
-} from '../../frontend/src/lib/reportCollaboration';
-import { getAIDossier } from '../../frontend/src/lib/aiTriage';
+} from '../../lib/client/reportCollaboration';
+import { getAIDossier } from '../../lib/client/aiTriage';
 import { AppNavbar } from './AppNavbar';
 import { useCityEye } from './CityEyeProvider';
 import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 
-const YandexMap = dynamic(() => import('../../frontend/src/YandexMap'), {
+const YandexMap = dynamic(() => import('../YandexMap'), {
   ssr: false,
   loading: () => <div className="absolute inset-0 bg-[#dfe6df]" />,
 });

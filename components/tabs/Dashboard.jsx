@@ -3,13 +3,13 @@ import {
   AreaChart, Area, XAxis, YAxis,
   CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { AkimatAssistantPanel } from '../components/AkimatAssistantPanel';
-import { AITriagePanel } from '../components/AITriagePanel';
-import { AdminMetricsPanel } from '../components/AdminMetricsPanel';
-import { CollaborationTimeline, PartnerCommentBox } from '../components/CollaborationWidgets';
-import { VerifyBadge } from '../components/VerifyBadge';
-import { getAssistantGuidance, updateReport, updateStatus } from '../api';
-import { getAIDossier } from '../lib/aiTriage';
+import { AkimatAssistantPanel } from '../AkimatAssistantPanel';
+import { AITriagePanel } from '../AITriagePanel';
+import { AdminMetricsPanel } from '../AdminMetricsPanel';
+import { CollaborationTimeline, PartnerCommentBox } from '../CollaborationWidgets';
+import { VerifyBadge } from '../VerifyBadge';
+import { getAssistantGuidance, updateReport, updateStatus } from '../../lib/client/api';
+import { getAIDossier } from '../../lib/client/aiTriage';
 import {
   buildPartnerCommentEntry,
   buildBusinessRouteFields,
@@ -23,7 +23,7 @@ import {
   REPORTER_ROLE_LABEL,
   RESPONSIBILITY_LABEL,
   RESPONSIBILITY_STYLE,
-} from '../lib/reportCollaboration';
+} from '../../lib/client/reportCollaboration';
 
 /* ══════════════════════════════════════════
    CONSTANTS

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { verifyCompletion } from '../api';
+import { verifyCompletion } from '../lib/client/api';
 
 const VERDICT_CFG = {
   VERIFIED:   { bg: 'bg-green-50', border: 'border-green-300', text: 'text-green-800', iconBg: 'bg-green-100', icon: '\u2713', label: 'AI: Проблема устранена' },

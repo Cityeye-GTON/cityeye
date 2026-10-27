@@ -8,7 +8,7 @@ import { PageLayout } from './PageLayout';
 import { ProtectedRoleGate } from './ProtectedRoleGate';
 import { useReportsResource } from './useRouteData';
 
-const BusinessDashboard = dynamic(() => import('../../frontend/src/tabs/BusinessDashboard'), {
+const BusinessDashboard = dynamic(() => import('../tabs/BusinessDashboard'), {
   ssr: false,
   loading: () => <div className="min-h-[60vh] rounded-[28px] bg-white/55" />,
 });
