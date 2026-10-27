@@ -273,7 +273,7 @@ export default function YandexMap({
         const map = new ymaps.Map(
           containerRef.current,
           { center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, controls: MAP_CONTROLS },
-          { suppressMapOpenBlock: true }
+          { suppressMapOpenBlock: true, yandexMapAutoSwitch: false }
         );
 
         mapRef.current = map;

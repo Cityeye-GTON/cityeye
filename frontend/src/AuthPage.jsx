@@ -1,17 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowLeft,
   Building2,
   KeyRound,
   Landmark,
-  LoaderCircle,
   Mail,
+  MapPin,
+  MapPinned,
+  Route,
   ShieldCheck,
+  Timer,
   UserRound,
-  X,
 } from 'lucide-react';
 import { supabase, SUPABASE_ANON_KEY, SUPABASE_URL } from './lib/supabase';
-import { buildDemoUser, DEMO_PRESETS } from './lib/demoAuth';
+import { buildDemoUser, DEMO_AUTH_ENABLED, DEMO_PRESETS } from './lib/demoAuth';
+import { Button, Card } from './ui';
 
 const AUTH_TARGET_STORAGE_KEY = 'cityeye_auth_target';
 
@@ -20,21 +24,36 @@ const ROLE_META = {
     label: 'Гражданин',
     subtitle: 'Подать обращение и отслеживать статус',
     icon: UserRound,
-    accent: 'bg-sky-50 text-sky-700 border-sky-200',
   },
   business: {
     label: 'Подрядчик',
     subtitle: 'Получение и выполнение рабочих заданий от акимата',
     icon: Building2,
-    accent: 'bg-emerald-50 text-emerald-700 border-emerald-200',
   },
   government: {
     label: 'Акимат',
     subtitle: 'Панель управления городской инфраструктурой',
     icon: Landmark,
-    accent: 'bg-violet-50 text-violet-700 border-violet-200',
   },
 };
+
+const BRAND_FEATURES = [
+  {
+    icon: MapPinned,
+    title: 'Карта обращений в реальном времени',
+    text: 'Жители отмечают проблемы городской среды на живой карте Алматы.',
+  },
+  {
+    icon: Route,
+    title: 'Автоматическая маршрутизация по департаментам',
+    text: 'Каждое обращение попадает в профильный департамент акимата.',
+  },
+  {
+    icon: Timer,
+    title: 'Контроль SLA и исполнения',
+    text: 'Сроки реагирования и исполнения фиксируются и контролируются.',
+  },
+];
 
 function GoogleIcon() {
   return (
@@ -47,42 +66,58 @@ function GoogleIcon() {
   );
 }
 
+function RoleCard({ meta, active = false, onClick, badge }) {
+  const Icon = meta.icon;
+
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`rounded-xl border p-3 text-left transition ${
+        active
+          ? 'border-gov-600 bg-gov-50'
+          : 'border-city-border bg-white hover:border-city-border-hover hover:bg-city-surface2'
+      }`}
+    >
+      <span
+        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${
+          active
+            ? 'border-gov-200 bg-white text-gov-600'
+            : 'border-city-border bg-city-surface2 text-city-muted'
+        }`}
+      >
+        <Icon size={18} />
+      </span>
+      <div className={`mt-2 text-[13px] font-semibold ${active ? 'text-gov-700' : 'text-city-text'}`}>
+        {meta.label}
+      </div>
+      {badge}
+    </button>
+  );
+}
+
 function RoleSwitch({ role, onChange, onGov }) {
   return (
     <div className="grid grid-cols-3 gap-2">
-      {['citizen', 'business'].map(currentRole => {
-        const meta = ROLE_META[currentRole];
-        const Icon = meta.icon;
+      {['citizen', 'business'].map(currentRole => (
+        <RoleCard
+          key={currentRole}
+          meta={ROLE_META[currentRole]}
+          active={role === currentRole}
+          onClick={() => onChange(currentRole)}
+        />
+      ))}
 
-        return (
-          <button
-            key={currentRole}
-            type="button"
-            onClick={() => onChange(currentRole)}
-            className={`rounded-2xl border px-3 py-2.5 text-left transition ${
-              role === currentRole
-                ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
-            }`}
-          >
-            <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${role === currentRole ? 'bg-white/10' : meta.accent}`}>
-              <Icon size={16} />
-            </span>
-            <div className="mt-2 text-sm font-semibold">{meta.label}</div>
-          </button>
-        );
-      })}
-
-      <button
-        type="button"
+      <RoleCard
+        meta={ROLE_META.government}
         onClick={onGov}
-        className="rounded-2xl border border-slate-200 bg-white px-3 py-2.5 text-left text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
-      >
-        <span className={`inline-flex h-8 w-8 items-center justify-center rounded-xl ${ROLE_META.government.accent}`}>
-          <Landmark size={16} />
-        </span>
-        <div className="mt-2 text-sm font-semibold">{ROLE_META.government.label}</div>
-      </button>
+        badge={
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-gov-gold">
+            <span className="h-1 w-1 rounded-full bg-gov-gold" />
+            Госслужба
+          </span>
+        }
+      />
     </div>
   );
 }
@@ -90,11 +125,11 @@ function RoleSwitch({ role, onChange, onGov }) {
 function Field({ label, icon: Icon, type = 'text', value, onChange, placeholder, autoComplete }) {
   return (
     <label className="grid gap-1.5">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-500">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-city-muted">
         {label}
       </span>
       <div className="relative">
-        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
+        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-city-subtle">
           <Icon size={16} />
         </span>
         <input
@@ -103,70 +138,39 @@ function Field({ label, icon: Icon, type = 'text', value, onChange, placeholder,
           onChange={onChange}
           placeholder={placeholder}
           autoComplete={autoComplete}
-          className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-10 pr-4 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:ring-2 focus:ring-slate-200"
+          className="h-12 w-full rounded-xl border border-city-border bg-white pl-10 pr-4 text-sm text-city-text outline-none transition placeholder:text-city-subtle focus:border-gov-600 focus:ring-2 focus:ring-gov-100"
         />
       </div>
     </label>
   );
 }
 
-function DemoPresetButton({ preset, onClick }) {
-  const meta = ROLE_META[preset.role];
-  const Icon = meta.icon;
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="rounded-2xl border border-slate-200 bg-white p-3 text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-sm"
-    >
-      <div className="flex items-center gap-3">
-        <span className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border ${meta.accent}`}>
-          <Icon size={16} />
-        </span>
-        <div className="min-w-0">
-          <div className="text-sm font-semibold text-slate-900">{preset.label}</div>
-          <div className="truncate text-xs text-slate-500">{preset.email}</div>
-        </div>
-      </div>
-    </button>
-  );
-}
-
 function PendingApprovalCard({ user, onLogout, onClose }) {
   return (
     <div className="grid gap-4">
-      <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+      <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
         <ShieldCheck size={22} />
       </div>
       <div>
-        <h2 className="text-[26px] font-bold tracking-[-0.03em] text-slate-950">
+        <h2 className="text-[24px] font-bold tracking-tight text-city-text">
           Заявка подрядчика отправлена
         </h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">
-          Аккаунт <strong>{user?.email}</strong> создан. Кабинет подрядчика откроется после смены статуса на <strong>active</strong>.
+        <p className="mt-2 text-sm leading-6 text-city-muted">
+          Аккаунт <strong className="text-city-text">{user?.email}</strong> создан. Кабинет подрядчика откроется после смены статуса на <strong className="text-city-text">active</strong>.
         </p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700">
-        В текущем проекте contractor-профили проходят через <strong>pending_approval</strong>. Пока можно вернуться к карте или выйти из сессии.
+      <div className="rounded-xl border border-city-border bg-city-surface2 p-4 text-sm leading-6 text-city-muted">
+        В текущем проекте contractor-профили проходят через <strong className="text-city-text">pending_approval</strong>. Пока можно вернуться к карте или выйти из сессии.
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex h-11 items-center justify-center rounded-2xl bg-slate-900 px-5 text-sm font-semibold text-white transition hover:bg-slate-800"
-        >
+        <Button type="button" variant="primary" onClick={onClose}>
           Вернуться
-        </button>
-        <button
-          type="button"
-          onClick={onLogout}
-          className="inline-flex h-11 items-center justify-center rounded-2xl border border-slate-200 bg-white px-5 text-sm font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
-        >
+        </Button>
+        <Button type="button" variant="secondary" onClick={onLogout}>
           Выйти
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -233,7 +237,6 @@ export default function AuthPage({
   const showPendingBusiness = user?.role === 'business' && user?.status === 'pending_approval';
   const activeRole = view === 'gov' ? 'government' : selectedRole;
   const activeMeta = useMemo(() => ROLE_META[activeRole], [activeRole]);
-  const ActiveIcon = activeMeta.icon;
   const demoEmailSet = useMemo(
     () => new Set(Object.values(DEMO_PRESETS).map(preset => preset.email.toLowerCase())),
     []
@@ -295,6 +298,7 @@ export default function AuthPage({
   }
 
   function handleDemoAccess(role) {
+    if (!DEMO_AUTH_ENABLED) return;
     const demoUser = buildDemoUser(role);
     if (!demoUser) return;
     onDemoLogin?.(demoUser, role === 'government' ? 'gov' : role === 'business' ? 'business' : 'map');
@@ -385,242 +389,313 @@ export default function AuthPage({
   }
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-sm">
-      <div className="absolute inset-0" onClick={onBack} />
+    <div className="flex min-h-screen bg-city-bg">
+      <aside className="relative hidden w-[45%] min-h-screen flex-col overflow-hidden bg-gradient-to-b from-gov-800 via-gov-700 to-gov-900 p-10 lg:flex xl:p-14">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px)',
+            backgroundSize: '44px 44px',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{ background: 'radial-gradient(ellipse at top, rgba(255,255,255,0.08), transparent 55%)' }}
+        />
 
-      <div className="relative z-[1] w-full max-w-[520px]">
-        <div className="max-h-[calc(100vh-2rem)] overflow-y-auto rounded-[28px] border border-slate-200/90 bg-white p-4 shadow-[0_28px_90px_rgba(15,23,42,0.22)] sm:p-5">
-          <div className="mb-5 flex items-start justify-between gap-4">
-            <div>
-              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
-                {view === 'gov' ? 'Gov auth' : formMode === 'sign-up' ? 'Регистрация' : 'Вход'}
-              </div>
-              <div className="mt-2 flex items-center gap-3">
-                <span className={`inline-flex h-10 w-10 items-center justify-center rounded-2xl ${activeMeta.accent}`}>
-                  <ActiveIcon size={18} />
-                </span>
-                <div>
-                  <h1 className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">
-                    {view === 'gov' ? 'Вход для акимата' : 'Войти в CityEye'}
-                  </h1>
-                  <p className="mt-1 text-sm text-slate-600">
-                    {view === 'gov'
-                      ? 'Компактный gov-flow без отдельной страницы.'
-                      : activeMeta.subtitle}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {view === 'gov' ? (
-                <button
-                  type="button"
-                  onClick={() => onViewChange('sign-in')}
-                  className="inline-flex h-10 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
-                >
-                  <ArrowLeft size={14} />
-                  Назад
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={onBack}
-                className="inline-flex h-10 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
-              >
-                <X size={14} />
-                Закрыть
-              </button>
-            </div>
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="relative flex min-h-full flex-1 flex-col"
+        >
+          <div className="flex items-center gap-3">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-gov-gold/60 text-gov-gold">
+              <MapPin size={24} />
+            </span>
+            <span className="text-3xl font-extrabold tracking-tight text-white">CityEye</span>
           </div>
 
-          {showPendingBusiness ? (
-            <PendingApprovalCard user={user} onLogout={onLogout} onClose={onBack} />
-          ) : (
-            <div className="grid gap-4">
-              {view !== 'gov' ? (
-                <>
-                  <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1">
-                    {['sign-in', 'sign-up'].map(mode => (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => onViewChange(mode)}
-                        className={`rounded-2xl px-3 py-2 text-sm font-semibold transition ${
-                          formMode === mode ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white'
-                        }`}
-                      >
-                        {mode === 'sign-in' ? 'Вход' : 'Регистрация'}
-                      </button>
-                    ))}
-                  </div>
+          <div className="flex flex-1 flex-col justify-center py-12">
+            <div className="h-0.5 w-10 bg-gov-gold" />
+            <p className="mt-5 max-w-md text-xl font-semibold leading-8 text-white/90">
+              Единая система мониторинга городской среды
+            </p>
 
-                  <RoleSwitch
-                    role={selectedRole}
-                    onChange={role => {
-                      setSelectedRole(role);
-                      onRoleChange?.(role);
-                    }}
-                    onGov={() => onViewChange('gov')}
-                  />
-                </>
+            <ul className="mt-10 grid gap-6">
+              {BRAND_FEATURES.map(feature => {
+                const Icon = feature.icon;
+                return (
+                  <li key={feature.title} className="flex items-start gap-4">
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/15 text-gov-gold">
+                      <Icon size={18} />
+                    </span>
+                    <div>
+                      <div className="text-[15px] font-semibold text-white">{feature.title}</div>
+                      <div className="mt-1 text-sm leading-6 text-white/60">{feature.text}</div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          <div className="text-xs text-white/50">Акимат города Алматы</div>
+        </motion.div>
+      </aside>
+
+      <main className="flex min-h-screen flex-1 items-center justify-center px-4 py-10 sm:px-6">
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="w-full max-w-[420px]"
+        >
+          <div className="mb-8 flex flex-col items-center lg:hidden">
+            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gov-600 text-white shadow-matte">
+              <MapPin size={24} />
+            </span>
+            <span className="mt-3 text-2xl font-extrabold tracking-tight text-city-text">CityEye</span>
+            <span className="mt-2 h-0.5 w-10 bg-gov-gold" />
+          </div>
+
+          <Card className="p-6 shadow-matte-lg sm:p-8">
+            <div className="mb-6">
+              {view === 'gov' ? (
+                <div className="mb-3">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    icon={ArrowLeft}
+                    onClick={() => onViewChange('sign-in')}
+                  >
+                    Назад
+                  </Button>
+                </div>
               ) : null}
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-city-muted">
+                {view === 'gov' ? 'Gov auth' : 'Государственная платформа'}
+              </div>
+              <h1 className="mt-2 text-[24px] font-bold tracking-tight text-city-text">
+                {view === 'gov' ? 'Вход для акимата' : formMode === 'sign-up' ? 'Регистрация' : 'Вход в систему'}
+              </h1>
+              <div className="mt-3 h-0.5 w-10 bg-gov-gold" />
+              <p className="mt-3 text-sm leading-6 text-city-muted">
+                {view === 'gov'
+                  ? 'Доступ для сотрудников аппарата акимата города Алматы.'
+                  : activeMeta.subtitle}
+              </p>
+            </div>
 
-              <div className="grid gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-slate-900 text-white">
-                    <KeyRound size={15} />
-                  </span>
-                  <div>
-                    <div className="text-sm font-semibold text-slate-900">Быстрый demo-доступ</div>
-                    <div className="text-xs leading-5 text-slate-500">
-                      Для защиты доступны быстрые входы по ролям. Живые роли лежат в `profiles`, а пароли Supabase для demo email не заведены.
+            {showPendingBusiness ? (
+              <PendingApprovalCard user={user} onLogout={onLogout} onClose={onBack} />
+            ) : (
+              <div className="grid gap-4">
+                {view !== 'gov' ? (
+                  <>
+                    <div className="grid grid-cols-2 gap-1 rounded-xl border border-city-border bg-city-surface2 p-1">
+                      {['sign-in', 'sign-up'].map(mode => (
+                        <button
+                          key={mode}
+                          type="button"
+                          onClick={() => onViewChange(mode)}
+                          className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                            formMode === mode
+                              ? 'bg-gov-600 text-white shadow-matte'
+                              : 'text-city-muted hover:bg-white hover:text-city-text'
+                          }`}
+                        >
+                          {mode === 'sign-in' ? 'Вход' : 'Регистрация'}
+                        </button>
+                      ))}
+                    </div>
+
+                    <RoleSwitch
+                      role={selectedRole}
+                      onChange={role => {
+                        setSelectedRole(role);
+                        onRoleChange?.(role);
+                      }}
+                      onGov={() => onViewChange('gov')}
+                    />
+                  </>
+                ) : null}
+
+                {DEMO_AUTH_ENABLED ? (
+                  <div className="rounded-card border border-city-border bg-city-surface2 p-4">
+                    <div className="flex items-start gap-3">
+                      <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gov-600 text-white">
+                        <KeyRound size={15} />
+                      </span>
+                      <div className="min-w-0">
+                        <div className="text-sm font-semibold text-city-text">Быстрый demo-доступ</div>
+                        <div className="mt-0.5 text-xs leading-5 text-city-muted">
+                          Для защиты доступны быстрые входы по ролям. Живые роли лежат в `profiles`, а пароли Supabase для demo email не заведены.
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-3">
+                      {Object.values(DEMO_PRESETS).map(preset => (
+                        <div key={preset.role} className="grid gap-1">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="w-full"
+                            onClick={() => handleDemoAccess(preset.role)}
+                          >
+                            {preset.label}
+                          </Button>
+                          <div className="truncate text-center text-[11px] text-city-subtle">{preset.email}</div>
+                        </div>
+                      ))}
                     </div>
                   </div>
+                ) : null}
+
+                <div className="rounded-xl border border-city-border bg-city-surface2 p-3.5 text-[13px] leading-6 text-city-muted">
+                  <span className="font-semibold text-city-text">Supabase:</span>{' '}
+                  Google <strong className="text-city-text">{googleEnabled ? 'on' : 'off'}</strong>, email confirmation <strong className="text-city-text">{emailConfirmationRequired ? 'on' : 'off'}</strong>
                 </div>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  {Object.values(DEMO_PRESETS).map(preset => (
-                    <DemoPresetButton
-                      key={preset.role}
-                      preset={preset}
-                      onClick={() => handleDemoAccess(preset.role)}
-                    />
-                  ))}
-                </div>
-              </div>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-[13px] leading-6 text-slate-600">
-                <span className="font-semibold text-slate-900">Supabase:</span>{' '}
-                Google <strong>{googleEnabled ? 'on' : 'off'}</strong>, email confirmation <strong>{emailConfirmationRequired ? 'on' : 'off'}</strong>
-              </div>
+                {(error || externalError || notice) ? (
+                  <div className={`rounded-xl border px-4 py-3 text-sm ${
+                    error || externalError
+                      ? 'border-rose-200 bg-rose-50 text-rose-700'
+                      : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                  }`}>
+                    {error || externalError || notice}
+                  </div>
+                ) : null}
 
-              {(error || externalError || notice) ? (
-                <div className={`rounded-2xl border px-4 py-3 text-sm ${
-                  error || externalError
-                    ? 'border-rose-200 bg-rose-50 text-rose-700'
-                    : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                }`}>
-                  {error || externalError || notice}
-                </div>
-              ) : null}
-
-              {view === 'gov' ? (
-                <form onSubmit={handleGovernmentSubmit} className="grid gap-4">
-                  <Field
-                    label="Gov email"
-                    icon={Mail}
-                    type="email"
-                    value={email}
-                    onChange={event => setEmail(event.target.value)}
-                    placeholder="gov@cityeye.kz"
-                    autoComplete="email"
-                  />
-                  <Field
-                    label="Пароль"
-                    icon={ShieldCheck}
-                    type="password"
-                    value={password}
-                    onChange={event => setPassword(event.target.value)}
-                    placeholder="Введите пароль"
-                    autoComplete="current-password"
-                  />
-
-                  <button
-                    type="submit"
-                    disabled={submitting || loading}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-slate-900 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {submitting || loading ? <LoaderCircle className="animate-spin" size={16} /> : <Landmark size={16} />}
-                    Войти
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleCitizenOrBusinessSubmit} className="grid gap-4">
-                  {selectedRole === 'citizen' ? (
-                    <button
-                      type="button"
-                      onClick={handleGoogleAuth}
-                      disabled={submitting || loading || !googleEnabled}
-                      className={`inline-flex h-12 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 transition hover:border-slate-300 hover:bg-slate-50 ${!googleEnabled ? 'cursor-not-allowed opacity-60' : ''}`}
-                    >
-                      {submitting || loading ? <LoaderCircle className="animate-spin" size={16} /> : <GoogleIcon />}
-                      {googleEnabled ? 'Войти через Google' : 'Google сейчас недоступен'}
-                    </button>
-                  ) : null}
-
-                  {formMode === 'sign-up' && selectedRole === 'citizen' ? (
+                {view === 'gov' ? (
+                  <form onSubmit={handleGovernmentSubmit} className="grid gap-4">
                     <Field
-                      label="Ваше имя"
-                      icon={UserRound}
-                      value={fullName}
-                      onChange={event => setFullName(event.target.value)}
-                      placeholder="Имя и фамилия"
-                      autoComplete="name"
+                      label="Gov email"
+                      icon={Mail}
+                      type="email"
+                      value={email}
+                      onChange={event => setEmail(event.target.value)}
+                      placeholder="gov@cityeye.kz"
+                      autoComplete="email"
                     />
-                  ) : null}
+                    <Field
+                      label="Пароль"
+                      icon={ShieldCheck}
+                      type="password"
+                      value={password}
+                      onChange={event => setPassword(event.target.value)}
+                      placeholder="Введите пароль"
+                      autoComplete="current-password"
+                    />
 
-                  {formMode === 'sign-up' && selectedRole === 'business' ? (
-                    <>
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      className="w-full"
+                      loading={submitting || loading}
+                      icon={Landmark}
+                    >
+                      Войти
+                    </Button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleCitizenOrBusinessSubmit} className="grid gap-4">
+                    {selectedRole === 'citizen' ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="lg"
+                        className="w-full"
+                        onClick={handleGoogleAuth}
+                        disabled={submitting || loading || !googleEnabled}
+                        icon={GoogleIcon}
+                      >
+                        {googleEnabled ? 'Войти через Google' : 'Google сейчас недоступен'}
+                      </Button>
+                    ) : null}
+
+                    {formMode === 'sign-up' && selectedRole === 'citizen' ? (
                       <Field
-                        label="Название компании"
-                        icon={Building2}
-                        value={organizationName}
-                        onChange={event => setOrganizationName(event.target.value)}
-                        placeholder="Название компании"
-                        autoComplete="organization"
-                      />
-                      <Field
-                        label="Контактное лицо"
+                        label="Ваше имя"
                         icon={UserRound}
-                        value={contactPerson}
-                        onChange={event => setContactPerson(event.target.value)}
-                        placeholder="Имя ответственного"
+                        value={fullName}
+                        onChange={event => setFullName(event.target.value)}
+                        placeholder="Имя и фамилия"
                         autoComplete="name"
                       />
-                      <Field
-                        label="Район"
-                        icon={ShieldCheck}
-                        value={district}
-                        onChange={event => setDistrict(event.target.value)}
-                        placeholder="Алматы"
-                        autoComplete="address-level2"
-                      />
-                    </>
-                  ) : null}
+                    ) : null}
 
-                  <Field
-                    label="Email"
-                    icon={Mail}
-                    type="email"
-                    value={email}
-                    onChange={event => setEmail(event.target.value)}
-                    placeholder="you@cityeye.kz"
-                    autoComplete="email"
-                  />
-                  <Field
-                    label="Пароль"
-                    icon={ShieldCheck}
-                    type="password"
-                    value={password}
-                    onChange={event => setPassword(event.target.value)}
-                    placeholder="Введите пароль"
-                    autoComplete={formMode === 'sign-up' ? 'new-password' : 'current-password'}
-                  />
+                    {formMode === 'sign-up' && selectedRole === 'business' ? (
+                      <>
+                        <Field
+                          label="Название компании"
+                          icon={Building2}
+                          value={organizationName}
+                          onChange={event => setOrganizationName(event.target.value)}
+                          placeholder="Название компании"
+                          autoComplete="organization"
+                        />
+                        <Field
+                          label="Контактное лицо"
+                          icon={UserRound}
+                          value={contactPerson}
+                          onChange={event => setContactPerson(event.target.value)}
+                          placeholder="Имя ответственного"
+                          autoComplete="name"
+                        />
+                        <Field
+                          label="Район"
+                          icon={ShieldCheck}
+                          value={district}
+                          onChange={event => setDistrict(event.target.value)}
+                          placeholder="Алматы"
+                          autoComplete="address-level2"
+                        />
+                      </>
+                    ) : null}
 
-                  <button
-                    type="submit"
-                    disabled={submitting || loading}
-                    className="inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-slate-900 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    {submitting || loading ? <LoaderCircle className="animate-spin" size={16} /> : <Mail size={16} />}
-                    {formMode === 'sign-up' ? 'Создать аккаунт' : 'Войти'}
-                  </button>
-                </form>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+                    <Field
+                      label="Email"
+                      icon={Mail}
+                      type="email"
+                      value={email}
+                      onChange={event => setEmail(event.target.value)}
+                      placeholder="you@cityeye.kz"
+                      autoComplete="email"
+                    />
+                    <Field
+                      label="Пароль"
+                      icon={ShieldCheck}
+                      type="password"
+                      value={password}
+                      onChange={event => setPassword(event.target.value)}
+                      placeholder="Введите пароль"
+                      autoComplete={formMode === 'sign-up' ? 'new-password' : 'current-password'}
+                    />
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="lg"
+                      className="w-full"
+                      loading={submitting || loading}
+                      icon={Mail}
+                    >
+                      {formMode === 'sign-up' ? 'Создать аккаунт' : 'Войти'}
+                    </Button>
+                  </form>
+                )}
+              </div>
+            )}
+          </Card>
+        </motion.div>
+      </main>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { AITriagePanel } from '../components/AITriagePanel';
 import { getAIDossier } from '../lib/aiTriage';
 import { buildCollaborationFields } from '../lib/reportCollaboration';
 import { VoiceInput } from '../components/VoiceInput';
+import { useOfflineReportQueue } from '../lib/useOfflineReportQueue';
 
 const MIN_CONTEXT_COMMENT = 8;
 const MAX_ANALYZE_IMAGE_BYTES = 1_500_000;
@@ -274,7 +275,7 @@ function LivePipelineTrace({
           <PipelineStepCard key={step.step} step={step} />
         ))}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+        <div className="report-pipeline-pair" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
           <PipelineStepCard step={classifyStep} compact />
           <PipelineStepCard step={embedStep} compact />
         </div>
@@ -332,6 +333,7 @@ function shouldFallbackToStandardAnalyze(error) {
   const message = String(error?.message || '');
   return [
     'STREAM_UNAVAILABLE',
+    'STREAM_STALLED',
     'Failed to fetch',
     'Load failed',
     'NetworkError when attempting to fetch resource.',
@@ -404,6 +406,8 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   const pendingAnalyzeSignature = useRef('');
   const analyzeAbortRef = useRef(null);
   const previewTokenRef = useRef('');
+
+  const offlineQueue = useOfflineReportQueue();
 
   const reporterRole = user?.role || 'citizen';
   const isBusinessAuthor = reporterRole === 'business';
@@ -518,7 +522,9 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         comment: comment.trim(),
         reporter_role: reporterRole,
         image_present: true,
-        image_url: photoPreview,
+        // photoPreview is a data URL (base64), not a public HTTP URL. Keep it
+        // on the dedicated field so URL validation doesn't apply its 2 KB cap.
+        image_data_url: photoPreview,
         lat: location?.lat ?? null,
         lng: location?.lng ?? null,
       };
@@ -655,6 +661,49 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     setSaving(true);
     setError(null);
 
+    const collaborationFields = buildCollaborationFields(user);
+    const basePayload = {
+      type: result?.type || selectedType || 'other',
+      category: result?.type || selectedType || 'other',
+      detected_issue_title: result?.detected_issue_title,
+      severity: result?.severity,
+      priority_score: result?.priority_score,
+      ai_comment: result?.ai_comment,
+      recommended_action: result?.recommended_action,
+      estimated_fix_time: result?.estimated_fix_time,
+      responsible_dept: result?.responsible_dept,
+      risk_for: result?.risk_for,
+      duplicate_likely: result?.duplicate_likely,
+      suggested_responsible_role: result?.suggested_responsible_role,
+      confidence_label: result?.confidence_label,
+      address: address.trim() || null,
+      comment: comment.trim() || null,
+      lat: location?.lat ?? null,
+      lng: location?.lng ?? null,
+      status: 'new',
+      ...collaborationFields,
+    };
+
+    // When the browser reports we're offline, skip straight to the queue.
+    // We can't upload to Supabase storage without connectivity, and failing
+    // fast avoids a 30s hang inside the supabase-js fetch retry.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      try {
+        await offlineQueue.enqueue({
+          payload: basePayload,
+          photoDataUrl: photoPreview,
+          photoName: photoFile.name,
+        });
+        onNewReport?.();
+        setSubmitted(true);
+      } catch (err) {
+        setError(err.message || 'Не удалось сохранить обращение в офлайн-очередь.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     try {
       let imageUrl = null;
 
@@ -675,35 +724,36 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         imageUrl = urlData.publicUrl;
       }
 
-      const collaborationFields = buildCollaborationFields(user);
-      const payload = {
-        type: result?.type || selectedType || 'other',
-        category: result?.type || selectedType || 'other',
-        detected_issue_title: result?.detected_issue_title,
-        severity: result?.severity,
-        priority_score: result?.priority_score,
-        ai_comment: result?.ai_comment,
-        recommended_action: result?.recommended_action,
-        estimated_fix_time: result?.estimated_fix_time,
-        responsible_dept: result?.responsible_dept,
-        risk_for: result?.risk_for,
-        duplicate_likely: result?.duplicate_likely,
-        suggested_responsible_role: result?.suggested_responsible_role,
-        confidence_label: result?.confidence_label,
-        address: address.trim() || null,
-        comment: comment.trim() || null,
-        lat: location?.lat ?? null,
-        lng: location?.lng ?? null,
-        image_url: imageUrl,
-        status: 'new',
-        ...collaborationFields,
-      };
-
-      await createReport(payload);
+      await createReport({ ...basePayload, image_url: imageUrl });
 
       onNewReport?.();
       setSubmitted(true);
     } catch (err) {
+      // Network-style failures → fall back to the offline queue so the
+      // citizen's work isn't lost. We still surface the error as a notice.
+      const looksLikeNetwork =
+        err instanceof TypeError
+        || /network|failed to fetch|load failed/i.test(err?.message || '');
+
+      if (looksLikeNetwork) {
+        try {
+          await offlineQueue.enqueue({
+            payload: basePayload,
+            photoDataUrl: photoPreview,
+            photoName: photoFile.name,
+          });
+          onNewReport?.();
+          setSubmitted(true);
+          setError(null);
+          return;
+        } catch (queueErr) {
+          setError(queueErr.message || 'Не удалось сохранить обращение локально.');
+          return;
+        } finally {
+          setSaving(false);
+        }
+      }
+
       setError(err.message || 'Не удалось отправить кейс.');
     } finally {
       setSaving(false);
@@ -724,7 +774,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
 
   if (submitted) {
     return (
-      <div style={pageStyle}>
+      <div className="report-tab-root" style={pageStyle}>
         <div style={{ ...cardStyle, textAlign: 'center', padding: '48px 24px' }}>
           <div style={{
             width: 72,
@@ -784,7 +834,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   }
 
   return (
-    <div style={pageStyle}>
+    <div className="report-tab-root" style={pageStyle}>
       <div>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0f172a' }}>
           Photo-first AI triage
@@ -810,7 +860,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         </div>
       )}
 
-      <div style={cardStyle}>
+      <div className="report-card" style={cardStyle}>
         <SectionTitle>
           Фото <span style={{ color: '#ef4444' }}>*</span>
         </SectionTitle>
@@ -875,9 +925,9 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         <input ref={fileInputRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoChange} />
       </div>
 
-      <div style={cardStyle}>
+      <div className="report-card" style={cardStyle}>
         <SectionTitle>Тип проблемы</SectionTitle>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+        <div className="report-type-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
           {TYPES.map(type => (
             <div
               key={type.id}
@@ -910,7 +960,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         </div>
       </div>
 
-      <div style={cardStyle}>
+      <div className="report-card" style={cardStyle}>
         <SectionTitle>Адрес</SectionTitle>
 
         <div style={{ position: 'relative', marginBottom: 14 }}>
@@ -952,7 +1002,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         </div>
       </div>
 
-      <div style={cardStyle}>
+      <div className="report-card" style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <SectionTitle>Контекст для AI</SectionTitle>
           <VoiceInput
@@ -1024,7 +1074,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       )}
 
       {(result || loading) && (
-        <div style={{ ...cardStyle, padding: 18 }}>
+        <div className="report-card" style={{ ...cardStyle, padding: 18 }}>
           <LivePipelineTrace
             steps={pipelineSteps}
             loading={loading}
@@ -1034,6 +1084,58 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           />
 
           {result && <AITriagePanel data={result} title="AI-досье кейса" />}
+
+          {(!offlineQueue.isOnline || offlineQueue.pendingCount > 0) && (
+            <div
+              style={{
+                marginTop: 12,
+                padding: '10px 14px',
+                borderRadius: 10,
+                border: '1px solid',
+                borderColor: offlineQueue.isOnline ? '#bae6fd' : '#fed7aa',
+                background: offlineQueue.isOnline ? '#f0f9ff' : '#fff7ed',
+                color: offlineQueue.isOnline ? '#0369a1' : '#9a3412',
+                fontSize: 13,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                justifyContent: 'space-between',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: '50%',
+                    background: offlineQueue.isOnline ? '#0ea5e9' : '#f97316',
+                  }}
+                />
+                {offlineQueue.isOnline
+                  ? `В очереди ${offlineQueue.pendingCount} обращений — отправим автоматически`
+                  : `Нет сети. Обращения сохраняются локально${offlineQueue.pendingCount ? ` (в очереди: ${offlineQueue.pendingCount})` : ''}.`}
+              </div>
+              {offlineQueue.isOnline && offlineQueue.pendingCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => offlineQueue.flush()}
+                  disabled={offlineQueue.flushing}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: 8,
+                    border: '1px solid #0369a1',
+                    background: '#fff',
+                    color: '#0369a1',
+                    fontSize: 12,
+                    cursor: offlineQueue.flushing ? 'default' : 'pointer',
+                    opacity: offlineQueue.flushing ? 0.55 : 1,
+                  }}
+                >
+                  {offlineQueue.flushing ? 'Отправка…' : 'Отправить сейчас'}
+                </button>
+              )}
+            </div>
+          )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             <button

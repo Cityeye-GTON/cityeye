@@ -5,6 +5,7 @@ import {
 } from 'recharts';
 import { AkimatAssistantPanel } from '../components/AkimatAssistantPanel';
 import { AITriagePanel } from '../components/AITriagePanel';
+import { AdminMetricsPanel } from '../components/AdminMetricsPanel';
 import { CollaborationTimeline, PartnerCommentBox } from '../components/CollaborationWidgets';
 import { VerifyBadge } from '../components/VerifyBadge';
 import { getAssistantGuidance, updateReport, updateStatus } from '../api';
@@ -937,10 +938,10 @@ export default function Dashboard({ reports = [], analyticsOverview = null, load
   ];
 
   return (
-    <div style={{ height: '100vh', display: 'flex', overflow: 'hidden', background: '#f4f5f7', fontFamily: "'Inter', system-ui, sans-serif" }}>
+    <div className="gov-dashboard" style={{ height: '100dvh', display: 'flex', overflow: 'hidden', background: '#f4f5f7', fontFamily: "'Inter', system-ui, sans-serif" }}>
 
       {/* ── Sidebar ── */}
-      <aside style={{ width: 72, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 0', background: '#fff', borderRight: '1px solid #e8eaed' }}>
+      <aside className="gov-dashboard-sidebar" style={{ width: 72, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '16px 0', background: '#fff', borderRight: '1px solid #e8eaed' }}>
         <div style={{ width: 40, height: 40, borderRadius: 12, background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: 28, boxShadow: '0 4px 12px rgba(99,102,241,0.35)' }}>
           <Icon n="eye" size={18} color="white" />
         </div>
@@ -958,10 +959,10 @@ export default function Dashboard({ reports = [], analyticsOverview = null, load
       </aside>
 
       {/* ── Main ── */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div className="gov-dashboard-main" style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
 
         {/* ── Navbar ── */}
-        <header style={{ height: 64, flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 24px', gap: 12, background: '#fff', borderBottom: '1px solid #e8eaed' }}>
+        <header className="gov-dashboard-header" style={{ height: 64, flexShrink: 0, display: 'flex', alignItems: 'center', padding: '0 24px', gap: 12, background: '#fff', borderBottom: '1px solid #e8eaed' }}>
           <div>
             <div style={{ fontSize: 16, fontWeight: 700, color: '#0f172a' }}>Панель акимата</div>
             {lastUpdated && (
@@ -983,7 +984,7 @@ export default function Dashboard({ reports = [], analyticsOverview = null, load
           </button>
 
           {/* Gov profile chip */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fafafa', border: '1px solid #e8eaed', borderRadius: 40, padding: '5px 14px 5px 5px' }}>
+          <div className="gov-dashboard-profile" style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#fafafa', border: '1px solid #e8eaed', borderRadius: 40, padding: '5px 14px 5px 5px' }}>
             <div style={{ position: 'relative' }}>
               <img
                 src={user?.avatar ?? '/ruslan-avatar.jpg'}
@@ -1004,7 +1005,7 @@ export default function Dashboard({ reports = [], analyticsOverview = null, load
         </header>
 
         {/* ── Scrollable body ── */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '24px 28px 40px' }}>
+        <div className="gov-dashboard-content" style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '24px 28px 40px' }}>
 
           {/* Title */}
           <div style={{ marginBottom: 20 }}>
@@ -1015,7 +1016,7 @@ export default function Dashboard({ reports = [], analyticsOverview = null, load
           </div>
 
           {/* ── Stat cards ── */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 22 }}>
+          <div className="gov-dashboard-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14, marginBottom: 22 }}>
             <StatCard value={total}       label="Всего обращений"  color="#6366f1" icon="chart"  sub="в базе" />
             <StatCard value={newCnt}      label="Новые"           color="#f97316" icon="alert"  sub="ожидают реакции" />
             <StatCard value={inProgCnt}   label="В обработке"     color="#f59e0b" icon="clock"  sub="назначены" />
@@ -1039,6 +1040,10 @@ export default function Dashboard({ reports = [], analyticsOverview = null, load
             stuckShared={controlBoardData.stuckShared}
             onOpen={openReportFromAssistant}
           />
+
+          <div style={{ marginTop: 20 }}>
+            <AdminMetricsPanel user={user} />
+          </div>
 
           {/* ── Chart ── */}
           <div style={{ background: '#fff', border: '1px solid #e8eaed', borderRadius: 16, padding: '20px 20px 12px', marginBottom: 20 }}>
@@ -1079,7 +1084,7 @@ export default function Dashboard({ reports = [], analyticsOverview = null, load
           </div>
 
           {/* ── Analytics Section ── */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 20 }}>
+          <div className="gov-dashboard-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 20 }}>
 
             {/* By Type Breakdown */}
             <div style={{ background: '#fff', border: '1px solid #e8eaed', borderRadius: 16, padding: '20px' }}>
@@ -1109,7 +1114,7 @@ export default function Dashboard({ reports = [], analyticsOverview = null, load
               {/* SLA Card */}
               <div style={{ background: '#fff', border: '1px solid #e8eaed', borderRadius: 16, padding: '20px', flex: 1 }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginBottom: 14 }}>SLA Performance</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div className="gov-dashboard-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                   <div>
                     <div style={{ fontSize: 28, fontWeight: 800, color: analytics.slaPercent >= 70 ? '#22c55e' : analytics.slaPercent >= 40 ? '#f59e0b' : '#ef4444' }}>
                       {analytics.slaPercent}%
@@ -1362,7 +1367,7 @@ export default function Dashboard({ reports = [], analyticsOverview = null, load
               <div style={{ background: '#fff', border: '1px solid #e8eaed', borderRadius: 16, padding: '20px 24px', marginTop: 20 }}>
                 <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginBottom: 3 }}>Рейтинг районов</div>
                 <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 18 }}>Эффективность устранения (% решённых от общего)</div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 40px' }}>
+                <div className="gov-dashboard-two-col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px 40px' }}>
                   {districts.map((district, i) => {
                     const name = district.name ?? district.district;
                     const totalCases = district.total ?? 0;

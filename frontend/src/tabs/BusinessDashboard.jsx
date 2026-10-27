@@ -16,8 +16,8 @@ import {
 } from 'lucide-react';
 import { AITriagePanel } from '../components/AITriagePanel';
 import { CollaborationTimeline, PartnerCommentBox } from '../components/CollaborationWidgets';
-import { GlassCard, GlassPanel } from '../components/GlassPanel';
 import { VerifyBadge } from '../components/VerifyBadge';
+import { Badge, Button, Card, EmptyState, SEVERITY_TONES, STATUS_TONES } from '../ui';
 import { supabase } from '../lib/supabase';
 import { updateReport, updateStatus } from '../api';
 import {
@@ -171,36 +171,28 @@ function getProofVariant(status) {
   return 'neutral';
 }
 
-function badgeClasses(variant = 'neutral') {
-  return {
-    neutral: 'border-slate-200 bg-slate-50 text-slate-700',
-    medium: 'border-blue-200 bg-blue-50 text-blue-700',
-    high: 'border-amber-200 bg-amber-50 text-amber-800',
-    critical: 'border-rose-200 bg-rose-50 text-rose-700',
-    success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-    'soft-success': 'border-emerald-100 bg-emerald-50/70 text-emerald-700',
-    sky: 'border-sky-200 bg-sky-50 text-sky-700',
-    violet: 'border-violet-200 bg-violet-50 text-violet-700',
-    dark: 'border-slate-900 bg-slate-900 text-white',
-  }[variant] || 'border-slate-200 bg-slate-50 text-slate-700';
+const BADGE_TONES = {
+  neutral: SEVERITY_TONES.low,
+  medium: SEVERITY_TONES.medium,
+  high: SEVERITY_TONES.high,
+  critical: SEVERITY_TONES.critical,
+  success: STATUS_TONES.verified,
+  'soft-success': STATUS_TONES.resolved,
+  sky: { color: '#0369a1', bg: '#f0f9ff', border: '#bae6fd' },
+  violet: STATUS_TONES.waiting_partner,
+  dark: { color: '#ffffff', bg: '#0f172a', border: '#0f172a' },
+};
+
+function badgeTone(variant = 'neutral') {
+  return BADGE_TONES[variant] ?? BADGE_TONES.neutral;
 }
 
-function metricClasses(tone) {
-  return {
-    neutral: 'border-white/85 bg-white/82 text-slate-950',
-    alert: 'border-rose-100 bg-rose-50/90 text-rose-700',
-    blocked: 'border-violet-100 bg-violet-50/90 text-violet-700',
-    done: 'border-emerald-100 bg-emerald-50/90 text-emerald-700',
-  }[tone];
-}
-
-function actionButtonClasses(kind = 'secondary') {
-  return {
-    primary: 'inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_14px_30px_rgba(15,23,42,0.12)] transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45',
-    secondary: 'inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.04)] transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45',
-    warning: 'inline-flex items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] font-semibold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-45',
-  }[kind];
-}
+const METRIC_VALUE_TONES = {
+  neutral: 'text-city-text',
+  alert: 'text-red-600',
+  blocked: 'text-violet-700',
+  done: 'text-emerald-700',
+};
 
 export default function BusinessDashboard({ reports = [], user, onTabChange, onStatusChange }) {
   const [queueFilter, setQueueFilter] = useState('all');
@@ -451,25 +443,23 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
   }
 
   return (
-    <div className="relative mx-auto w-full max-w-[1540px] px-4 py-6 xl:px-6">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-[320px] rounded-[44px] bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.16),transparent_36%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.14),transparent_32%),radial-gradient(circle_at_center,rgba(255,255,255,0.96),transparent_68%)] blur-3xl" />
-
-      <div className="relative grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
+    <div className="mx-auto w-full max-w-[1540px] bg-city-bg px-4 py-6 xl:px-6">
+      <div className="grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
         <aside className="space-y-4 xl:sticky xl:top-6 xl:self-start">
-          <GlassPanel className="overflow-hidden rounded-[36px] border-white/85 bg-[radial-gradient(circle_at_top_right,rgba(16,185,129,0.14),transparent_36%),linear-gradient(180deg,rgba(255,255,255,0.94),rgba(248,250,248,0.84))] p-0 shadow-[0_28px_74px_rgba(15,23,42,0.06)]">
+          <Card className="overflow-hidden p-0">
             <div className="p-6">
               <div className="flex items-start gap-4">
-                <div className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-[22px] bg-slate-950 text-white shadow-[0_16px_30px_rgba(15,23,42,0.14)]">
+                <div className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-gov-600 text-white">
                   <Building2 size={24} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                  <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-city-muted">
                     Execution Workspace
                   </div>
-                  <div className="mt-2 text-[26px] font-bold tracking-[-0.05em] text-slate-950">
+                  <div className="mt-2 text-xl font-bold tracking-tight text-city-text">
                     {user.name}
                   </div>
-                  <div className="mt-2 text-sm leading-6 text-slate-600">
+                  <div className="mt-1 text-sm leading-6 text-city-muted">
                     {user.position || 'Подрядчик городской инфраструктуры'}
                   </div>
                   <div className="mt-4 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-700">
@@ -479,15 +469,15 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 border-t border-white/70 bg-white/55 p-4">
+            <div className="grid grid-cols-2 gap-3 border-t border-city-border bg-city-surface2 p-4">
               <MetricCard title="Активно" value={stats.active} hint="live work orders" tone="neutral" />
               <MetricCard title="SLA риск" value={stats.slaRisk} hint="нужна реакция" tone="alert" />
               <MetricCard title="Ждёт акимат" value={stats.blocked} hint="есть блокеры" tone="blocked" />
               <MetricCard title="Verify rate" value={`${stats.verifyRate}%`} hint="подтверждено" tone="done" />
             </div>
-          </GlassPanel>
+          </Card>
 
-          <GlassPanel className="rounded-[32px] border-white/85 bg-white/72 p-5 shadow-[0_20px_54px_rgba(15,23,42,0.05)]">
+          <Card className="p-5">
             <SectionLabel>Контур исполнения</SectionLabel>
             <div className="mt-3 grid gap-3">
               <RailNote
@@ -506,9 +496,9 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                 variant="high"
               />
             </div>
-          </GlassPanel>
+          </Card>
 
-          <GlassPanel className="rounded-[32px] border-white/85 bg-white/72 p-5 shadow-[0_20px_54px_rgba(15,23,42,0.05)]">
+          <Card className="p-5">
             <SectionLabel>Фокус смены</SectionLabel>
             <div className="mt-3 grid gap-3">
               <FocusItem
@@ -530,33 +520,31 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                 variant="violet"
               />
             </div>
-          </GlassPanel>
+          </Card>
         </aside>
 
         <section className="min-w-0 space-y-5">
-          <GlassPanel className="overflow-hidden rounded-[36px] border-white/85 bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(248,250,248,0.82))] p-0 shadow-[0_30px_82px_rgba(15,23,42,0.06)]">
-            <div className="relative overflow-hidden px-5 py-6 sm:px-6">
-              <div className="absolute inset-x-0 top-0 h-28 bg-[radial-gradient(circle_at_top_left,rgba(16,185,129,0.12),transparent_34%),radial-gradient(circle_at_top_right,rgba(14,165,233,0.12),transparent_32%)]" />
-              <div className="relative flex flex-col gap-6">
+          <Card className="overflow-hidden p-0">
+            <div className="px-5 py-6 sm:px-6">
+              <div className="flex flex-col gap-6">
                 <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                   <div className="max-w-[840px]">
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+                    <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-city-muted">
                       Подрядчик / ТОО
                     </div>
-                    <div className="mt-2 text-[30px] font-bold tracking-[-0.055em] text-slate-950 sm:text-[34px]">
+                    <h1 className="mt-2 text-2xl font-bold tracking-tight text-city-text">
                       Рабочие задания от акимата
-                    </div>
-                    <div className="mt-3 text-sm leading-7 text-slate-600">
+                    </h1>
+                    <div className="mt-3 text-sm leading-7 text-city-muted">
                       Здесь подрядчик видит не поток жалоб, а оформленные execution tickets: SLA, контур ответственности, proof-of-execution и shared-case апдейты в одном рабочем слое.
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2">
-                    <button onClick={() => onStatusChange?.()} className={actionButtonClasses('secondary')}>
-                      <RefreshCw size={15} />
+                    <Button variant="secondary" icon={RefreshCw} onClick={() => onStatusChange?.()}>
                       Обновить
-                    </button>
-                    <div className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-[12px] font-semibold text-emerald-700">
+                    </Button>
+                    <div className="inline-flex h-10 items-center rounded-xl border border-gov-gold/30 bg-amber-50 px-4 text-[12px] font-semibold text-amber-800">
                       {stats.shared} shared-case c акиматом
                     </div>
                   </div>
@@ -570,7 +558,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                 </div>
               </div>
             </div>
-          </GlassPanel>
+          </Card>
 
           <GlassPanel className="rounded-[32px] border-white/85 bg-white/72 p-4 shadow-[0_22px_60px_rgba(15,23,42,0.05)]">
             <div className="grid gap-4">

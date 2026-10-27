@@ -97,6 +97,19 @@ function getSeverityLabel(report) {
   }[normalizeSeverityKey(report?.severity, report?.status)] ?? 'Средний';
 }
 
+function formatReportCount(count) {
+  const lastTwo = count % 100;
+  const last = count % 10;
+  const word = lastTwo >= 11 && lastTwo <= 14
+    ? 'обращений'
+    : last === 1
+      ? 'обращение'
+      : last >= 2 && last <= 4
+        ? 'обращения'
+        : 'обращений';
+  return `${count} ${word} в обзоре`;
+}
+
 function SeverityBadge({ report }) {
   const level = normalizeSeverityKey(report?.severity, report?.status);
   const color = {
@@ -176,7 +189,7 @@ export default function MapPageClient() {
   }
 
   return (
-    <div className="glass-shell bg-[#dfe6df]">
+    <div className="glass-shell h-[100dvh] min-h-[100svh] bg-[#dfe6df]">
       <main className="absolute inset-0">
         <YandexMap
           reports={filteredReports}
@@ -190,17 +203,20 @@ export default function MapPageClient() {
 
       <AppNavbar floating />
 
-      <div className="absolute bottom-4 left-4 right-4 z-20 lg:left-1/2 lg:w-[min(1060px,calc(100%-40px))] lg:-translate-x-1/2">
-        <div className="glass-panel-matte rounded-[24px] px-4 py-4 shadow-matte-xl">
+      <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] left-2 right-2 z-20 max-h-[40dvh] overflow-y-auto sm:bottom-4 sm:left-4 sm:right-4 lg:left-1/2 lg:max-h-none lg:w-[min(1060px,calc(100%-40px))] lg:-translate-x-1/2 lg:overflow-visible">
+        <div className="glass-panel-matte rounded-[20px] px-3 py-3 shadow-matte-xl sm:rounded-[24px] sm:px-4 sm:py-4 lg:px-5 lg:py-[18px]">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-city-subtle">Карта Алматы</div>
-              <div className="mt-1 text-[16px] font-bold text-city-text">
-                {filteredReports.length} обращений в обзоре
+              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-city-subtle">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.12)]" />
+                Карта Алматы
+              </div>
+              <div className="mt-1 text-[16px] font-bold tracking-[-0.02em] text-city-text">
+                {formatReportCount(filteredReports.length)}
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 pb-1">
               {FILTERS.map(filter => {
                 const Icon = filter.icon;
                 const active = activeFilter === filter.id;
@@ -208,7 +224,7 @@ export default function MapPageClient() {
                   <button
                     key={filter.id}
                     onClick={() => setActiveFilter(filter.id)}
-                    className={`rounded-full border px-3 py-2 text-[12px] font-semibold transition ${
+                    className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-[12px] font-semibold transition ${
                       active
                         ? 'border-city-text bg-city-text text-white shadow-matte'
                         : 'border-city-border bg-white/72 text-city-text hover:bg-white'
@@ -223,12 +239,12 @@ export default function MapPageClient() {
               })}
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 pb-1">
               {MAP_LAYER_MODES.map(mode => (
                 <button
                   key={mode.id}
                   onClick={() => setMapLayerMode(mode.id)}
-                  className={`rounded-full border px-3 py-2 text-[12px] font-semibold transition ${
+                  className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-[12px] font-semibold transition ${
                     mapLayerMode === mode.id
                       ? 'border-amber-200 bg-amber-50 text-amber-900 shadow-sm'
                       : 'border-city-border bg-white/72 text-city-text hover:bg-white'
@@ -237,7 +253,7 @@ export default function MapPageClient() {
                   {mode.label}
                 </button>
               ))}
-              <button onClick={() => router.push('/report')} className="glass-button-primary px-4 py-2 text-[13px]">
+              <button onClick={() => router.push('/report')} className="glass-button-primary min-h-10 shrink-0 whitespace-nowrap px-4 py-2 text-[13px]">
                 Подать обращение
               </button>
             </div>

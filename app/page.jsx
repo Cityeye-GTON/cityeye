@@ -1,5 +1,5 @@
-import { redirect } from 'next/navigation';
+import MapPage from './map/page';
 
 export default function HomePage() {
-  redirect('/map');
+  return <MapPage />;
 }

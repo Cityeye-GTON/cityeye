@@ -31,25 +31,26 @@ export function AppNavbar({ floating = false }) {
     <header
       className={
         floating
-          ? 'glass-panel-matte absolute inset-x-4 top-4 z-30 flex h-[60px] items-center justify-between px-5'
-          : 'glass-navbar flex items-center justify-between px-5'
+          ? 'glass-panel-matte absolute inset-x-2 top-2 z-30 flex h-14 items-center justify-between gap-2 px-3 sm:inset-x-4 sm:top-4 sm:h-[60px] sm:px-5'
+          : 'glass-navbar flex items-center justify-between gap-2 px-3 sm:px-5'
       }
     >
-      <Link href="/map" className="text-[15px] font-bold tracking-[-0.3px] text-city-text">
+      <Link href="/map" className="shrink-0 text-[15px] font-bold tracking-[-0.3px] text-city-text">
         CityEye
       </Link>
 
-      <nav className="flex gap-1.5 rounded-full bg-white/40 px-1.5 py-1">
+      <nav className="flex min-w-0 max-w-[62vw] items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-full bg-white/50 px-1 py-1 sm:max-w-none sm:gap-1.5 sm:px-1.5">
         {visibleItems.map(item => {
           const active = pathname === item.href;
           return (
             <Link
               key={item.href}
               href={item.href}
-              className={`rounded-full px-3 py-1.5 text-[13px] transition ${
+              aria-current={active ? 'page' : undefined}
+              className={`shrink-0 rounded-full px-2 py-1.5 text-[11px] transition sm:px-3 sm:text-[13px] ${
                 active
-                  ? 'bg-white text-city-text shadow-matte'
-                  : 'bg-transparent text-city-subtle hover:text-city-text'
+                  ? 'bg-white text-city-text shadow-[0_2px_8px_rgba(23,32,51,0.09)]'
+                  : 'bg-transparent text-city-muted hover:bg-white/60 hover:text-city-text'
               }`}
             >
               {item.label}
@@ -58,7 +59,7 @@ export function AppNavbar({ floating = false }) {
         })}
       </nav>
 
-      <div className="flex items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2.5">
         {user ? (
           <>
             <div className="hidden text-right leading-[1.25] sm:block">
@@ -70,8 +71,9 @@ export function AppNavbar({ floating = false }) {
             </button>
           </>
         ) : (
-          <Link href="/auth/sign-in" className="glass-button-primary px-4 py-2 text-[13px]">
-            Войти в кабинет
+          <Link href="/auth/sign-in" className="glass-button-primary whitespace-nowrap px-2.5 py-2 text-[11px] sm:px-4 sm:text-[13px]">
+            <span className="sm:hidden">Войти</span>
+            <span className="hidden sm:inline">Войти в кабинет</span>
           </Link>
         )}
       </div>

@@ -8,7 +8,7 @@ const VERDICT_CFG = {
   LOADING:    { bg: 'bg-sky-50',   border: 'border-sky-300',   text: 'text-sky-700',   iconBg: 'bg-sky-100',   icon: '\u25CB', label: 'AI проверяет фото...' },
 };
 
-export function VerifyBadge({ beforeUrl, afterUrl, type, description, existingVerdict }) {
+export function VerifyBadge({ beforeUrl, afterUrl, type, description, existingVerdict, reportId, onStatusChange }) {
   const [result, setResult] = useState(existingVerdict || null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -18,8 +18,18 @@ export function VerifyBadge({ beforeUrl, afterUrl, type, description, existingVe
     setLoading(true);
     setError(null);
     try {
-      const data = await verifyCompletion({ before_url: beforeUrl, after_url: afterUrl, type, description });
+      const data = await verifyCompletion({
+        before_url: beforeUrl,
+        after_url: afterUrl,
+        type,
+        description,
+        report_id: reportId,
+      });
       setResult(data);
+      // Notify parent if status changed (auto-reopen or auto-verify)
+      if (data.auto_reopened || data.verdict === 'VERIFIED') {
+        onStatusChange?.(data);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -77,6 +87,16 @@ export function VerifyBadge({ beforeUrl, afterUrl, type, description, existingVe
       )}
       {result?.changes_detected && (
         <p className="text-slate-500 text-[11px] mt-1 italic">Изменения: {result.changes_detected}</p>
+      )}
+      {result?.auto_reopened && (
+        <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-red-100 border border-red-200 text-red-700 text-[11px] font-bold">
+          Кейс автоматически переоткрыт — проблема не устранена
+        </div>
+      )}
+      {result?.verdict === 'VERIFIED' && (
+        <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-green-100 border border-green-200 text-green-700 text-[11px] font-bold">
+          Кейс подтверждён AI — статус обновлён
+        </div>
       )}
     </div>
   );

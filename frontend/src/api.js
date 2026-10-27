@@ -121,59 +121,105 @@ function parseSseBlock(block) {
 }
 
 export async function analyzeImageStream(payload, { signal, onEvent } = {}) {
-  const res = await fetch(`${BASE}/analyze/stream`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-    body: JSON.stringify(payload),
-    signal,
-  });
+  // Server emits `: ping` heartbeat every 10s. If we see nothing — not even
+  // bytes — for STALL_MS, the proxy/load-balancer probably dropped us
+  // silently. Abort so the caller can fall back to /api/analyze.
+  const STALL_MS = 30_000;
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || `HTTP ${res.status}`);
+  const internalCtrl = new AbortController();
+  let onParentAbort = null;
+  if (signal) {
+    if (signal.aborted) internalCtrl.abort(signal.reason);
+    else {
+      onParentAbort = () => internalCtrl.abort(signal.reason);
+      signal.addEventListener('abort', onParentAbort, { once: true });
+    }
   }
 
-  const contentType = res.headers.get('content-type') || '';
-  if (!contentType.includes('text/event-stream') || !res.body) {
-    throw new Error('STREAM_UNAVAILABLE');
-  }
+  let stallTimer = null;
+  let stalled = false;
+  const armStallTimer = () => {
+    clearTimeout(stallTimer);
+    stallTimer = setTimeout(() => {
+      stalled = true;
+      internalCtrl.abort();
+    }, STALL_MS);
+  };
 
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let finalResult = null;
+  try {
+    const res = await fetch(`${BASE}/analyze/stream`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(payload),
+      signal: internalCtrl.signal,
+    });
 
-  while (true) {
-    const { done, value } = await reader.read();
-    buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
-
-    let separatorIndex = buffer.indexOf('\n\n');
-    while (separatorIndex >= 0) {
-      const block = buffer.slice(0, separatorIndex);
-      buffer = buffer.slice(separatorIndex + 2);
-      const parsed = parseSseBlock(block);
-
-      if (parsed) {
-        onEvent?.(parsed);
-        if (parsed.event === 'error') {
-          throw new Error(parsed.data?.detail || parsed.data?.error || 'Streaming analyze failed');
-        }
-        if (parsed.event === 'result') {
-          finalResult = parsed.data;
-        }
-      }
-
-      separatorIndex = buffer.indexOf('\n\n');
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `HTTP ${res.status}`);
     }
 
-    if (done) break;
-  }
+    const contentType = res.headers.get('content-type') || '';
+    if (!contentType.includes('text/event-stream') || !res.body) {
+      throw new Error('STREAM_UNAVAILABLE');
+    }
 
-  if (!finalResult) {
-    throw new Error('Streaming completed without final result');
-  }
+    armStallTimer();
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let finalResult = null;
 
-  return finalResult;
+    try {
+      while (true) {
+        let chunk;
+        try {
+          chunk = await reader.read();
+        } catch (readErr) {
+          if (stalled) throw new Error('STREAM_STALLED');
+          if (signal?.aborted) throw readErr;
+          // Underlying connection died — surface as stalled so caller can
+          // retry via /api/analyze.
+          throw new Error('STREAM_STALLED');
+        }
+        const { done, value } = chunk;
+        if (value && value.byteLength > 0) armStallTimer();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+
+        let separatorIndex = buffer.indexOf('\n\n');
+        while (separatorIndex >= 0) {
+          const block = buffer.slice(0, separatorIndex);
+          buffer = buffer.slice(separatorIndex + 2);
+          const parsed = parseSseBlock(block);
+
+          if (parsed) {
+            onEvent?.(parsed);
+            if (parsed.event === 'error') {
+              throw new Error(parsed.data?.detail || parsed.data?.error || 'Streaming analyze failed');
+            }
+            if (parsed.event === 'result') {
+              finalResult = parsed.data;
+            }
+          }
+
+          separatorIndex = buffer.indexOf('\n\n');
+        }
+
+        if (done) break;
+      }
+    } finally {
+      clearTimeout(stallTimer);
+    }
+
+    if (!finalResult) {
+      throw new Error('Streaming completed without final result');
+    }
+
+    return finalResult;
+  } finally {
+    clearTimeout(stallTimer);
+    if (onParentAbort && signal) signal.removeEventListener('abort', onParentAbort);
+  }
 }
 
 export async function getAssistantGuidance(payload) {
@@ -204,10 +250,12 @@ export async function getReports(params = {}) {
   return page.items;
 }
 
-export async function createReport(payload) {
+export async function createReport(payload, { idempotencyKey } = {}) {
+  const headers = await buildAuthHeaders({ 'Content-Type': 'application/json' });
+  if (idempotencyKey) headers['idempotency-key'] = idempotencyKey;
   const res = await fetch(`${BASE}/reports`, {
     method: 'POST',
-    headers: await buildAuthHeaders({ 'Content-Type': 'application/json' }),
+    headers,
     body: JSON.stringify(payload),
   });
   return parseApiResponse(res);
@@ -243,8 +291,8 @@ export async function transcribeAudio(audioBase64, filename = 'audio.webm') {
 
 /**
  * AI Verify: compare before/after photos to check if issue was fixed.
- * @param {{ before_url: string, after_url: string, type?: string, description?: string }} payload
- * @returns {Promise<{ verdict: string, confidence: number, reasoning: string, changes_detected: string }>}
+ * @param {{ before_url: string, after_url: string, type?: string, description?: string, report_id?: string }} payload
+ * @returns {Promise<{ verdict: string, confidence: number, reasoning: string, changes_detected: string, auto_reopened?: boolean }>}
  */
 export async function verifyCompletion(payload) {
   const res = await fetch(`${BASE}/verify`, {
@@ -253,4 +301,64 @@ export async function verifyCompletion(payload) {
     body: JSON.stringify(payload),
   });
   return parseApiResponse(res);
+}
+
+/**
+ * Get escalation candidates — cases that need urgent attention.
+ * @returns {Promise<{ escalations: Array, summary: { total: number, urgent: number, warning: number } }>}
+ */
+export async function getEscalations() {
+  const res = await fetch(`${BASE}/escalation`);
+  return parseApiResponse(res);
+}
+
+/**
+ * Run auto-escalation — mark stale critical cases.
+ * @returns {Promise<{ escalations: Array, auto_escalated: number }>}
+ */
+export async function runAutoEscalation() {
+  const res = await fetch(`${BASE}/escalation`, { method: 'POST' });
+  return parseApiResponse(res);
+}
+
+/**
+ * Get AI predictions — statistical analysis + LLM narrative forecast.
+ * @param {{ ai?: boolean }} [opts]
+ * @returns {Promise<object>} predictions with weekly_pattern, type_trends, district_risk, ai_forecast, etc.
+ */
+export async function getAdminMetrics({ window = '24h' } = {}) {
+  const headers = await buildAuthHeaders();
+  const res = await fetch(`${BASE}/admin/metrics?window=${encodeURIComponent(window)}`, { headers });
+  return parseApiResponse(res);
+}
+
+export async function getPredictions({ ai = true } = {}) {
+  const qs = ai ? '' : '?ai=false';
+  const res = await fetch(`${BASE}/analytics/predictions${qs}`);
+  return parseApiResponse(res);
+}
+
+/**
+ * Download analytical PDF report for the akimat.
+ * Triggers browser download of the generated PDF.
+ * @param {{ ai?: boolean }} [opts]
+ */
+export async function downloadPdfReport({ ai = true } = {}) {
+  const qs = ai ? '' : '?ai=false';
+  const res = await fetch(`${BASE}/reports/pdf${qs}`);
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `HTTP ${res.status}`);
+  }
+
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `cityeye-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }

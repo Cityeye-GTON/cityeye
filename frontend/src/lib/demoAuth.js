@@ -2,6 +2,14 @@ import { buildBusinessUser, buildGovernmentUser } from './userProfile';
 
 export const DEMO_USER_STORAGE_KEY = 'cityeye_demo_user';
 
+/**
+ * Whether demo logins are allowed in the current build. Must stay `false`
+ * in production — see `lib/server/featureFlags.js` for the server-side
+ * counterpart. Both must be `true` for the demo flow to work end to end.
+ */
+export const DEMO_AUTH_ENABLED =
+  (process.env.NEXT_PUBLIC_ENABLE_DEMO || '').trim().toLowerCase() === 'true';
+
 export const DEMO_PRESETS = {
   citizen: {
     role: 'citizen',
@@ -77,6 +85,14 @@ export function buildDemoUser(role) {
 
 export function readDemoUser() {
   if (typeof window === 'undefined') return null;
+  if (!DEMO_AUTH_ENABLED) {
+    // Defensive: scrub any leftover demo session from a previous build
+    // where the flag was on.
+    try {
+      window.localStorage.removeItem(DEMO_USER_STORAGE_KEY);
+    } catch {}
+    return null;
+  }
   const raw = window.localStorage.getItem(DEMO_USER_STORAGE_KEY);
   const parsed = raw ? safeParse(raw) : null;
   return parsed?.email && parsed?.role ? parsed : null;
@@ -84,6 +100,7 @@ export function readDemoUser() {
 
 export function writeDemoUser(user) {
   if (typeof window === 'undefined') return;
+  if (!DEMO_AUTH_ENABLED) return;
   window.localStorage.setItem(DEMO_USER_STORAGE_KEY, JSON.stringify(user));
 }
 

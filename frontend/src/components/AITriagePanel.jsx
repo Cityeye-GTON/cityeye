@@ -1,5 +1,5 @@
 import { getAIDossier } from '../lib/aiTriage';
-import { ExplainabilityCard } from './ExplainabilityCard';
+import { ExplainabilityCard, ConfidenceBanner } from './ExplainabilityCard';
 
 function MetaCell({ label, value }) {
   return (
@@ -65,6 +65,9 @@ export function AITriagePanel({
         </div>
       </div>
 
+      {/* Uncertainty banner — surfaces a concrete clarification question */}
+      <ConfidenceBanner confidence={data?.confidence} />
+
       {/* AI Comment */}
       {dossier.aiComment && (
         <div className={`bg-white border border-blue-100 rounded-xl mb-3 text-slate-600 leading-relaxed ${compact ? 'px-3 py-2.5 text-[13px]' : 'px-3.5 py-3 text-sm'}`}>
@@ -95,7 +98,13 @@ export function AITriagePanel({
 
       {/* Explainability */}
       {data?.explainability && (
-        <ExplainabilityCard explainability={data.explainability} pipelineTrace={data.ai_pipeline_trace} />
+        <ExplainabilityCard
+          explainability={data.explainability}
+          pipelineTrace={data.ai_pipeline_trace}
+          almatyContext={data.almaty_context}
+          caseHistory={data.case_history}
+          confidence={data.confidence}
+        />
       )}
     </div>
   );
