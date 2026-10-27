@@ -1,17 +1,16 @@
 import { runTriagePipeline } from '../../../../backend/src/aiPipeline.js';
-import { buildAnalyzeContext, createOptionalSupabaseClient } from '../../../../lib/server/analyzeContext.js';
-import { validateAnalyzePayload } from '../../../../lib/server/apiValidation.js';
-import {
-  buildAnalyzeCacheKey,
-  getCachedAnalyzeResult,
-  setCachedAnalyzeResult,
-} from '../../../../lib/server/analyzeCache.js';
+import { createOptionalSupabaseClient } from '../../../../lib/server/analyzeContext.js';
+import { getCachedAnalyzeResult } from '../../../../lib/server/analyzeCache.js';
 import { enforceRateLimit, rateLimitResponse, rateLimitHeaders } from '../../../../lib/server/rateLimit.js';
-import { moderateContent } from '../../../../lib/server/moderation.js';
 import { captureError, withRouteInstrumentation } from '../../../../lib/server/observability.js';
-import { isConfigured, LLMTransportError } from '../../../../backend/src/alemServices.js';
-import { AppError, CODES, toAppError } from '../../../../lib/server/errors.js';
+import { CODES, toAppError } from '../../../../lib/server/errors.js';
 import { recordPipelineRun } from '../../../../lib/server/pipelineRuns.js';
+import {
+  prepareAnalyzeRequest,
+  preflightAnalyze,
+  mapAnalyzeError,
+  finalizeAnalyze,
+} from '../../../../lib/server/analyzeHandler.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,40 +24,19 @@ export const POST = withRouteInstrumentation('analyze.stream.POST', async functi
   if (!rl.allowed) return rateLimitResponse(rl);
 
   let context;
-
   try {
-    const body = validateAnalyzePayload(await request.json().catch(() => ({})));
-    context = buildAnalyzeContext(body);
+    context = await prepareAnalyzeRequest(request);
   } catch (error) {
     const appError = toAppError(error, 'Invalid analyze payload');
     return Response.json(appError.toJSON(), { status: appError.statusCode });
   }
 
-  // Pre-filter: block abuse/spam before opening an SSE stream — cheaper and
-  // gives the client a clear 422 instead of a half-streamed error.
-  const moderation = await moderateContent({
-    description: context.comment,
-    type: context.problemType,
-    image_present: context.imagePresent,
-    address: context.address,
-  });
-  if (!moderation.allowed) {
-    return Response.json(
-      { error: 'Content rejected by moderation', moderation },
-      { status: 422 }
-    );
+  const preflight = await preflightAnalyze(context);
+  if (preflight.errorResponse) {
+    return Response.json(preflight.errorResponse.body, { status: preflight.errorResponse.status });
   }
+  const { cacheKey } = preflight;
 
-  if (!isConfigured()) {
-    const err = new AppError('AI not configured', {
-      statusCode: 503,
-      code: CODES.AI_UNAVAILABLE,
-      detail: 'Set ALEM_API_KEY (or ANTHROPIC_API_KEY for fallback) to enable the AI pipeline',
-    });
-    return Response.json(err.toJSON(), { status: err.statusCode });
-  }
-
-  const cacheKey = buildAnalyzeCacheKey(context);
   const encoder = new TextEncoder();
   // AbortController fires when the client disconnects (ReadableStream
   // cancel callback) or when we propagate the request signal — pipeline
@@ -111,11 +89,7 @@ export const POST = withRouteInstrumentation('analyze.stream.POST', async functi
           onProgress: sendProgress,
           signal: abortCtrl.signal,
         });
-        void setCachedAnalyzeResult(cacheKey, result);
-        // Mirror /api/analyze: log every successful run so the admin metrics
-        // panel reflects streaming traffic too. Without this, latency/token
-        // stats in the dashboard underrepresent reality.
-        void recordPipelineRun({ supabase, result, startedAt });
+        finalizeAnalyze({ supabase, result, cacheKey, startedAt });
         controller.enqueue(encoder.encode(writeSse('result', result)));
       } catch (error) {
         if (error?.aborted) {
@@ -123,18 +97,7 @@ export const POST = withRouteInstrumentation('analyze.stream.POST', async functi
           return;
         }
         void recordPipelineRun({ supabase: supabaseForFailureLog, result: null, error, startedAt });
-        let code = CODES.INTERNAL;
-        let statusCode = 500;
-        if (error instanceof LLMTransportError) {
-          code = error.kind === 'timeout' ? CODES.AI_TIMEOUT
-            : error.kind === 'breaker_open' ? CODES.AI_UNAVAILABLE
-            : CODES.UPSTREAM;
-          statusCode = error.kind === 'breaker_open' ? 503 : 502;
-        } else {
-          const appError = toAppError(error, 'AI pipeline failed');
-          code = appError.code;
-          statusCode = appError.statusCode;
-        }
+        const { code, statusCode } = mapAnalyzeError(error);
 
         if (statusCode >= 500 && code !== CODES.AI_UNAVAILABLE) {
           await captureError(error, { route: 'analyze.stream', phase: 'pipeline', kind: error.kind }).catch(() => {});
