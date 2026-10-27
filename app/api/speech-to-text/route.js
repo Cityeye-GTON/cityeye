@@ -1,11 +1,15 @@
 import { NextResponse } from 'next/server';
 import { isSttConfigured, speechToText } from '../../../backend/src/alemServices.js';
 import { validateSpeechPayload } from '../../../lib/server/apiValidation.js';
+import { enforceRateLimit, rateLimitResponse } from '../../../lib/server/rateLimit.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request) {
+  const rl = await enforceRateLimit(request, { bucket: 'stt', max: 20, windowSec: 60 });
+  if (!rl.allowed) return rateLimitResponse(rl);
+
   if (!isSttConfigured()) {
     return NextResponse.json(
       { error: 'Speech-to-text not configured (ALEM_STT_API_KEY missing)' },

@@ -9,24 +9,27 @@ import {
   parseReportListParams,
   validateCreateReportPayload,
 } from '../../../lib/server/reportValidation.js';
+import { toAppError } from '../../../lib/server/errors.js';
+import { captureError, withRouteInstrumentation } from '../../../lib/server/observability.js';
+import { getIdempotencyKey, lookupIdempotent, storeIdempotent } from '../../../lib/server/idempotency.js';
+import { createServerSupabaseClient } from '../../../lib/server/supabaseServer.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-export async function GET(request) {
+export const GET = withRouteInstrumentation('reports.GET', async function GET(request) {
   try {
     const params = parseReportListParams(request.nextUrl.searchParams);
     const page = await readReportsPage(params);
     return NextResponse.json(page);
   } catch (error) {
-    return NextResponse.json(
-      { error: error.message || 'Failed to read reports' },
-      { status: error.statusCode || 500 }
-    );
+    const appError = toAppError(error, 'Failed to read reports');
+    if (appError.statusCode >= 500) await captureError(error, { route: 'reports.GET' }).catch(() => {});
+    return NextResponse.json(appError.toJSON(), { status: appError.statusCode });
   }
-}
+});
 
-export async function POST(request) {
+export const POST = withRouteInstrumentation('reports.POST', async function POST(request) {
   let auth;
 
   try {
@@ -49,21 +52,53 @@ export async function POST(request) {
     );
   }
 
+  const { ai_prediction: aiPrediction, ...reportPayload } = payload || {};
+
+  const idempotencyKey = getIdempotencyKey(request);
+  const idempotencyClient = idempotencyKey
+    ? createServerSupabaseClient({ authToken: auth.token })
+    : null;
+  const userId = auth.profile?.id || auth.profile?.user_id || null;
+
+  if (idempotencyKey) {
+    const cached = await lookupIdempotent({
+      supabase: idempotencyClient,
+      key: idempotencyKey,
+      route: 'reports.POST',
+      userId,
+    });
+    if (cached) {
+      return NextResponse.json(cached.response, {
+        status: cached.statusCode,
+        headers: { 'x-cityeye-idempotent': 'replay' },
+      });
+    }
+  }
+
   try {
     const report = await createReport(
       {
-        ...payload,
+        ...reportPayload,
         ...buildReportAuthorFields(auth.profile),
       },
-      { authToken: auth.token }
+      { authToken: auth.token, aiPrediction: aiPrediction || null }
     );
+
+    if (idempotencyKey) {
+      void storeIdempotent({
+        supabase: idempotencyClient,
+        key: idempotencyKey,
+        route: 'reports.POST',
+        userId,
+        statusCode: 201,
+        response: report,
+      });
+    }
 
     return NextResponse.json(report, { status: 201 });
   } catch (error) {
-    console.error('POST /api/reports error:', error);
-    return NextResponse.json(
-      { error: error.message || 'Failed to create report' },
-      { status: 500 }
-    );
+    const appError = toAppError(error, 'Failed to create report');
+    if (appError.statusCode >= 500) await captureError(error, { route: 'reports.POST' }).catch(() => {});
+    return NextResponse.json(appError.toJSON(), { status: appError.statusCode });
   }
-}
+});

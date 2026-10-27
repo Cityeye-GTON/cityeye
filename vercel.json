@@ -1,0 +1,25 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/cron/notifications",
+      "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/cron/cleanup-idempotency",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/cleanup-pipeline-runs",
+      "schedule": "30 3 * * *"
+    },
+    {
+      "path": "/api/cron/cleanup-calibration",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/health-probe",
+      "schedule": "*/5 * * * *"
+    }
+  ]
+}
