@@ -22,6 +22,7 @@ import {
   SITE_STATUSES,
   TASK_STATUS_LABELS,
 } from '../../lib/waste/rules';
+import SummaryScreen from './SummaryScreen';
 import { useWasteWorkspace } from './useWasteWorkspace';
 
 const SiteMap = dynamic(() => import('./SiteMap'), {
@@ -661,6 +662,7 @@ const SCREENS = { map: MapScreen, sites: SitesScreen, tasks: TasksScreen, log: L
 
 export default function WasteWorkspace({ direction, screenId, roleId }) {
   const { data, loading, error, refresh } = useWasteWorkspace(direction.slug);
+  if (screenId === 'summary') return <SummaryScreen direction={direction} />;
   const Screen = SCREENS[screenId];
 
   if (loading) {
