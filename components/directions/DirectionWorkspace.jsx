@@ -3,7 +3,16 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { AlertTriangle } from 'lucide-react';
+import {
+  AlertTriangle,
+  BarChart3,
+  ClipboardList,
+  Map as MapIcon,
+  MapPin,
+  MessagesSquare,
+  PieChart,
+  ScrollText,
+} from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
 import {
@@ -14,6 +23,7 @@ import {
   resolveDirectionScreen,
 } from '../../lib/directions/modules';
 import { useCityEye } from '../app/CityEyeProvider';
+import { BottomTabs } from '../ui/BottomTabs';
 import { DemoRoleSelect, HeaderLogo, HeaderNavLink } from '../ui/HeaderParts';
 import { useDirections } from './useDirections';
 import { useOverdueCount } from './useOverdueCount';
@@ -34,6 +44,25 @@ const YandexMap = dynamic(() => import('../YandexMap'), {
   loading: () => <div className="h-full w-full bg-city-surface2" />,
 });
 
+const SCREEN_ICONS = {
+  map: MapIcon,
+  sites: MapPin,
+  tasks: ClipboardList,
+  summary: BarChart3,
+  log: ScrollText,
+  appeals: MessagesSquare,
+  topics: PieChart,
+};
+
+// Height of the phone's bottom menu, shared with what sits above it.
+const TABBAR_HEIGHT = '56px';
+
+function screenHref(direction, directionModule, screen) {
+  return screen.id === directionModule.screens[0].id
+    ? `/d/${direction.slug}`
+    : `/d/${direction.slug}/${screen.id}`;
+}
+
 function roleStorageKey(slug) {
   return `cityeye_direction_role:${slug}`;
 }
@@ -49,13 +78,13 @@ function DirectionHeader({
   screen,
   roleId,
   demoRoleId,
+  overdue,
   onRoleChange,
 }) {
   const router = useRouter();
-  const overdue = useOverdueCount(direction.slug, canSeeAlerts(directionModule, roleId));
 
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-city-border bg-white px-3 py-2.5 sm:px-5">
+    <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-city-border bg-white px-3 py-2 sm:static sm:flex-wrap sm:gap-x-4 sm:gap-y-2 sm:px-5 sm:py-2.5">
       <HeaderLogo />
 
       <select
@@ -73,7 +102,7 @@ function DirectionHeader({
 
       <nav
         aria-label="Экраны направления"
-        className="flex w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto"
+        className="hidden items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:flex"
       >
         {directionModule.screens.map((item, index) => {
           if (!canSeeScreen(item, roleId)) return null;
@@ -93,7 +122,7 @@ function DirectionHeader({
       {overdue > 0 && (
         <Link
           href={`/d/${direction.slug}/${directionModule.alerts.screen}`}
-          className="flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-[13px] font-medium text-rose-700 hover:bg-rose-100"
+          className="hidden shrink-0 items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-[13px] font-medium text-rose-700 hover:bg-rose-100 sm:flex"
         >
           <AlertTriangle size={14} aria-hidden="true" />
           {overdueLabel(overdue)}
@@ -215,8 +244,23 @@ function DirectionBody({ direction, directions, screenId }) {
   const roleId = DEMO_AUTH_ENABLED ? demoRoleId : accountRole;
   const allowed = canSeeScreen(screen, roleId);
 
+  const overdue = useOverdueCount(direction.slug, canSeeAlerts(directionModule, roleId));
+  const tabs = directionModule.screens
+    .filter((item) => canSeeScreen(item, roleId))
+    .map((item) => ({
+      href: screenHref(direction, directionModule, item),
+      label: item.shortLabel ?? item.label,
+      icon: SCREEN_ICONS[item.id] ?? MapIcon,
+      active: item.id === screen?.id,
+      badge: item.id === directionModule.alerts?.screen ? overdue : 0,
+    }));
+  const hasTabs = tabs.length > 1;
+
   return (
-    <div className="flex min-h-screen flex-col bg-city-bg">
+    <div
+      className="flex min-h-dvh flex-col bg-city-bg"
+      style={{ '--tabbar-h': hasTabs ? TABBAR_HEIGHT : '0px' }}
+    >
       <DirectionHeader
         direction={direction}
         directions={directions}
@@ -224,9 +268,10 @@ function DirectionBody({ direction, directions, screenId }) {
         screen={screen}
         roleId={roleId}
         demoRoleId={demoRoleId}
+        overdue={overdue}
         onRoleChange={changeRole}
       />
-      <main className="flex flex-1 flex-col">
+      <main className="flex flex-1 flex-col pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] sm:pb-0">
         {!screen && (
           <CenteredMessage title="Такого экрана нет в этом направлении">
             <BackToDirections />
@@ -258,6 +303,7 @@ function DirectionBody({ direction, directions, screenId }) {
           />
         )}
       </main>
+      {hasTabs && <BottomTabs items={tabs} />}
     </div>
   );
 }

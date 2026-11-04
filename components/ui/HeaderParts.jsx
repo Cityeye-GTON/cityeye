@@ -27,8 +27,8 @@ export function HeaderNavLink({ href, active, children }) {
 
 export function DemoRoleSelect({ value, onChange, roles }) {
   return (
-    <label className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-[13px] text-city-muted">
-      Демо, роль:
+    <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-city-muted sm:ml-auto">
+      <span className="sr-only sm:not-sr-only">Демо, роль:</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}

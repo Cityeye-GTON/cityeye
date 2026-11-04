@@ -69,17 +69,17 @@ function SiteTable({ sites }) {
 
   return (
     <div className="mt-3 overflow-x-auto">
-      <table className="w-full min-w-[520px] text-left text-[13px]">
+      <table className="w-full text-left text-[13px]">
         <thead className="text-city-muted">
           <tr>
             <th scope="col" className="py-1.5 pr-3 font-medium">
               Площадка
             </th>
             <th scope="col" className="px-3 py-1.5 text-right font-medium">
-              Переполнений
+              Перепол.
             </th>
             <th scope="col" className="px-3 py-1.5 text-right font-medium">
-              Повторных обращений
+              Повторных
             </th>
             <th scope="col" className="py-1.5 pl-3 text-right font-medium">
               Заданий
@@ -146,7 +146,7 @@ export default function SummaryScreen({ direction }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-[24px] font-bold text-city-text">Сводка для ЖКХ</h1>
         <div className="flex flex-wrap items-center gap-1.5">
           <div role="group" aria-label="Период" className="flex gap-1">
@@ -156,7 +156,7 @@ export default function SummaryScreen({ direction }) {
                 type="button"
                 aria-pressed={days === option}
                 onClick={() => setDays(option)}
-                className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${
+                className={`min-h-11 rounded-full px-3 py-1.5 text-[13px] ${
                   days === option
                     ? 'bg-gov-600 text-white'
                     : 'border border-city-border bg-white text-city-muted hover:text-city-text'
@@ -170,7 +170,7 @@ export default function SummaryScreen({ direction }) {
             type="button"
             disabled={!shown || exporting}
             onClick={exportExcel}
-            className="flex min-h-9 items-center gap-1.5 rounded-full border border-city-border bg-white px-3 py-1.5 text-[13px] font-medium text-city-text disabled:opacity-50"
+            className="flex min-h-11 items-center gap-1.5 rounded-full border border-city-border bg-white px-3 py-1.5 text-[13px] font-medium text-city-text disabled:opacity-50"
           >
             <Download size={14} aria-hidden="true" />
             {exporting ? 'Готовим…' : 'Excel'}

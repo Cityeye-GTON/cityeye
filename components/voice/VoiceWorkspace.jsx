@@ -11,6 +11,7 @@ import {
   resolveVoiceProblem,
 } from '../../lib/client/api';
 import { VoiceInput } from '../VoiceInput';
+import { MapPanel } from '../ui/MapPanel';
 import { announceDirectionDataChanged } from '../directions/useOverdueCount';
 import { describeGrowth } from '../../lib/voice/analytics';
 import { rowsToAppeals } from '../../lib/voice/importRows';
@@ -106,7 +107,7 @@ function ResolveForm({ problem, roleId, onDone }) {
         type="button"
         disabled={busy || !note.trim()}
         onClick={resolve}
-        className="mt-1 min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+        className="mt-1 min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
       >
         Закрыть проблему
       </button>
@@ -140,6 +141,7 @@ function ProblemCard({ problem, roleId, onDone }) {
 
 function MapScreen({ direction, overview, roleId, refresh }) {
   const [selectedId, setSelectedId] = useState(null);
+  const [panelOpen, setPanelOpen] = useState(false);
   const open = overview.problems.filter((problem) => problem.status === 'open');
   const selected = overview.problems.find((problem) => problem.id === selectedId);
   const shown = selected ? [selected] : open;
@@ -153,10 +155,13 @@ function MapScreen({ direction, overview, roleId, refresh }) {
             zoom={direction.map_zoom}
             problems={overview.problems}
             cells={overview.cells}
-            onSelect={setSelectedId}
+            onSelect={(problemId) => {
+              setSelectedId(problemId);
+              setPanelOpen(true);
+            }}
           />
         </div>
-        <ul className="absolute left-14 top-3 flex flex-col gap-1 rounded-lg border border-city-border bg-white/95 px-3 py-2 text-[12px] text-city-text shadow-sm">
+        <ul className="absolute left-2 right-2 top-2 flex flex-wrap gap-x-3 gap-y-0.5 rounded-lg border border-city-border bg-white/95 px-2.5 py-1.5 text-[11px] text-city-text shadow-sm sm:left-14 sm:right-auto sm:flex-col sm:text-[12px]">
           <li className="flex items-center gap-1.5">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-red-600" />
             Системная проблема
@@ -171,20 +176,21 @@ function MapScreen({ direction, overview, roleId, refresh }) {
           </li>
         </ul>
       </div>
-      <aside className="w-full shrink-0 overflow-y-auto border-t border-city-border bg-white p-4 lg:max-h-[calc(100vh-56px)] lg:w-[360px] lg:border-l lg:border-t-0">
-        <h2 className="text-[14px] font-semibold text-city-text">
-          {selected ? 'Выбранная проблема' : `Открытые системные проблемы: ${open.length}`}
-        </h2>
+      <MapPanel
+        title={selected ? selected.topicName : `Открытые системные проблемы: ${open.length}`}
+        open={panelOpen}
+        onToggle={() => setPanelOpen((value) => !value)}
+      >
         {selected && (
           <button
             type="button"
             onClick={() => setSelectedId(null)}
-            className="mt-1 text-[13px] text-city-muted underline underline-offset-2"
+            className="min-h-11 text-[13px] text-city-muted underline underline-offset-2"
           >
             Показать все
           </button>
         )}
-        <div className="mt-3 flex flex-col gap-3">
+        <div className="mt-1 flex flex-col gap-3">
           {shown.length === 0 ? (
             <p className="text-[14px] text-city-muted">
               Пока нет. Проблема становится системной, когда рядом накапливается{' '}
@@ -197,7 +203,7 @@ function MapScreen({ direction, overview, roleId, refresh }) {
             ))
           )}
         </div>
-      </aside>
+      </MapPanel>
     </div>
   );
 }
@@ -273,7 +279,7 @@ function AppealForm({ direction, overview, roleId, onDone }) {
         Точка на карте{' '}
         {point ? `выбрана: ${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}` : '(нажмите на карту)'}
       </div>
-      <div className="mt-1 h-[240px] overflow-hidden rounded-lg border border-city-border">
+      <div className="mt-1 h-[280px] overflow-hidden rounded-lg border border-city-border">
         <VoiceMap
           center={[direction.map_lat, direction.map_lng]}
           zoom={direction.map_zoom}
@@ -309,7 +315,7 @@ function AppealForm({ direction, overview, roleId, onDone }) {
       <button
         type="submit"
         disabled={busy || !topicId}
-        className="mt-3 min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+        className="mt-3 min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
       >
         {busy ? 'Сохраняем…' : 'Сохранить обращение'}
       </button>
@@ -547,7 +553,7 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
               type="button"
               aria-pressed={days === option}
               onClick={() => setDays(option)}
-              className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${
+              className={`min-h-11 rounded-full px-3 py-1.5 text-[13px] ${
                 days === option
                   ? 'bg-gov-600 text-white'
                   : 'border border-city-border bg-white text-city-muted hover:text-city-text'
@@ -576,14 +582,14 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
           Рост: сравнение с предыдущими {days} днями.
         </p>
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[420px] text-left text-[13px]">
+          <table className="w-full text-left text-[13px]">
             <thead className="text-city-muted">
               <tr>
                 <th scope="col" className="py-1.5 pr-3 font-medium">
                   Тема
                 </th>
-                <th scope="col" className="px-3 py-1.5 text-right font-medium">
-                  Обращений
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                  Сейчас
                 </th>
                 <th scope="col" className="px-3 py-1.5 text-right font-medium">
                   Раньше

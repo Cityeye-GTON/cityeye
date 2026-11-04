@@ -343,3 +343,25 @@ select {
   background: transparent !important;
   box-shadow: none !important;
 }
+
+/* Phones: iOS zooms the page when a field under 16px gets focus. */
+@media (max-width: 639px) {
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  /* Comfortable to hit with a thumb. */
+  input:not(.sr-only):not([type='file']):not([type='checkbox']):not([type='radio']),
+  select {
+    min-height: 44px;
+  }
+}
+
+button,
+a,
+label,
+select {
+  touch-action: manipulation;
+}

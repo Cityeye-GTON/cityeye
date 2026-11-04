@@ -4,7 +4,12 @@ import { useEffect, useRef, useState } from 'react';
 import { waitForYmaps } from '../../lib/client/yandexMapLoader';
 import { describeSiteStatus } from '../../lib/waste/rules';
 
-const MAP_CONTROLS = ['zoomControl'];
+const PHONE_WIDTH_PX = 640;
+
+/** Phones zoom with two fingers; on-screen buttons only cover the map. */
+function mapControls() {
+  return window.innerWidth < PHONE_WIDTH_PX ? [] : ['zoomControl'];
+}
 
 export default function SiteMap({ center, zoom, sites, settings, selectedId, onSelect }) {
   const containerRef = useRef(null);
@@ -26,7 +31,7 @@ export default function SiteMap({ center, zoom, sites, settings, selectedId, onS
         if (cancelled || mapRef.current) return;
         mapRef.current = new ymaps.Map(
           containerRef.current,
-          { ...initialViewRef.current, controls: MAP_CONTROLS },
+          { ...initialViewRef.current, controls: mapControls() },
           { suppressMapOpenBlock: true, yandexMapAutoSwitch: false, autoFitToViewport: 'always' },
         );
         setReady(true);
@@ -66,6 +71,12 @@ export default function SiteMap({ center, zoom, sites, settings, selectedId, onS
       placemarks.forEach((placemark) => map.geoObjects.remove(placemark));
     };
   }, [ready, sites, settings, selectedId]);
+
+  // Keep the chosen site in view when it's picked from a list or by location.
+  useEffect(() => {
+    const site = sites.find((item) => item.id === selectedId);
+    if (ready && site) mapRef.current?.panTo([site.lat, site.lng], { flying: false });
+  }, [ready, selectedId, sites]);
 
   return (
     <div className="relative h-full w-full bg-city-surface2">

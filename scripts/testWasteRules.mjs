@@ -3,7 +3,9 @@
 import {
   describeSiteStatus,
   describeTaskDeadline,
+  findNearestSite,
   interpretPhotoCheck,
+  matchesSiteSearch,
   isStatusStale,
   sortTasksForWork,
 } from '../lib/waste/rules.js';
@@ -52,6 +54,20 @@ assert(
   !describeTaskDeadline({ status: 'done', due_at: hoursAgo(3) }, NOW).overdue,
   'closed is never overdue',
 );
+
+console.log('nearest site and search');
+const spots = [
+  { id: 'a', code: 'S-0001', address: 'ул. Абая, 1', lat: 43.98, lng: 77.45 },
+  { id: 'b', code: 'S-0002', address: 'ул. Жастар, 2', lat: 43.99, lng: 77.47 },
+];
+assert(findNearestSite(spots, 43.981, 77.451).id === 'a', 'nearest is found');
+assert(findNearestSite(spots, 43.99, 77.469).id === 'b', 'nearest is found again');
+assert(findNearestSite([], 43.98, 77.45) === null, 'no sites, no crash');
+assert(matchesSiteSearch(spots[0], 'АБАЯ'), 'search ignores case');
+assert(matchesSiteSearch(spots[1], 's-0002'), 'search by code');
+assert(!matchesSiteSearch(spots[0], 'жастар'), 'no false match');
+assert(matchesSiteSearch(spots[0], '  '), 'empty search matches all');
+assert(!matchesSiteSearch(undefined, 'x'), 'missing site does not crash');
 
 console.log('task order');
 const order = sortTasksForWork([

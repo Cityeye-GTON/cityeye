@@ -45,7 +45,7 @@ export function AppNavbar({ floating = false }) {
 
       <nav
         aria-label="Разделы"
-        className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+        className="order-last flex w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:order-none sm:w-auto"
       >
         {visibleItems.map((item) => (
           <HeaderNavLink key={item.href} href={item.href} active={pathname === item.href}>

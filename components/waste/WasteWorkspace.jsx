@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Camera, MapPin } from 'lucide-react';
+import { LocateFixed, MapPin } from 'lucide-react';
+import { MapPanel } from '../ui/MapPanel';
+import { PhotoPicker } from '../ui/PhotoPicker';
 import {
   closeWasteTask,
   createTelegramInvite,
@@ -19,6 +21,8 @@ import { parseCsv, rowsToSites } from '../../lib/waste/importRows';
 import {
   describeSiteStatus,
   describeTaskDeadline,
+  findNearestSite,
+  matchesSiteSearch,
   PHOTO_CHECK_LABELS,
   RULE_LABELS,
   sortTasksForWork,
@@ -35,6 +39,7 @@ const SiteMap = dynamic(() => import('./SiteMap'), {
 
 const STAFF_ROLES = ['inspector', 'akimat'];
 const CLOSING_ROLES = ['carrier', ...STAFF_ROLES];
+const GEOLOCATION_TIMEOUT_MS = 10_000;
 
 function formatDateTime(value) {
   if (!value) return '—';
@@ -82,7 +87,6 @@ function PhotoLink({ url, label }) {
 }
 
 function SiteStatusForm({ site, roleId, onDone }) {
-  const inputRef = useRef(null);
   const [status, setStatus] = useState(null);
   const [file, setFile] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -98,7 +102,6 @@ function SiteStatusForm({ site, roleId, onDone }) {
       setResult(response);
       setStatus(null);
       setFile(null);
-      if (inputRef.current) inputRef.current.value = '';
       await onDone();
     } catch (submitError) {
       setError(submitError.message || 'Не удалось отправить');
@@ -117,10 +120,10 @@ function SiteStatusForm({ site, roleId, onDone }) {
             type="button"
             aria-pressed={status === id}
             onClick={() => setStatus(id)}
-            className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-1 py-2 text-[12px] font-medium transition ${
+            className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg border px-1 py-2 text-[12px] font-medium ${
               status === id
                 ? 'border-gov-600 bg-gov-600 text-white'
-                : 'border-city-border bg-white text-city-text hover:border-city-border-hover'
+                : 'border-city-border bg-white text-city-text'
             }`}
           >
             <StatusDot color={meta.color} />
@@ -129,27 +132,20 @@ function SiteStatusForm({ site, roleId, onDone }) {
         ))}
       </div>
 
-      <label className="mt-2 flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed border-city-border-hover px-3 py-2 text-[13px] text-city-muted hover:text-city-text">
-        <Camera size={16} aria-hidden="true" />
-        <span className="truncate">{file ? file.name : 'Добавить фото (обязательно)'}</span>
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="sr-only"
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-        />
-      </label>
+      <div className="mt-2">
+        <PhotoPicker file={file} onChange={setFile} label="Сделать фото (обязательно)" />
+      </div>
 
-      <button
-        type="button"
-        disabled={!status || !file || saving}
-        onClick={submit}
-        className="mt-2 min-h-11 w-full rounded-lg bg-gov-600 px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
-      >
-        {saving ? 'Отправляем…' : 'Отправить'}
-      </button>
+      <div className="sticky -bottom-4 -mx-4 mt-2 bg-white px-4 py-2 lg:static lg:mx-0 lg:px-0 lg:py-0">
+        <button
+          type="button"
+          disabled={!status || !file || saving}
+          onClick={submit}
+          className="min-h-12 w-full rounded-lg bg-gov-600 px-3 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
+        >
+          {saving ? 'Отправляем…' : 'Отправить'}
+        </button>
+      </div>
 
       <ErrorText>{error}</ErrorText>
       {result && !error && (
@@ -166,8 +162,33 @@ function MapScreen({ direction, data, roleId, refresh }) {
   const [selectedId, setSelectedId] = useState(() =>
     new URLSearchParams(window.location.search).get('site'),
   );
+  const [panelOpen, setPanelOpen] = useState(() => Boolean(selectedId));
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState(null);
   const selected = data.sites.find((site) => site.id === selectedId) ?? null;
   const selectedStatus = selected ? describeSiteStatus(selected, data.settings) : null;
+
+  function selectSite(siteId) {
+    setSelectedId(siteId);
+    setPanelOpen(true);
+  }
+
+  function selectNearest() {
+    setLocating(true);
+    setLocateError(null);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        const nearest = findNearestSite(data.sites, coords.latitude, coords.longitude);
+        if (nearest) selectSite(nearest.id);
+        setLocating(false);
+      },
+      () => {
+        setLocateError('Не удалось определить место. Разрешите геолокацию или выберите на карте.');
+        setLocating(false);
+      },
+      { enableHighAccuracy: true, timeout: GEOLOCATION_TIMEOUT_MS },
+    );
+  }
 
   return (
     <div className="flex flex-1 flex-col lg:flex-row">
@@ -179,10 +200,10 @@ function MapScreen({ direction, data, roleId, refresh }) {
             sites={data.sites}
             settings={data.settings}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={selectSite}
           />
         </div>
-        <ul className="absolute left-14 top-3 flex flex-col gap-1 rounded-lg border border-city-border bg-white/95 px-3 py-2 text-[12px] text-city-text shadow-sm">
+        <ul className="absolute left-2 right-2 top-2 flex flex-wrap gap-x-3 gap-y-0.5 rounded-lg border border-city-border bg-white/95 px-2.5 py-1.5 text-[11px] text-city-text shadow-sm sm:left-14 sm:right-auto sm:flex-col sm:text-[12px]">
           {Object.entries(SITE_STATUSES).map(([id, meta]) => (
             <li key={id} className="flex items-center gap-1.5">
               <StatusDot color={meta.color} />
@@ -191,11 +212,22 @@ function MapScreen({ direction, data, roleId, refresh }) {
           ))}
           <li className="flex items-center gap-1.5 text-city-muted">
             <StatusDot color="#94a3b8" />
-            Устарел или нет данных
+            Нет свежих данных
           </li>
         </ul>
+        {data.sites.length > 0 && (
+          <button
+            type="button"
+            disabled={locating}
+            onClick={selectNearest}
+            className="absolute bottom-[68px] right-2 flex min-h-12 items-center gap-1.5 rounded-full bg-gov-600 px-4 text-[13px] font-semibold text-white shadow-matte-lg disabled:opacity-70 sm:bottom-14 lg:bottom-12"
+          >
+            <LocateFixed size={18} aria-hidden="true" />
+            {locating ? 'Ищем…' : 'Ближайшая площадка'}
+          </button>
+        )}
         {data.sites.length === 0 && (
-          <div className="pointer-events-none absolute inset-x-3 bottom-12 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-3 bottom-20 flex justify-center">
             <div className="rounded-full border border-city-border bg-white/95 px-4 py-2 text-[13px] text-city-muted shadow-sm">
               Площадки появятся здесь после импорта списка.
             </div>
@@ -203,18 +235,27 @@ function MapScreen({ direction, data, roleId, refresh }) {
         )}
       </div>
 
-      <aside className="w-full shrink-0 border-t border-city-border bg-white p-4 lg:w-[340px] lg:border-l lg:border-t-0">
+      <MapPanel
+        title={
+          selected ? `${selected.code} · ${selectedStatus.label}` : 'Выберите площадку на карте'
+        }
+        open={panelOpen}
+        onToggle={() => setPanelOpen((value) => !value)}
+      >
+        <ErrorText>{locateError}</ErrorText>
         {!selected ? (
           <div className="flex items-start gap-2 text-[14px] text-city-muted">
             <MapPin size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-            Выберите площадку на карте, чтобы увидеть статус и сообщить новый.
+            Нажмите на метку или кнопку «Ближайшая площадка», чтобы увидеть статус и сообщить новый.
           </div>
         ) : (
           <>
             <div className="text-[12px] text-city-muted">
               {selected.code} · контейнеров: {selected.container_count}
             </div>
-            <h2 className="mt-0.5 text-[16px] font-semibold text-city-text">{selected.address}</h2>
+            <div className="mt-0.5 text-[16px] font-semibold text-city-text">
+              {selected.address}
+            </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[14px] text-city-text">
               <StatusDot color={selectedStatus.color} />
               {selectedStatus.label}
@@ -231,7 +272,7 @@ function MapScreen({ direction, data, roleId, refresh }) {
             <SiteStatusForm key={selected.id} site={selected} roleId={roleId} onDone={refresh} />
           </>
         )}
-      </aside>
+      </MapPanel>
     </div>
   );
 }
@@ -466,68 +507,113 @@ function TelegramPanel({ direction, roleId }) {
 }
 
 function SitesScreen({ direction, data, roleId, refresh }) {
+  const [query, setQuery] = useState('');
+  const sites = data.sites.filter((site) => matchesSiteSearch(site, query));
+
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <h1 className="text-[24px] font-bold text-city-text">Площадки</h1>
+      {data.sites.length > 0 && (
+        <input
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          aria-label="Поиск площадки"
+          placeholder="Поиск по адресу или коду"
+          className="min-h-12"
+        />
+      )}
+      {data.sites.length === 0 && <p className="text-[14px] text-city-muted">Площадок пока нет.</p>}
+      {data.sites.length > 0 && sites.length === 0 && (
+        <p className="text-[14px] text-city-muted">Ничего не найдено.</p>
+      )}
+
+      {sites.length > 0 && (
+        <>
+          <ul className="flex flex-col gap-2 sm:hidden">
+            {sites.map((site) => {
+              const status = describeSiteStatus(site, data.settings);
+              return (
+                <li key={site.id}>
+                  <Link
+                    href={`/d/${direction.slug}?site=${site.id}`}
+                    className="block min-h-14 rounded-xl border border-city-border bg-white px-4 py-3"
+                  >
+                    <span className="block text-[15px] font-medium text-city-text">
+                      {site.address}
+                    </span>
+                    <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-city-muted">
+                      <StatusDot color={status.color} />
+                      {status.label}
+                      {status.stale && ' (устарел)'} · {site.code} · контейнеров:{' '}
+                      {site.container_count}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="hidden overflow-x-auto rounded-xl border border-city-border bg-white sm:block">
+            <table className="w-full min-w-[560px] text-left text-[13px]">
+              <thead className="text-city-muted">
+                <tr>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Код
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Адрес
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Контейнеры
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Статус
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Обновлено
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {sites.map((site) => {
+                  const status = describeSiteStatus(site, data.settings);
+                  return (
+                    <tr key={site.id} className="border-t border-city-border">
+                      <td className="px-3 py-2 text-city-muted">{site.code}</td>
+                      <td className="px-3 py-2">
+                        <Link
+                          href={`/d/${direction.slug}?site=${site.id}`}
+                          className="text-city-text underline underline-offset-2"
+                        >
+                          {site.address}
+                        </Link>
+                      </td>
+                      <td className="px-3 py-2 text-city-text">{site.container_count}</td>
+                      <td className="px-3 py-2 text-city-text">
+                        <span className="flex items-center gap-1.5">
+                          <StatusDot color={status.color} />
+                          {status.label}
+                          {status.stale && <span className="text-city-muted">(устарел)</span>}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-city-muted">
+                        {formatDateTime(site.status_at)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
       {STAFF_ROLES.includes(roleId) && (
         <ImportPanel slug={direction.slug} roleId={roleId} onDone={refresh} />
       )}
       {STAFF_ROLES.includes(roleId) && <StickersPanel direction={direction} data={data} />}
       {STAFF_ROLES.includes(roleId) && <TelegramPanel direction={direction} roleId={roleId} />}
-      {data.sites.length === 0 ? (
-        <p className="text-[14px] text-city-muted">Площадок пока нет.</p>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-city-border bg-white">
-          <table className="w-full min-w-[560px] text-left text-[13px]">
-            <thead className="text-city-muted">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Код
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Адрес
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Контейнеры
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Статус
-                </th>
-                <th scope="col" className="px-3 py-2 font-medium">
-                  Обновлено
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.sites.map((site) => {
-                const status = describeSiteStatus(site, data.settings);
-                return (
-                  <tr key={site.id} className="border-t border-city-border">
-                    <td className="px-3 py-2 text-city-muted">{site.code}</td>
-                    <td className="px-3 py-2">
-                      <Link
-                        href={`/d/${direction.slug}?site=${site.id}`}
-                        className="text-city-text underline underline-offset-2"
-                      >
-                        {site.address}
-                      </Link>
-                    </td>
-                    <td className="px-3 py-2 text-city-text">{site.container_count}</td>
-                    <td className="px-3 py-2 text-city-text">
-                      <span className="flex items-center gap-1.5">
-                        <StatusDot color={status.color} />
-                        {status.label}
-                        {status.stale && <span className="text-city-muted">(устарел)</span>}
-                      </span>
-                    </td>
-                    <td className="px-3 py-2 text-city-muted">{formatDateTime(site.status_at)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 }
@@ -554,29 +640,17 @@ function CloseTaskForm({ task, roleId, onDone }) {
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <label className="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-city-border-hover px-3 py-2 text-[13px] text-city-muted hover:text-city-text">
-        <Camera size={16} aria-hidden="true" />
-        <span className="max-w-[200px] truncate">{file ? file.name : 'Фото «после»'}</span>
-        <input
-          type="file"
-          accept="image/*"
-          capture="environment"
-          className="sr-only"
-          onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-        />
-      </label>
+    <div className="mt-3 flex flex-col gap-2 sm:max-w-[420px]">
+      <PhotoPicker file={file} onChange={setFile} label="Сделать фото «после»" />
       <button
         type="button"
         disabled={!file || busy}
         onClick={close}
-        className="min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+        className="min-h-12 w-full rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
       >
-        {busy ? 'Закрываем…' : 'Закрыть задание'}
+        {busy ? 'Отправляем…' : 'Закрыть задание'}
       </button>
-      <div className="w-full">
-        <ErrorText>{error}</ErrorText>
-      </div>
+      <ErrorText>{error}</ErrorText>
     </div>
   );
 }
@@ -599,7 +673,7 @@ function ReviewButtons({ task, roleId, onDone }) {
 
   return (
     <div className="mt-3">
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-col gap-2 sm:flex-row">
         <button
           type="button"
           disabled={busy}
@@ -692,21 +766,36 @@ const TASK_FILTERS = [
 
 function TasksScreen({ data, roleId, refresh }) {
   const [filterId, setFilterId] = useState('active');
+  const [query, setQuery] = useState('');
   const sitesById = useMemo(() => new Map(data.sites.map((site) => [site.id, site])), [data.sites]);
   const filter = TASK_FILTERS.find((item) => item.id === filterId);
-  const tasks = sortTasksForWork(data.tasks.filter(filter.match));
+  const tasks = sortTasksForWork(data.tasks.filter(filter.match)).filter((task) =>
+    matchesSiteSearch(sitesById.get(task.site_id), query),
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
       <h1 className="text-[24px] font-bold text-city-text">Задания</h1>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Фильтр заданий">
+      <input
+        type="search"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        aria-label="Поиск задания"
+        placeholder="Поиск по адресу или коду"
+        className="min-h-12"
+      />
+      <div
+        className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+        role="group"
+        aria-label="Фильтр заданий"
+      >
         {TASK_FILTERS.map((item) => (
           <button
             key={item.id}
             type="button"
             aria-pressed={filterId === item.id}
             onClick={() => setFilterId(item.id)}
-            className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${
+            className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] ${
               filterId === item.id
                 ? 'bg-gov-600 text-white'
                 : 'border border-city-border bg-white text-city-muted hover:text-city-text'

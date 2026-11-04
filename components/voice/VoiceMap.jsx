@@ -3,7 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { waitForYmaps } from '../../lib/client/yandexMapLoader';
 
-const MAP_CONTROLS = ['zoomControl'];
+const PHONE_WIDTH_PX = 640;
+
+/** Phones zoom with two fingers; on-screen buttons only cover the map. */
+function mapControls() {
+  return window.innerWidth < PHONE_WIDTH_PX ? [] : ['zoomControl'];
+}
 const OPEN_COLOR = '#dc2626';
 const RESOLVED_COLOR = '#94a3b8';
 const CELL_RADIUS_M = 250;
@@ -36,13 +41,18 @@ export default function VoiceMap({
         if (cancelled || mapRef.current) return;
         const map = new ymaps.Map(
           containerRef.current,
-          { ...initialViewRef.current, controls: MAP_CONTROLS },
+          { ...initialViewRef.current, controls: mapControls() },
           { suppressMapOpenBlock: true, yandexMapAutoSwitch: false, autoFitToViewport: 'always' },
         );
         map.events.add('click', (event) => {
           const [lat, lng] = event.get('coords');
           handlersRef.current.onPick?.({ lat, lng });
         });
+        // In a form, a finger dragging the map shouldn't trap page scrolling.
+        // A tap still places the point.
+        if (handlersRef.current.onPick && window.innerWidth < PHONE_WIDTH_PX) {
+          map.behaviors.disable('drag');
+        }
         mapRef.current = map;
         setReady(true);
       })
