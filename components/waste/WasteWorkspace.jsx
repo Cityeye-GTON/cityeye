@@ -19,6 +19,7 @@ import {
   describeTaskDeadline,
   PHOTO_CHECK_LABELS,
   RULE_LABELS,
+  sortTasksForWork,
   SITE_STATUSES,
   TASK_STATUS_LABELS,
 } from '../../lib/waste/rules';
@@ -595,7 +596,7 @@ function TasksScreen({ data, roleId, refresh }) {
   const [filterId, setFilterId] = useState('active');
   const sitesById = useMemo(() => new Map(data.sites.map((site) => [site.id, site])), [data.sites]);
   const filter = TASK_FILTERS.find((item) => item.id === filterId);
-  const tasks = data.tasks.filter(filter.match);
+  const tasks = sortTasksForWork(data.tasks.filter(filter.match));
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">

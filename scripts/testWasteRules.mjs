@@ -5,6 +5,7 @@ import {
   describeTaskDeadline,
   interpretPhotoCheck,
   isStatusStale,
+  sortTasksForWork,
 } from '../lib/waste/rules.js';
 import { parseCsv, rowsToSites } from '../lib/waste/importRows.js';
 
@@ -50,6 +51,20 @@ assert(late.overdue && late.text === 'Просрочено на 3 ч', 'overdue'
 assert(
   !describeTaskDeadline({ status: 'done', due_at: hoursAgo(3) }, NOW).overdue,
   'closed is never overdue',
+);
+
+console.log('task order');
+const order = sortTasksForWork([
+  { id: 'done-old', status: 'done', due_at: hoursAgo(90), closed_at: hoursAgo(80) },
+  { id: 'soon', status: 'open', due_at: hoursAgo(-2) },
+  { id: 'done-new', status: 'done', due_at: hoursAgo(60), closed_at: hoursAgo(5) },
+  { id: 'late', status: 'needs_review', due_at: hoursAgo(10) },
+  { id: 'later', status: 'open', due_at: hoursAgo(-20) },
+  { id: 'latest', status: 'open', due_at: hoursAgo(30) },
+]).map((task) => task.id);
+assert(
+  order.join() === 'latest,late,soon,later,done-new,done-old',
+  'most overdue first, closed last with the latest on top',
 );
 
 console.log('photo check only routes on confident answers');

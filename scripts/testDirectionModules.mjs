@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 /** Unit tests for lib/directions/modules.js. Run: node scripts/testDirectionModules.mjs */
 import {
+  canSeeAlerts,
+  canSeeScreen,
   DIRECTION_MODULES,
   getDirectionModule,
   resolveDirectionRole,
@@ -30,6 +32,47 @@ assert(resolveDirectionScreen(waste, 'tasks').id === 'tasks', 'known screen reso
 assert(resolveDirectionScreen(waste, 'topics') === null, "another module's screen is rejected");
 assert(resolveDirectionRole(waste, 'carrier').id === 'carrier', 'known role resolves');
 assert(resolveDirectionRole(waste, 'operator').id === 'resident', 'foreign role falls back');
+
+console.log('visibility by role');
+for (const [id, directionModule] of Object.entries(DIRECTION_MODULES)) {
+  assert(!directionModule.screens[0].roles, `${id}: everyone can open the first screen`);
+  const known = new Set(directionModule.roles.map((role) => role.id));
+  assert(
+    directionModule.screens.every((screen) =>
+      (screen.roles ?? []).every((role) => known.has(role)),
+    ),
+    `${id}: screens name only real roles`,
+  );
+  assert(
+    Object.values(directionModule.accountRoles).every((role) => known.has(role)),
+    `${id}: account roles are real`,
+  );
+  assert(
+    directionModule.screens.some((screen) => screen.id === directionModule.alerts.screen),
+    `${id}: alerts lead to a real screen`,
+  );
+}
+const screen = (moduleId, screenId) =>
+  DIRECTION_MODULES[moduleId].screens.find((item) => item.id === screenId);
+assert(canSeeScreen(screen('waste_sites', 'map'), 'resident'), 'resident sees the map');
+assert(!canSeeScreen(screen('waste_sites', 'tasks'), 'resident'), 'resident does not see tasks');
+assert(
+  !canSeeScreen(screen('waste_sites', 'log'), 'resident'),
+  'resident does not see the journal',
+);
+assert(canSeeScreen(screen('waste_sites', 'tasks'), 'carrier'), 'carrier sees tasks');
+assert(
+  !canSeeScreen(screen('waste_sites', 'summary'), 'carrier'),
+  'carrier does not see the summary',
+);
+assert(canSeeScreen(screen('district_voice', 'topics'), 'resident'), 'public sees topics');
+assert(
+  !canSeeScreen(screen('district_voice', 'appeals'), 'resident'),
+  'public does not see appeals',
+);
+assert(canSeeScreen(null, 'resident'), 'unknown screen is handled elsewhere');
+assert(!canSeeAlerts(DIRECTION_MODULES.waste_sites, 'resident'), 'resident gets no alerts');
+assert(canSeeAlerts(DIRECTION_MODULES.waste_sites, 'carrier'), 'carrier gets alerts');
 
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

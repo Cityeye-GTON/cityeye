@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { getWasteWorkspace } from '../../lib/client/api';
+import { announceDirectionDataChanged } from '../directions/useOverdueCount';
 
 export function useWasteWorkspace(slug) {
   const [state, setState] = useState({ data: null, loading: true, error: false });
@@ -10,6 +11,7 @@ export function useWasteWorkspace(slug) {
     try {
       const data = await getWasteWorkspace(slug);
       setState({ data, loading: false, error: false });
+      announceDirectionDataChanged();
     } catch {
       setState((current) => ({ ...current, loading: false, error: !current.data }));
     }

@@ -3,9 +3,12 @@
 import { useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { AlertTriangle } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
 import {
+  canSeeAlerts,
+  canSeeScreen,
   getDirectionModule,
   resolveDirectionRole,
   resolveDirectionScreen,
@@ -13,6 +16,7 @@ import {
 import { useCityEye } from '../app/CityEyeProvider';
 import { DemoRoleSelect, HeaderLogo, HeaderNavLink } from '../ui/HeaderParts';
 import { useDirections } from './useDirections';
+import { useOverdueCount } from './useOverdueCount';
 
 const MODULE_WORKSPACES = {
   waste_sites: dynamic(() => import('../waste/WasteWorkspace'), {
@@ -34,8 +38,21 @@ function roleStorageKey(slug) {
   return `cityeye_direction_role:${slug}`;
 }
 
-function DirectionHeader({ direction, directions, directionModule, screen, roleId, onRoleChange }) {
+function overdueLabel(count) {
+  return `Просрочено: ${count}`;
+}
+
+function DirectionHeader({
+  direction,
+  directions,
+  directionModule,
+  screen,
+  roleId,
+  demoRoleId,
+  onRoleChange,
+}) {
   const router = useRouter();
+  const overdue = useOverdueCount(direction.slug, canSeeAlerts(directionModule, roleId));
 
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-city-border bg-white px-3 py-2.5 sm:px-5">
@@ -59,6 +76,7 @@ function DirectionHeader({ direction, directions, directionModule, screen, roleI
         className="flex w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:w-auto"
       >
         {directionModule.screens.map((item, index) => {
+          if (!canSeeScreen(item, roleId)) return null;
           const active = item.id === screen?.id;
           return (
             <HeaderNavLink
@@ -72,8 +90,18 @@ function DirectionHeader({ direction, directions, directionModule, screen, roleI
         })}
       </nav>
 
+      {overdue > 0 && (
+        <Link
+          href={`/d/${direction.slug}/${directionModule.alerts.screen}`}
+          className="flex shrink-0 items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-[13px] font-medium text-rose-700 hover:bg-rose-100"
+        >
+          <AlertTriangle size={14} aria-hidden="true" />
+          {overdueLabel(overdue)}
+        </Link>
+      )}
+
       {DEMO_AUTH_ENABLED && (
-        <DemoRoleSelect value={roleId} onChange={onRoleChange} roles={directionModule.roles} />
+        <DemoRoleSelect value={demoRoleId} onChange={onRoleChange} roles={directionModule.roles} />
       )}
     </header>
   );
@@ -185,6 +213,7 @@ function DirectionBody({ direction, directions, screenId }) {
   const accountRole =
     user && !user.demo ? (directionModule.accountRoles?.[user.role] ?? 'resident') : 'resident';
   const roleId = DEMO_AUTH_ENABLED ? demoRoleId : accountRole;
+  const allowed = canSeeScreen(screen, roleId);
 
   return (
     <div className="flex min-h-screen flex-col bg-city-bg">
@@ -193,7 +222,8 @@ function DirectionBody({ direction, directions, screenId }) {
         directions={directions}
         directionModule={directionModule}
         screen={screen}
-        roleId={demoRoleId}
+        roleId={roleId}
+        demoRoleId={demoRoleId}
         onRoleChange={changeRole}
       />
       <main className="flex flex-1 flex-col">
@@ -202,13 +232,26 @@ function DirectionBody({ direction, directions, screenId }) {
             <BackToDirections />
           </CenteredMessage>
         )}
-        {screen?.ready && ModuleWorkspace && (
+        {screen && !allowed && (
+          <CenteredMessage
+            title="Экран недоступен"
+            text="Для этой роли он не показывается. Основные данные направления есть на карте."
+          >
+            <Link
+              href={`/d/${direction.slug}`}
+              className="mt-4 inline-block rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gov-700"
+            >
+              На карту
+            </Link>
+          </CenteredMessage>
+        )}
+        {allowed && screen?.ready && ModuleWorkspace && (
           <ModuleWorkspace direction={direction} screenId={screen.id} roleId={roleId} />
         )}
-        {screen?.id === 'map' && !screen.ready && (
+        {allowed && screen?.id === 'map' && !screen.ready && (
           <MapScreen direction={direction} directionModule={directionModule} />
         )}
-        {screen && !screen.ready && screen.id !== 'map' && (
+        {allowed && screen && !screen.ready && screen.id !== 'map' && (
           <CenteredMessage
             title={screen.label}
             text="Этот экран в подготовке и появится на следующих шагах."

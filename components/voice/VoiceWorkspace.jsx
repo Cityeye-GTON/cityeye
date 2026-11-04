@@ -11,6 +11,7 @@ import {
   resolveVoiceProblem,
 } from '../../lib/client/api';
 import { VoiceInput } from '../VoiceInput';
+import { announceDirectionDataChanged } from '../directions/useOverdueCount';
 import { describeGrowth } from '../../lib/voice/analytics';
 import { rowsToAppeals } from '../../lib/voice/importRows';
 import { parseCsv } from '../../lib/waste/importRows';
@@ -666,6 +667,7 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
     try {
       const overview = await getVoiceOverview(direction.slug, days);
       setState({ overview, error: false });
+      announceDirectionDataChanged();
     } catch {
       setState((current) => ({ ...current, error: !current.overview }));
     }
