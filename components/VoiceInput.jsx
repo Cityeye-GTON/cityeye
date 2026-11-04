@@ -1,5 +1,19 @@
 import { useState, useRef, useCallback } from 'react';
 import { transcribeAudio } from '../lib/client/api';
+import { recordingToWavBase64 } from '../lib/client/wav';
+
+const MAX_RECORDING_MS = 60_000;
+const RECORDER_TYPES = [
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/mp4',
+  'audio/ogg;codecs=opus',
+];
+
+function pickRecorderOptions() {
+  const mimeType = RECORDER_TYPES.find((type) => MediaRecorder.isTypeSupported(type));
+  return mimeType ? { mimeType } : {};
+}
 
 /**
  * VoiceInput — record voice and transcribe via Alem STT (Kazakh/Russian).
@@ -7,13 +21,16 @@ import { transcribeAudio } from '../lib/client/api';
 export function VoiceInput({ onTranscript, disabled = false }) {
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState(null);
+  const stopTimerRef = useRef(null);
   const mediaRecorderRef = useRef(null);
   const chunksRef = useRef([]);
 
   const startRecording = useCallback(async () => {
+    setError(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm' });
+      const mediaRecorder = new MediaRecorder(stream, pickRecorderOptions());
       mediaRecorderRef.current = mediaRecorder;
       chunksRef.current = [];
 
@@ -23,18 +40,19 @@ export function VoiceInput({ onTranscript, disabled = false }) {
 
       mediaRecorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        clearTimeout(stopTimerRef.current);
+        setRecording(false);
+        const blob = new Blob(chunksRef.current, { type: mediaRecorder.mimeType });
 
         setProcessing(true);
         try {
-          const buffer = await blob.arrayBuffer();
-          const base64 = btoa(
-            new Uint8Array(buffer).reduce((data, byte) => data + String.fromCharCode(byte), ''),
-          );
-          const { text } = await transcribeAudio(base64, 'recording.webm');
-          if (text && onTranscript) onTranscript(text);
+          const base64 = await recordingToWavBase64(blob);
+          const { text } = await transcribeAudio(base64, 'recording.wav');
+          if (text?.trim()) onTranscript?.(text.trim());
+          else setError('Не удалось разобрать речь. Попробуйте ещё раз или напишите текстом.');
         } catch (err) {
           console.error('Transcription failed:', err);
+          setError('Не удалось распознать голос. Напишите, пожалуйста, текстом.');
         } finally {
           setProcessing(false);
         }
@@ -42,8 +60,12 @@ export function VoiceInput({ onTranscript, disabled = false }) {
 
       mediaRecorder.start();
       setRecording(true);
+      stopTimerRef.current = setTimeout(() => {
+        if (mediaRecorder.state === 'recording') mediaRecorder.stop();
+      }, MAX_RECORDING_MS);
     } catch (err) {
       console.error('Microphone access denied:', err);
+      setError('Нет доступа к микрофону.');
     }
   }, [onTranscript]);
 
@@ -79,14 +101,21 @@ export function VoiceInput({ onTranscript, disabled = false }) {
   }
 
   return (
-    <button
-      type="button"
-      onClick={startRecording}
-      disabled={isDisabled}
-      title="Голосовой ввод (KZ/RU)"
-      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border-[1.5px] border-indigo-200 bg-indigo-50 text-indigo-500 text-[13px] font-semibold hover:bg-indigo-100 transition disabled:opacity-50 disabled:cursor-not-allowed"
-    >
-      &#127908; Голос (KZ/RU)
-    </button>
+    <span className="inline-flex flex-col items-end gap-1">
+      <button
+        type="button"
+        onClick={startRecording}
+        disabled={isDisabled}
+        title="Голосовой ввод (KZ/RU)"
+        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] border-[1.5px] border-indigo-200 bg-indigo-50 text-indigo-500 text-[13px] font-semibold hover:bg-indigo-100 transition disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        &#127908; Голос (KZ/RU)
+      </button>
+      {error && (
+        <span role="alert" className="text-[12px] text-rose-700">
+          {error}
+        </span>
+      )}
+    </span>
   );
 }

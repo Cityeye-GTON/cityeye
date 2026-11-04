@@ -18,10 +18,11 @@ const MODULE_WORKSPACES = {
     ssr: false,
     loading: () => <div className="flex-1 animate-pulse bg-city-surface2" />,
   }),
+  district_voice: dynamic(() => import('../voice/VoiceWorkspace'), {
+    ssr: false,
+    loading: () => <div className="flex-1 animate-pulse bg-city-surface2" />,
+  }),
 };
-
-// Accounts act by their profile; only the demo picks a role by hand.
-const ACCOUNT_ROLES = { government: 'inspector', business: 'carrier' };
 
 const YandexMap = dynamic(() => import('../YandexMap'), {
   ssr: false,
@@ -200,7 +201,8 @@ function DirectionBody({ direction, directions, screenId }) {
     setDemoRoleId(nextRoleId);
   }
 
-  const accountRole = user && !user.demo ? (ACCOUNT_ROLES[user.role] ?? 'resident') : 'resident';
+  const accountRole =
+    user && !user.demo ? (directionModule.accountRoles?.[user.role] ?? 'resident') : 'resident';
   const roleId = DEMO_AUTH_ENABLED ? demoRoleId : accountRole;
 
   return (

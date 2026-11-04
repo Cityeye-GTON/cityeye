@@ -1,0 +1,720 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { AlertTriangle, CheckCircle2 } from 'lucide-react';
+import {
+  createVoiceAppeal,
+  getVoiceAppeals,
+  getVoiceOverview,
+  importVoiceAppeals,
+  resolveVoiceProblem,
+} from '../../lib/client/api';
+import { VoiceInput } from '../VoiceInput';
+import { describeGrowth } from '../../lib/voice/analytics';
+import { rowsToAppeals } from '../../lib/voice/importRows';
+import { parseCsv } from '../../lib/waste/importRows';
+import { buildVoiceDeepLink } from '../../lib/telegram/deepLink';
+
+const VoiceMap = dynamic(() => import('./VoiceMap'), {
+  ssr: false,
+  loading: () => <div className="h-full w-full bg-city-surface2" />,
+});
+
+const STAFF_ROLES = ['operator', 'service', 'akimat'];
+const RESOLVING_ROLES = ['service', 'akimat'];
+const PERIOD_OPTIONS = [7, 30, 90];
+const DEFAULT_DAYS = 30;
+const SOURCE_LABELS = { manual: 'Вручную', voice: 'Голос', csv: 'Импорт', telegram: 'Telegram' };
+
+function formatDate(value) {
+  return new Date(value).toLocaleDateString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+function formatDateTime(value) {
+  return new Date(value).toLocaleString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+function ErrorText({ children }) {
+  if (!children) return null;
+  return (
+    <p role="alert" className="mt-2 text-[13px] text-rose-700">
+      {children}
+    </p>
+  );
+}
+
+function ProblemStatus({ problem }) {
+  if (problem.status === 'resolved') {
+    return (
+      <span className="flex items-center gap-1 text-[13px] font-medium text-emerald-700">
+        <CheckCircle2 size={14} aria-hidden="true" />
+        Закрыта {formatDate(problem.resolved_at)}
+      </span>
+    );
+  }
+  const { overdue } = problem;
+  return (
+    <span
+      className={`flex items-center gap-1 text-[13px] font-medium ${overdue ? 'text-rose-700' : 'text-city-text'}`}
+    >
+      {overdue && <AlertTriangle size={14} aria-hidden="true" />}
+      {overdue ? 'Срок прошёл' : 'Срок'}: {formatDate(problem.due_at)}
+    </span>
+  );
+}
+
+function ResolveForm({ problem, roleId, onDone }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function resolve() {
+    setBusy(true);
+    setError(null);
+    try {
+      await resolveVoiceProblem(problem.id, note, roleId);
+      await onDone();
+    } catch (resolveError) {
+      setError(resolveError.message || 'Не удалось закрыть');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-3">
+      <label className="block text-[13px] text-city-muted">
+        Что сделано (будет видно публично, без имён и адресов)
+        <textarea
+          rows={2}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          className="mt-1 w-full rounded-lg border border-city-border p-2 text-[13px] text-city-text"
+        />
+      </label>
+      <button
+        type="button"
+        disabled={busy || !note.trim()}
+        onClick={resolve}
+        className="mt-1 min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+      >
+        Закрыть проблему
+      </button>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
+
+function ProblemCard({ problem, roleId, onDone }) {
+  return (
+    <article className="rounded-xl border border-city-border bg-white p-4">
+      <h3 className="text-[15px] font-semibold text-city-text">{problem.topicName}</h3>
+      <div className="mt-0.5 text-[13px] text-city-muted">
+        {problem.districtName ?? 'Район не определён'} · обращений: {problem.appeal_count}
+      </div>
+      <div className="mt-1 text-[13px] text-city-text">Ответственный: {problem.serviceName}</div>
+      <div className="mt-1">
+        <ProblemStatus problem={problem} />
+      </div>
+      {problem.resolution_note && (
+        <p className="mt-2 rounded-lg bg-city-surface2 px-3 py-2 text-[13px] text-city-text">
+          {problem.resolution_note}
+        </p>
+      )}
+      {problem.status === 'open' && RESOLVING_ROLES.includes(roleId) && (
+        <ResolveForm problem={problem} roleId={roleId} onDone={onDone} />
+      )}
+    </article>
+  );
+}
+
+function MapScreen({ direction, overview, roleId, refresh }) {
+  const [selectedId, setSelectedId] = useState(null);
+  const open = overview.problems.filter((problem) => problem.status === 'open');
+  const selected = overview.problems.find((problem) => problem.id === selectedId);
+  const shown = selected ? [selected] : open;
+
+  return (
+    <div className="flex flex-1 flex-col lg:flex-row">
+      <div className="relative min-h-[420px] flex-1 overflow-hidden">
+        <div className="absolute inset-0">
+          <VoiceMap
+            center={[direction.map_lat, direction.map_lng]}
+            zoom={direction.map_zoom}
+            problems={overview.problems}
+            cells={overview.cells}
+            onSelect={setSelectedId}
+          />
+        </div>
+        <ul className="absolute left-14 top-3 flex flex-col gap-1 rounded-lg border border-city-border bg-white/95 px-3 py-2 text-[12px] text-city-text shadow-sm">
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-red-600" />
+            Системная проблема
+          </li>
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-slate-400" />
+            Закрытая проблема
+          </li>
+          <li className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-slate-700/40" />
+            Несколько обращений рядом
+          </li>
+        </ul>
+      </div>
+      <aside className="w-full shrink-0 overflow-y-auto border-t border-city-border bg-white p-4 lg:max-h-[calc(100vh-56px)] lg:w-[360px] lg:border-l lg:border-t-0">
+        <h2 className="text-[14px] font-semibold text-city-text">
+          {selected ? 'Выбранная проблема' : `Открытые системные проблемы: ${open.length}`}
+        </h2>
+        {selected && (
+          <button
+            type="button"
+            onClick={() => setSelectedId(null)}
+            className="mt-1 text-[13px] text-city-muted underline underline-offset-2"
+          >
+            Показать все
+          </button>
+        )}
+        <div className="mt-3 flex flex-col gap-3">
+          {shown.length === 0 ? (
+            <p className="text-[14px] text-city-muted">
+              Пока нет. Проблема становится системной, когда рядом накапливается{' '}
+              {overview.settings.systemic_min_reports} обращений по одной теме за{' '}
+              {overview.settings.systemic_window_days} дней.
+            </p>
+          ) : (
+            shown.map((problem) => (
+              <ProblemCard key={problem.id} problem={problem} roleId={roleId} onDone={refresh} />
+            ))
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function AppealForm({ direction, overview, roleId, onDone }) {
+  const [topicId, setTopicId] = useState('');
+  const [address, setAddress] = useState('');
+  const [body, setBody] = useState('');
+  const [point, setPoint] = useState(null);
+  const [usedVoice, setUsedVoice] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      const response = await createVoiceAppeal(
+        direction.slug,
+        {
+          source: usedVoice ? 'voice' : 'manual',
+          appeal: { topic_id: topicId, address, body, lat: point?.lat, lng: point?.lng },
+        },
+        roleId,
+      );
+      setResult(response);
+      setAddress('');
+      setBody('');
+      setPoint(null);
+      setUsedVoice(false);
+    } catch (submitError) {
+      setError(submitError.message || 'Не удалось сохранить');
+      return;
+    } finally {
+      setBusy(false);
+    }
+    // Saved. Refreshing the lists is separate, so the form is ready right away.
+    onDone();
+  }
+
+  return (
+    <form onSubmit={submit} className="rounded-xl border border-city-border bg-white p-4">
+      <h2 className="text-[14px] font-semibold text-city-text">Новое обращение</h2>
+      <label className="mt-3 block text-[13px] text-city-muted">
+        Тема
+        <select
+          required
+          value={topicId}
+          onChange={(event) => setTopicId(event.target.value)}
+          className="mt-1 w-full rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text"
+        >
+          <option value="">Выберите тему</option>
+          {overview.topics.map((topic) => (
+            <option key={topic.id} value={topic.id}>
+              {topic.name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="mt-3 block text-[13px] text-city-muted">
+        Адрес
+        <input
+          value={address}
+          onChange={(event) => setAddress(event.target.value)}
+          placeholder="Семей, ул. Абая"
+          className="mt-1 w-full rounded-lg border border-city-border p-2 text-[14px] text-city-text"
+        />
+      </label>
+      <div className="mt-3 text-[13px] text-city-muted">
+        Точка на карте{' '}
+        {point ? `выбрана: ${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}` : '(нажмите на карту)'}
+      </div>
+      <div className="mt-1 h-[240px] overflow-hidden rounded-lg border border-city-border">
+        <VoiceMap
+          center={[direction.map_lat, direction.map_lng]}
+          zoom={direction.map_zoom}
+          picked={point}
+          onPick={setPoint}
+        />
+      </div>
+      <p className="mt-1 text-[12px] text-city-muted">
+        По точке определяется район и работает правило системной проблемы. По одному адресу
+        определяется только район.
+      </p>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <label htmlFor="appeal-body" className="text-[13px] text-city-muted">
+          Описание
+        </label>
+        <VoiceInput
+          onTranscript={(text) => {
+            setBody((previous) => (previous ? `${previous} ${text}` : text));
+            setUsedVoice(true);
+          }}
+        />
+      </div>
+      <textarea
+        id="appeal-body"
+        rows={3}
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+        className="mt-1 w-full rounded-lg border border-city-border p-2 text-[14px] text-city-text"
+      />
+      <p className="mt-1 text-[12px] text-city-muted">
+        Имя и телефон не вносите. Номера телефонов, email и ИИН удаляются автоматически.
+      </p>
+      <button
+        type="submit"
+        disabled={busy || !topicId}
+        className="mt-3 min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+      >
+        {busy ? 'Сохраняем…' : 'Сохранить обращение'}
+      </button>
+      <ErrorText>{error}</ErrorText>
+      {result && (
+        <p role="status" className="mt-2 text-[13px] text-emerald-700">
+          Обращение сохранено. Район: {result.district ?? 'не определён'}.
+          {result.problem_created ? ' Появилась новая системная проблема.' : ''}
+          {!result.problem_created && result.problem_id ? ' Добавлено к системной проблеме.' : ''}
+        </p>
+      )}
+    </form>
+  );
+}
+
+function ImportPanel({ direction, overview, roleId, onDone }) {
+  const inputRef = useRef(null);
+  const [parsed, setParsed] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [result, setResult] = useState(null);
+
+  async function readFile(file) {
+    setParsed(null);
+    setResult(null);
+    setError(null);
+    if (!file) return;
+    try {
+      setParsed(rowsToAppeals(parseCsv(await file.text()), overview.topics));
+    } catch {
+      setError('Не удалось прочитать файл.');
+    }
+  }
+
+  async function runImport() {
+    setBusy(true);
+    setError(null);
+    try {
+      setResult(await importVoiceAppeals(direction.slug, parsed.appeals, roleId));
+      setParsed(null);
+      if (inputRef.current) inputRef.current.value = '';
+    } catch (importError) {
+      setError(importError.message || 'Не удалось импортировать');
+      return;
+    } finally {
+      setBusy(false);
+    }
+    onDone();
+  }
+
+  return (
+    <section className="rounded-xl border border-city-border bg-white p-4">
+      <h2 className="text-[14px] font-semibold text-city-text">Импорт CSV</h2>
+      <p className="mt-1 text-[13px] text-city-muted">
+        Колонки: тема, адрес, широта, долгота, текст, дата. Другие колонки, например имя и телефон,
+        не читаются.
+      </p>
+      <input
+        ref={inputRef}
+        type="file"
+        aria-label="CSV-файл с обращениями"
+        accept=".csv"
+        onChange={(event) => readFile(event.target.files?.[0])}
+        className="mt-3 block w-full max-w-full text-[13px]"
+      />
+      {parsed && (
+        <div className="mt-3 text-[13px]">
+          <div className="text-city-text">Готово к импорту: {parsed.appeals.length}</div>
+          {parsed.errors.length > 0 && (
+            <ul className="mt-1 list-inside list-disc text-rose-700">
+              {parsed.errors.slice(0, 10).map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+              {parsed.errors.length > 10 && <li>и ещё {parsed.errors.length - 10}</li>}
+            </ul>
+          )}
+          {parsed.appeals.length > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={runImport}
+              className="mt-2 min-h-11 rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-50"
+            >
+              {busy ? 'Импортируем…' : `Импортировать (${parsed.appeals.length})`}
+            </button>
+          )}
+        </div>
+      )}
+      <ErrorText>{error}</ErrorText>
+      {result && (
+        <p role="status" className="mt-2 text-[13px] text-emerald-700">
+          Добавлено: {result.inserted}. Новых системных проблем: {result.problems}.
+          {result.failed > 0 ? ` Не добавлено: ${result.failed}.` : ''}
+        </p>
+      )}
+    </section>
+  );
+}
+
+function AppealsScreen({ direction, overview, roleId, refresh }) {
+  const [appeals, setAppeals] = useState(null);
+  const [denied, setDenied] = useState(false);
+  const isStaff = STAFF_ROLES.includes(roleId);
+
+  const load = useCallback(async () => {
+    try {
+      const items = await getVoiceAppeals(direction.slug, roleId);
+      setAppeals(items);
+    } catch {
+      setDenied(true);
+    }
+  }, [direction.slug, roleId]);
+
+  useEffect(() => {
+    if (!isStaff) return;
+    // Runs when the role changes; `load` updates state after the network call.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+  }, [isStaff, load]);
+
+  const names = useMemo(
+    () => ({
+      topic: new Map(overview.topics.map((item) => [item.id, item.name])),
+      district: new Map(overview.districts.map((item) => [item.id, item.name])),
+    }),
+    [overview.topics, overview.districts],
+  );
+
+  async function afterChange() {
+    await Promise.all([load(), refresh()]);
+  }
+
+  if (!isStaff || denied) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-8 text-center text-[14px] text-city-muted">
+        Обращения доступны только сотрудникам. Общая картина — на экранах «Карта» и «Темы и районы».
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+      <h1 className="text-[20px] font-bold text-city-text">Обращения</h1>
+      <AppealForm direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
+      <ImportPanel direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
+      {overview.telegramBotUsername && (
+        <section className="rounded-xl border border-city-border bg-white p-4">
+          <h2 className="text-[14px] font-semibold text-city-text">Ссылка для жителей</h2>
+          <p className="mt-1 text-[13px] text-city-muted">
+            По ней житель отправляет обращение в Telegram, текстом или голосом.
+          </p>
+          <a
+            href={buildVoiceDeepLink(overview.telegramBotUsername, direction.slug)}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-2 block break-all text-[13px] text-city-text underline underline-offset-2"
+          >
+            {buildVoiceDeepLink(overview.telegramBotUsername, direction.slug)}
+          </a>
+        </section>
+      )}
+      <section className="rounded-xl border border-city-border bg-white p-4">
+        <h2 className="text-[14px] font-semibold text-city-text">Все обращения</h2>
+        {!appeals ? (
+          <div className="mt-3 h-20 animate-pulse rounded-lg bg-city-surface2" aria-busy="true" />
+        ) : appeals.length === 0 ? (
+          <p className="mt-2 text-[14px] text-city-muted">Обращений пока нет.</p>
+        ) : (
+          <ul className="mt-2">
+            {appeals.map((appeal) => (
+              <li key={appeal.id} className="border-t border-city-border py-2.5 first:border-t-0">
+                <div className="text-[14px] font-medium text-city-text">
+                  {names.topic.get(appeal.topic_id) ?? '—'}
+                </div>
+                <div className="text-[12px] text-city-muted">
+                  {formatDateTime(appeal.created_at)} · {SOURCE_LABELS[appeal.source]} ·{' '}
+                  {names.district.get(appeal.district_id) ?? 'район не определён'}
+                  {appeal.problem_id ? ' · в системной проблеме' : ''}
+                </div>
+                {appeal.address && (
+                  <div className="mt-0.5 text-[13px] text-city-text">{appeal.address}</div>
+                )}
+                {appeal.body && (
+                  <div className="mt-0.5 text-[13px] text-city-muted">{appeal.body}</div>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function CountBars({ rows, valueKey }) {
+  const max = Math.max(1, ...rows.map((row) => row[valueKey]));
+  return (
+    <ul className="mt-3 flex flex-col gap-1.5">
+      {rows.map((row) => (
+        <li
+          key={row.id}
+          className="grid grid-cols-[minmax(0,160px)_1fr_32px] items-center gap-2 text-[13px]"
+        >
+          <span className="truncate text-city-muted" title={row.name}>
+            {row.name}
+          </span>
+          <span className="h-3 overflow-hidden rounded-sm bg-city-surface2">
+            {row[valueKey] > 0 && (
+              <span
+                className="block h-full rounded-r bg-slate-700"
+                style={{ width: `${(row[valueKey] / max) * 100}%` }}
+              />
+            )}
+          </span>
+          <span className="text-right font-medium text-city-text">{row[valueKey]}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
+  const { analytics, problems } = overview;
+  const open = problems.filter((problem) => problem.status === 'open');
+  const closed = problems.filter((problem) => problem.status !== 'open');
+
+  return (
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[20px] font-bold text-city-text">Темы и районы</h1>
+        <div role="group" aria-label="Период" className="flex gap-1">
+          {PERIOD_OPTIONS.map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={days === option}
+              onClick={() => setDays(option)}
+              className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${
+                days === option
+                  ? 'bg-slate-900 text-white'
+                  : 'border border-city-border bg-white text-city-muted hover:text-city-text'
+              }`}
+            >
+              {option} дней
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-xl border border-city-border bg-white p-4">
+          <div className="text-[13px] text-city-muted">Обращений за период</div>
+          <div className="mt-1 text-[28px] font-bold text-city-text">{analytics.total}</div>
+        </div>
+        <div className="rounded-xl border border-city-border bg-white p-4">
+          <div className="text-[13px] text-city-muted">Открытых системных проблем</div>
+          <div className="mt-1 text-[28px] font-bold text-city-text">{open.length}</div>
+        </div>
+      </div>
+
+      <section className="rounded-xl border border-city-border bg-white p-4">
+        <h2 className="text-[14px] font-semibold text-city-text">Темы</h2>
+        <p className="mt-0.5 text-[12px] text-city-muted">
+          Рост: сравнение с предыдущими {days} днями.
+        </p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[420px] text-left text-[13px]">
+            <thead className="text-city-muted">
+              <tr>
+                <th scope="col" className="py-1.5 pr-3 font-medium">
+                  Тема
+                </th>
+                <th scope="col" className="px-3 py-1.5 text-right font-medium">
+                  Обращений
+                </th>
+                <th scope="col" className="px-3 py-1.5 text-right font-medium">
+                  Раньше
+                </th>
+                <th scope="col" className="py-1.5 pl-3 text-right font-medium">
+                  Рост
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {analytics.topics.map((topic) => (
+                <tr key={topic.id} className="border-t border-city-border text-city-text">
+                  <td className="py-1.5 pr-3">{topic.name}</td>
+                  <td className="px-3 py-1.5 text-right">{topic.current}</td>
+                  <td className="px-3 py-1.5 text-right text-city-muted">{topic.previous}</td>
+                  <td className="py-1.5 pl-3 text-right">{describeGrowth(topic)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-city-border bg-white p-4">
+        <h2 className="text-[14px] font-semibold text-city-text">Районы</h2>
+        <CountBars rows={analytics.districts} valueKey="count" />
+        {analytics.unknownDistrict > 0 && (
+          <p className="mt-2 text-[12px] text-city-muted">
+            Без района: {analytics.unknownDistrict}
+          </p>
+        )}
+      </section>
+
+      <section>
+        <h2 className="text-[14px] font-semibold text-city-text">Системные проблемы</h2>
+        <p className="mt-0.5 text-[12px] text-city-muted">
+          По правилу: от {overview.settings.systemic_min_reports} обращений одной темы в радиусе{' '}
+          {overview.settings.systemic_radius_m} м за {overview.settings.systemic_window_days} дней.
+        </p>
+        <div className="mt-3 flex flex-col gap-3">
+          {open.length + closed.length === 0 && (
+            <p className="text-[14px] text-city-muted">Пока нет.</p>
+          )}
+          {[...open, ...closed].map((problem) => (
+            <ProblemCard key={problem.id} problem={problem} roleId={roleId} onDone={refresh} />
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function LogScreen({ overview }) {
+  return (
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
+      <h1 className="text-[20px] font-bold text-city-text">Журнал</h1>
+      {overview.log.length === 0 ? (
+        <p className="text-[14px] text-city-muted">Записей пока нет.</p>
+      ) : (
+        <ul className="overflow-hidden rounded-xl border border-city-border bg-white">
+          {overview.log.map((entry) => (
+            <li key={entry.id} className="border-t border-city-border px-4 py-3 first:border-t-0">
+              <div className="text-[14px] text-city-text">{entry.summary}</div>
+              <div className="mt-0.5 text-[12px] text-city-muted">
+                {formatDateTime(entry.created_at)} ·{' '}
+                {entry.is_automatic ? 'Автоматически, по правилу' : 'Сотрудник'}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default function VoiceWorkspace({ direction, screenId, roleId }) {
+  const [days, setDays] = useState(DEFAULT_DAYS);
+  const [state, setState] = useState({ overview: null, error: false });
+
+  const refresh = useCallback(async () => {
+    try {
+      const overview = await getVoiceOverview(direction.slug, days);
+      setState({ overview, error: false });
+    } catch {
+      setState((current) => ({ ...current, error: !current.overview }));
+    }
+  }, [direction.slug, days]);
+
+  useEffect(() => {
+    // Runs when the period changes; `refresh` updates state after the network call.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    refresh();
+  }, [refresh]);
+
+  const overview = useMemo(() => {
+    if (!state.overview) return null;
+    const names = (rows) => new Map(rows.map((row) => [row.id, row.name]));
+    const topics = names(state.overview.topics);
+    const services = names(state.overview.services);
+    const districts = names(state.overview.districts);
+    return {
+      ...state.overview,
+      problems: state.overview.problems.map((problem) => ({
+        ...problem,
+        topicName: topics.get(problem.topic_id),
+        serviceName: services.get(problem.service_id),
+        districtName: districts.get(problem.district_id),
+      })),
+    };
+  }, [state.overview]);
+
+  if (state.error) {
+    return (
+      <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
+        <p className="text-[14px] text-city-text">Не удалось загрузить данные направления.</p>
+        <button
+          type="button"
+          onClick={refresh}
+          className="min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px]"
+        >
+          Повторить
+        </button>
+      </div>
+    );
+  }
+  if (!overview) {
+    return <div className="flex-1 animate-pulse bg-city-surface2" aria-busy="true" />;
+  }
+
+  const props = { direction, overview, roleId, refresh };
+  if (screenId === 'appeals') return <AppealsScreen {...props} />;
+  if (screenId === 'topics') return <TopicsScreen {...props} days={days} setDays={setDays} />;
+  if (screenId === 'log') return <LogScreen {...props} />;
+  return <MapScreen {...props} />;
+}

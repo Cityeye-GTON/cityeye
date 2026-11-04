@@ -1,0 +1,266 @@
+#!/usr/bin/env node
+/** Tests for "Голос района": privacy, analytics, import, bot, audio. Run: node scripts/testVoice.mjs */
+import { encodeWav } from '../lib/client/wav.js';
+import { handleTelegramUpdate } from '../lib/telegram/bot.js';
+import { buildVoiceDeepLink, parseVoicePayload } from '../lib/telegram/deepLink.js';
+import {
+  buildPublicCells,
+  buildVoiceAnalytics,
+  describeGrowth,
+  publicProblemCenter,
+} from '../lib/voice/analytics.js';
+import { rowsToAppeals } from '../lib/voice/importRows.js';
+import { scrubPersonalData } from '../lib/voice/privacy.js';
+
+let failed = 0;
+function assert(cond, label) {
+  console.log(`  ${cond ? '✓' : '✗'} ${label}`);
+  if (!cond) failed += 1;
+}
+
+console.log('personal data');
+assert(!/7701/.test(scrubPersonalData('Звоните +7 701 123-45-67 вечером')), 'phone with spaces');
+assert(!/87011234567/.test(scrubPersonalData('тел 87011234567')), 'phone without spaces');
+assert(!/a@b\.kz/.test(scrubPersonalData('почта a@b.kz')), 'email');
+assert(scrubPersonalData('ИИН 900101300123').includes('[ИИН]'), '12-digit id');
+assert(
+  scrubPersonalData('дом 15, кв. 3, с 2024 года') === 'дом 15, кв. 3, с 2024 года',
+  'short numbers stay',
+);
+assert(scrubPersonalData(null) === null, 'null is fine');
+
+console.log('public map');
+const near = (lat, lng) => ({ lat, lng });
+const cells = buildPublicCells([
+  near(50.4111, 80.2271),
+  near(50.4112, 80.2272),
+  near(50.5, 80.5),
+  near(null, null),
+]);
+assert(cells.length === 1, 'a lone appeal is hidden; no-point appeals are skipped');
+assert(cells[0].count === 2, 'neighbours are grouped');
+assert(
+  cells[0].lat !== 50.4111 && (cells[0].lat * 1000) % 5 < 0.001,
+  'position is rounded to the grid',
+);
+const center = publicProblemCenter({ center_lat: 50.41137, center_lng: 80.22789 });
+assert(center.lat !== 50.41137 && center.lng !== 80.22789, 'problem center is rounded');
+
+console.log('growth');
+const NOW = Date.parse('2026-11-05T12:00:00Z');
+const daysAgo = (d) => new Date(NOW - d * 86_400_000).toISOString();
+const topics = [
+  { id: 't1', name: 'Вода' },
+  { id: 't2', name: 'Дороги' },
+  { id: 't3', name: 'Свет' },
+];
+const districts = [{ id: 'd1', name: 'Семей' }];
+const a = (topic_id, d, district_id = 'd1') => ({ topic_id, district_id, created_at: daysAgo(d) });
+const stats = buildVoiceAnalytics({
+  appeals: [
+    a('t1', 1),
+    a('t1', 2),
+    a('t1', 3),
+    a('t1', 10),
+    a('t1', 12),
+    a('t2', 8),
+    a('t3', 1, null),
+    a('t1', 30),
+  ],
+  topics,
+  districts,
+  days: 7,
+  now: NOW,
+});
+const topic = (id) => stats.topics.find((row) => row.id === id);
+assert(stats.total === 4, 'only the period counts');
+assert(
+  topic('t1').current === 3 && topic('t1').previous === 2 && topic('t1').growth === 50,
+  '+50%',
+);
+assert(topic('t2').current === 0 && describeGrowth(topic('t2')) === '-100%', 'decline');
+assert(describeGrowth(topic('t3')) === 'новая', 'nothing before is "new", not infinity');
+assert(describeGrowth({ current: 0, previous: 0, growth: null }) === '—', 'no data');
+assert(stats.topics[0].id === 't1', 'largest first');
+assert(stats.districts[0].count === 3 && stats.unknownDistrict === 1, 'by district, unknown apart');
+
+console.log('import');
+const topicList = [{ id: 't1', name: 'Вода и канализация' }];
+const parsed = rowsToAppeals(
+  [
+    ['Тема', 'Адрес', 'Широта', 'Долгота', 'Текст', 'Дата', 'ФИО', 'Телефон'],
+    [
+      'вода и канализация',
+      'Семей',
+      '50,41',
+      '80,22',
+      'нет воды',
+      '05.11.2026',
+      'Иванов',
+      '87011234567',
+    ],
+    ['Вода и канализация', 'Семей', '', '', '', '', 'Иванов', ''],
+    ['Космос', 'Семей', '', '', '', '', '', ''],
+    ['Вода и канализация', '', '', '', '', '', '', ''],
+    ['Вода и канализация', 'x', '200', '80', '', '', '', ''],
+    ['Вода и канализация', 'x', '', '', '', 'вчера', '', ''],
+  ],
+  topicList,
+);
+assert(parsed.appeals.length === 2, 'valid rows pass');
+assert(parsed.errors.length === 4, 'bad rows are reported');
+assert(parsed.appeals[0].lat === 50.41, 'decimal comma');
+assert(parsed.appeals[0].created_at.startsWith('2026-11-05'), 'ru date');
+assert(!JSON.stringify(parsed.appeals).includes('Иванов'), 'name column is never read');
+assert(!JSON.stringify(parsed.appeals).includes('8701'), 'phone column is never read');
+assert(
+  rowsToAppeals([['адрес']], topicList).errors.length === 1,
+  'missing topic column is explained',
+);
+
+console.log('deep link');
+assert(buildVoiceDeepLink('b', 'voice-abai') === 'https://t.me/b?start=voice_voice-abai', 'builds');
+assert(parseVoicePayload('voice_voice-abai') === 'voice-abai', 'parses');
+assert(parseVoicePayload('voice_../x') === null, 'rejects junk');
+
+console.log('bot conversation');
+const CHAT = 7;
+const T0 = Date.parse('2026-11-05T10:00:00Z');
+function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
+  const sent = [];
+  const state = { session: null, submitted: [], clock: T0 };
+  const tg = {
+    sendMessage: async (chatId, text, extra) => sent.push({ text, extra }),
+    answerCallback: async () => {},
+    downloadFile: async () => ({ bytes: new ArrayBuffer(1), contentType: 'audio/ogg' }),
+  };
+  const store = {
+    getVoiceTopics: async (slug) => (slug === 'voice-abai' ? [{ id: 'tid', name: 'Вода' }] : []),
+    isVoiceTopic: async (slug, id) => slug === 'voice-abai' && id === 'tid',
+    getSession: async () => state.session,
+    saveSession: async (_c, fields) => (state.session = { ...state.session, ...fields }),
+    getSite: async () => null,
+    transcribe: async () => {
+      if (sttFails) throw new Error('stt down');
+      return transcript;
+    },
+    submitAppeal: async (session, body) => {
+      state.submitted.push({ ...session, body });
+      return { district: 'город Семей' };
+    },
+  };
+  return {
+    state,
+    sent,
+    last: () => sent.at(-1),
+    send: (update) => handleTelegramUpdate(update, { tg, store, now: () => state.clock }),
+  };
+}
+const chat = { id: CHAT, type: 'private' };
+const msg = (fields) => ({ message: { chat, ...fields } });
+const press = (data) => ({ callback_query: { id: 'q', data, message: { chat } } });
+const toDetails = async (b) => {
+  await b.send(msg({ text: '/start voice_voice-abai' }));
+  await b.send(press('vt:tid'));
+  await b.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
+};
+
+{
+  const b = setup();
+  await b.send(msg({ text: '/start voice_voice-abai' }));
+  assert(
+    b.last().extra.reply_markup.inline_keyboard[0][0].callback_data === 'vt:tid',
+    'offers topics',
+  );
+  assert(
+    b
+      .last()
+      .extra.reply_markup.inline_keyboard.flat()
+      .every((k) => k.callback_data.length <= 64),
+    'buttons fit the limit',
+  );
+  await b.send(press('vt:tid'));
+  assert(b.last().extra.reply_markup.keyboard[0][0].request_location === true, 'asks for location');
+  await b.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
+  assert(
+    b.last().text.includes('Имя и телефон указывать не нужно'),
+    'asks for details, warns about personal data',
+  );
+  assert(b.state.submitted.length === 0, 'nothing saved yet');
+  await b.send(msg({ voice: { file_id: 'v', duration: 5 } }));
+  const saved = b.state.submitted[0];
+  assert(
+    saved?.body === 'су жоқ' && saved.voice_lat === 50.41 && saved.voice_topic_id === 'tid',
+    'voice saved as text with the point',
+  );
+  assert(b.last().text.includes('город Семей'), 'tells the district');
+  assert(b.last().extra.reply_markup.remove_keyboard === true, 'removes the location keyboard');
+  assert(b.state.session.voice_step === null, 'conversation ends');
+}
+{
+  const b = setup();
+  await b.send(msg({ text: '/start voice_voice-abai' }));
+  await b.send(press('vt:tid'));
+  await b.send(msg({ text: 'Семей, ул. Абая' }));
+  await b.send(press('vs:skip'));
+  assert(
+    b.state.submitted[0].voice_address === 'Семей, ул. Абая' && b.state.submitted[0].body === null,
+    'address and no description',
+  );
+}
+{
+  const b = setup({ sttFails: true });
+  await toDetails(b);
+  await b.send(msg({ voice: { file_id: 'v', duration: 5 } }));
+  assert(
+    b.state.submitted.length === 0 && b.last().text.includes('текстом'),
+    'failed recognition asks for text, keeps the conversation',
+  );
+  await b.send(msg({ text: 'нет воды' }));
+  assert(b.state.submitted[0]?.body === 'нет воды', 'text then works');
+}
+{
+  const b = setup({ transcript: '   ' });
+  await toDetails(b);
+  await b.send(msg({ voice: { file_id: 'v', duration: 5 } }));
+  assert(b.state.submitted.length === 0, 'empty recognition is not saved');
+  await b.send(msg({ voice: { file_id: 'v', duration: 500 } }));
+  assert(b.last().text.includes('длинное'), 'long voice is refused');
+}
+{
+  const b = setup();
+  await b.send(press('vt:tid'));
+  assert(b.last().text.includes('ссылку'), 'button without a conversation');
+  await b.send(msg({ text: '/start voice_voice-abai' }));
+  await b.send(press('vt:forged'));
+  assert(b.state.session.voice_step === 'topic', 'forged topic is refused');
+  await b.send(msg({ text: '/start voice_nope' }));
+  assert(b.last().text.includes('не найдено'), 'unknown direction');
+}
+{
+  const b = setup();
+  await toDetails(b);
+  await b.send(msg({ text: 'первое' }));
+  await toDetails(b);
+  await b.send(msg({ text: 'второе' }));
+  assert(b.state.submitted.length === 1, 'second appeal within 30 s is refused');
+  b.state.clock += 31_000;
+  await b.send(msg({ text: 'второе' }));
+  assert(b.state.submitted.length === 2, 'allowed after the interval');
+}
+
+console.log('wav');
+const wav = new DataView(encodeWav(new Float32Array([0, 1, -1, 2]), 16000));
+const ascii = (o, n) =>
+  String.fromCharCode(...Array.from({ length: n }, (_, i) => wav.getUint8(o + i)));
+assert(
+  ascii(0, 4) === 'RIFF' && ascii(8, 4) === 'WAVE' && ascii(36, 4) === 'data',
+  'valid headers',
+);
+assert(wav.getUint32(24, true) === 16000 && wav.getUint16(22, true) === 1, '16 kHz mono');
+assert(wav.getUint32(40, true) === 8, 'data size');
+assert(wav.getInt16(46, true) === 0x7fff && wav.getInt16(48, true) === -0x7fff, 'full scale');
+assert(wav.getInt16(50, true) === 0x7fff, 'out of range is clamped');
+
+console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);
