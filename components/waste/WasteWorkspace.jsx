@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { Camera, MapPin } from 'lucide-react';
 import {
   closeWasteTask,
@@ -11,6 +12,7 @@ import {
 } from '../../lib/client/api';
 import { buildPhotoComposite } from '../../lib/client/photoComposite';
 import { uploadPhoto } from '../../lib/client/photoUpload';
+import { downloadSiteStickers } from '../../lib/client/siteStickers';
 import { parseCsv, rowsToSites } from '../../lib/waste/importRows';
 import {
   describeSiteStatus,
@@ -156,7 +158,10 @@ function SiteStatusForm({ site, roleId, onDone }) {
 }
 
 function MapScreen({ direction, data, roleId, refresh }) {
-  const [selectedId, setSelectedId] = useState(null);
+  // A link from the sites list can open with a site selected.
+  const [selectedId, setSelectedId] = useState(() =>
+    new URLSearchParams(window.location.search).get('site'),
+  );
   const selected = data.sites.find((site) => site.id === selectedId) ?? null;
   const selectedStatus = selected ? describeSiteStatus(selected, data.settings) : null;
 
@@ -320,6 +325,47 @@ function ImportPanel({ slug, roleId, onDone }) {
   );
 }
 
+function StickersPanel({ direction, data }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function download() {
+    setBusy(true);
+    setError(null);
+    try {
+      await downloadSiteStickers(data.sites, data.telegramBotUsername, `qr-${direction.slug}.pdf`);
+    } catch {
+      setError('Не удалось создать PDF');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="rounded-xl border border-city-border bg-white p-4">
+      <h2 className="text-[14px] font-semibold text-city-text">Наклейки с QR-кодами</h2>
+      <p className="mt-1 text-[13px] text-city-muted">
+        PDF для печати: по одной наклейке на площадку. Код открывает Telegram-бот с этой площадкой.
+      </p>
+      {data.telegramBotUsername ? (
+        <button
+          type="button"
+          disabled={busy || data.sites.length === 0}
+          onClick={download}
+          className="mt-3 min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+        >
+          {busy ? 'Создаём PDF…' : `Скачать PDF (${data.sites.length})`}
+        </button>
+      ) : (
+        <p className="mt-3 text-[13px] text-amber-800">
+          Telegram-бот ещё не подключён, поэтому наклейки пока недоступны.
+        </p>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </section>
+  );
+}
+
 function SitesScreen({ direction, data, roleId, refresh }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
@@ -327,6 +373,7 @@ function SitesScreen({ direction, data, roleId, refresh }) {
       {STAFF_ROLES.includes(roleId) && (
         <ImportPanel slug={direction.slug} roleId={roleId} onDone={refresh} />
       )}
+      {STAFF_ROLES.includes(roleId) && <StickersPanel direction={direction} data={data} />}
       {data.sites.length === 0 ? (
         <p className="text-[14px] text-city-muted">Площадок пока нет.</p>
       ) : (
@@ -357,7 +404,14 @@ function SitesScreen({ direction, data, roleId, refresh }) {
                 return (
                   <tr key={site.id} className="border-t border-city-border">
                     <td className="px-3 py-2 text-city-muted">{site.code}</td>
-                    <td className="px-3 py-2 text-city-text">{site.address}</td>
+                    <td className="px-3 py-2">
+                      <Link
+                        href={`/d/${direction.slug}?site=${site.id}`}
+                        className="text-city-text underline underline-offset-2"
+                      >
+                        {site.address}
+                      </Link>
+                    </td>
                     <td className="px-3 py-2 text-city-text">{site.container_count}</td>
                     <td className="px-3 py-2 text-city-text">
                       <span className="flex items-center gap-1.5">
@@ -510,7 +564,7 @@ function TaskCard({ task, site, roleId, onDone }) {
             <div className="mt-0.5 text-city-muted">{task.photo_check_note}</div>
           )}
           <div className="mt-0.5 text-[12px] text-city-muted">
-            Это подсказка. При сомнении решает сотрудник.
+            Это подсказка. Решение принимает сотрудник.
           </div>
         </div>
       )}

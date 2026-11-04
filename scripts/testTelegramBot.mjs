@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+/** Tests for the bot conversation, deep links and stickers. Run: node scripts/testTelegramBot.mjs */
+import { handleTelegramUpdate } from '../lib/telegram/bot.js';
+import { buildSiteDeepLink, parseSitePayload } from '../lib/telegram/deepLink.js';
+import { buildStickerDocument } from '../lib/waste/stickers.js';
+
+let failed = 0;
+function assert(cond, label) {
+  console.log(`  ${cond ? '✓' : '✗'} ${label}`);
+  if (!cond) failed += 1;
+}
+
+const SITE = '6aaef31d-c139-4c32-b656-51c710a7e11e';
+const CHAT = 42;
+const T0 = Date.parse('2026-11-05T10:00:00Z');
+
+function setup({ failSubmit = false } = {}) {
+  const sent = [];
+  const state = { sessions: new Map(), watchers: [], submitted: [], clock: T0 };
+  const tg = {
+    sendMessage: async (chatId, text, extra) => sent.push({ chatId, text, extra }),
+    answerCallback: async () => {},
+    downloadFile: async () => ({ bytes: new ArrayBuffer(1), contentType: 'image/jpeg' }),
+  };
+  const store = {
+    getSite: async (id) => (id === SITE ? { id, address: 'ул. Абая 1' } : null),
+    getSession: async (chatId) => state.sessions.get(chatId) ?? null,
+    saveSession: async (chatId, fields) =>
+      state.sessions.set(chatId, { ...state.sessions.get(chatId), ...fields }),
+    uploadPhoto: async () => 'https://x/storage/v1/object/public/reports-images/tg-1.jpg',
+    submitStatus: async (siteId, status, url) => {
+      if (failSubmit) throw new Error('db down');
+      state.submitted.push({ siteId, status, url });
+    },
+    addWatcher: async (chatId, siteId) => state.watchers.push({ chatId, siteId }),
+  };
+  const send = (update) => handleTelegramUpdate(update, { tg, store, now: () => state.clock });
+  return { sent, state, send, last: () => sent.at(-1) };
+}
+
+const msg = (fields) => ({ message: { chat: { id: CHAT, type: 'private' }, ...fields } });
+const start = (payload) => msg({ text: payload ? `/start ${payload}` : '/start' });
+const press = (status, siteId = SITE) => ({
+  callback_query: {
+    id: 'q',
+    data: `st:${status}:${siteId}`,
+    message: { chat: { id: CHAT, type: 'private' } },
+  },
+});
+const photo = msg({ photo: [{ file_id: 'small' }, { file_id: 'large' }] });
+
+console.log('deep link');
+assert(
+  buildSiteDeepLink('cityeye_bot', SITE) === `https://t.me/cityeye_bot?start=site_${SITE}`,
+  'builds a link',
+);
+assert(parseSitePayload(`site_${SITE}`) === SITE, 'parses a site');
+assert(parseSitePayload('site_1; drop') === null, 'rejects junk');
+assert(`site_${SITE}`.length <= 64, 'fits the Telegram start limit');
+
+console.log('full conversation');
+{
+  const b = setup();
+  await b.send(start(`site_${SITE}`));
+  assert(b.last().text.includes('ул. Абая 1'), 'shows the address');
+  assert(b.last().extra.reply_markup.inline_keyboard.length === 3, 'offers three statuses');
+  assert(
+    b
+      .last()
+      .extra.reply_markup.inline_keyboard.flat()
+      .every((k) => k.callback_data.length <= 64),
+    'buttons fit the Telegram data limit',
+  );
+  await b.send(press('overflowing'));
+  assert(b.last().text.includes('фото'), 'asks for a photo');
+  assert(b.state.submitted.length === 0, 'nothing is saved before the photo');
+  await b.send(photo);
+  assert(b.state.submitted[0]?.status === 'overflowing', 'status saved with the photo');
+  assert(b.state.watchers[0]?.siteId === SITE, 'resident waits for the "after" photo');
+  assert(b.state.sessions.get(CHAT).status === null, 'conversation is reset');
+}
+
+console.log('clean status');
+{
+  const b = setup();
+  await b.send(press('clean'));
+  await b.send(photo);
+  assert(b.state.submitted.length === 1 && b.state.watchers.length === 0, 'nothing to wait for');
+}
+
+console.log('order and bad input');
+{
+  const b = setup();
+  await b.send(photo);
+  assert(
+    b.state.submitted.length === 0 && b.last().text.includes('QR'),
+    'photo without a site is refused',
+  );
+  await b.send(start('site_00000000-0000-0000-0000-000000000000'));
+  assert(b.last().text.includes('не найдена'), 'unknown site');
+  await b.send(press('clean', '00000000-0000-0000-0000-000000000000'));
+  assert(b.last().text.includes('не найдена'), 'forged button is refused');
+  await b.send({ callback_query: { id: 'q', data: 'st:evil:x', message: { chat: { id: CHAT } } } });
+  assert(b.state.sessions.get(CHAT)?.status == null, 'unknown status is refused');
+  await b.send(msg({ text: 'привет' }));
+  assert(b.last().text.includes('QR'), 'free text gets instructions');
+  await b.send(start());
+  assert(b.last().text.includes('QR'), '/start without a site gets instructions');
+  const before = b.sent.length;
+  await b.send({ message: { chat: { id: -1, type: 'group' }, text: '/start' } });
+  assert(b.sent.length === before, 'groups are ignored');
+}
+
+console.log('accepts an image sent as a file, not other files');
+{
+  const b = setup();
+  await b.send(press('full'));
+  await b.send(msg({ document: { file_id: 'd', mime_type: 'application/pdf' } }));
+  assert(b.state.submitted.length === 0, 'pdf is not a photo');
+  await b.send(msg({ document: { file_id: 'd', mime_type: 'image/png' } }));
+  assert(b.state.submitted.length === 1, 'image file counts');
+}
+
+console.log('too often');
+{
+  const b = setup();
+  await b.send(press('full'));
+  await b.send(photo);
+  await b.send(press('full'));
+  await b.send(photo);
+  assert(b.state.submitted.length === 1, 'second report within 30 s is refused');
+  b.state.clock += 31_000;
+  await b.send(photo);
+  assert(b.state.submitted.length === 2, 'allowed after the interval');
+}
+
+console.log('failure');
+{
+  const b = setup({ failSubmit: true });
+  await b.send(press('full'));
+  await b.send(photo);
+  assert(b.last().text.includes('Не получилось'), 'person is told');
+  assert(b.state.sessions.get(CHAT).status === 'full', 'status kept so a retry works');
+  assert(b.state.watchers.length === 0, 'no waiting on a failed report');
+}
+
+console.log('stickers');
+{
+  const sites = Array.from({ length: 9 }, (_, index) => ({
+    id: `id-${index}`,
+    code: `S-${index}`,
+    address: `Адрес ${index}`,
+  }));
+  const doc = buildStickerDocument(sites, 'cityeye_bot');
+  assert(doc.content.length === 2, '9 stickers take 2 pages');
+  assert(
+    doc.content[0].pageBreak === 'after' && !doc.content[1].pageBreak,
+    'no trailing blank page',
+  );
+  const firstQr = doc.content[0].table.body[0][0].stack[1].qr;
+  assert(firstQr === 'https://t.me/cityeye_bot?start=site_id-0', 'QR holds the deep link');
+  assert(doc.content[1].table.body[0].length === 2, 'odd last row keeps the grid');
+}
+
+console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

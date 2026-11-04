@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { rejectUnauthorizedCron } from '../../../../lib/server/cronAuth.js';
 import { deliverPendingNotifications } from '../../../../lib/server/notifications.js';
+import { deliverTelegramOutbox } from '../../../../lib/server/telegramOutbox.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,8 +17,11 @@ export async function GET(request) {
   if (rejected) return rejected;
 
   try {
-    const result = await deliverPendingNotifications({ limit: 50 });
-    return NextResponse.json({ ok: true, ...result });
+    const [result, telegram] = await Promise.all([
+      deliverPendingNotifications({ limit: 50 }),
+      deliverTelegramOutbox(),
+    ]);
+    return NextResponse.json({ ok: true, ...result, telegram });
   } catch (error) {
     console.error('[cron/notifications] failed:', error);
     return NextResponse.json(

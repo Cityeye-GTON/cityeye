@@ -1,6 +1,8 @@
+import { NextResponse } from 'next/server';
 import { comparePhotoComposite } from '../../../../../../backend/src/alemServices.js';
 import { enforceRateLimit, rateLimitResponse } from '../../../../../../lib/server/rateLimit.js';
-import { callWasteRule } from '../../../../../../lib/server/wasteActions.js';
+import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
+import { resolveWasteActor, respondToRule } from '../../../../../../lib/server/wasteActions.js';
 import { interpretPhotoCheck } from '../../../../../../lib/waste/rules.js';
 
 export const runtime = 'nodejs';
@@ -8,7 +10,7 @@ export const dynamic = 'force-dynamic';
 
 const MAX_COMPOSITE_CHARS = 2_000_000;
 
-/** A failed or missing check is never an error: the task just goes to a person. */
+/** A failed or missing check is never an error: the employee just has no hint. */
 async function runPhotoCheck(composite) {
   const valid =
     typeof composite === 'string' &&
@@ -25,27 +27,38 @@ async function runPhotoCheck(composite) {
   }
 }
 
+/**
+ * A carrier sends the "after" photo. Every task then waits for an employee.
+ * The database only accepts this from the server, so the role and the photo
+ * check result here can't be forged by a client.
+ */
 export async function POST(request, { params }) {
-  const limit = await enforceRateLimit(request, {
-    bucket: 'waste-photo-check',
-    max: 10,
-    windowSec: 60,
-  });
+  const limit = await enforceRateLimit(request, { bucket: 'waste-close', max: 10, windowSec: 60 });
   if (!limit.allowed) return rateLimitResponse(limit);
+
+  // Checked first so nobody can spend the paid photo check without a role.
+  const actor = await resolveWasteActor(request);
+  if (actor.role === 'resident') {
+    return NextResponse.json(
+      { error: 'Закрыть задание может перевозчик или сотрудник' },
+      { status: 403 },
+    );
+  }
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return NextResponse.json({ error: 'Сервер не настроен' }, { status: 503 });
+  }
 
   const { id } = await params;
   const body = await request.json().catch(() => ({}));
   const { check, note } = await runPhotoCheck(body?.composite);
 
-  return callWasteRule(request, {
-    bucket: 'waste-close',
-    max: 10,
-    fn: 'waste_close_task',
-    args: {
-      p_task_id: id,
-      p_after_photo_url: body?.after_photo_url ?? null,
-      p_photo_check: check,
-      p_photo_check_note: typeof note === 'string' ? note : null,
-    },
+  const result = await createServiceSupabaseClient().rpc('waste_close_task', {
+    p_task_id: id,
+    p_after_photo_url: body?.after_photo_url ?? null,
+    p_photo_check: check,
+    p_photo_check_note: typeof note === 'string' ? note : null,
+    p_actor_role: actor.role,
+    p_via_demo: actor.viaDemo,
   });
+  return respondToRule('waste_close_task', result);
 }
