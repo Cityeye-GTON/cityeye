@@ -213,7 +213,7 @@ export function AdminMetricsPanel({ user }) {
       >
         <div>
           <div style={{ fontSize: 18, fontWeight: 700, color: '#0f172a', letterSpacing: -0.2 }}>
-            Мониторинг AI-конвейера
+            Мониторинг обработки
           </div>
           <div style={{ fontSize: 13, color: '#64748b', marginTop: 4 }}>
             Производительность, стоимость и доступность системы триажа
@@ -323,7 +323,7 @@ export function AdminMetricsPanel({ user }) {
             Мониторинг доступен сотрудникам акимата
           </div>
           <div style={{ fontSize: 12, color: '#1e40af', marginTop: 4 }}>
-            Войдите в активный аккаунт акимата, чтобы открыть метрики AI-конвейера.
+            Войдите в активный аккаунт акимата, чтобы открыть метрики обработки.
           </div>
           <Link
             href="/auth/gov"
@@ -468,7 +468,7 @@ export function AdminMetricsPanel({ user }) {
             >
               <div>
                 <div style={SECTION_TITLE}>Состояние upstream-сервисов</div>
-                <div style={SECTION_SUB}>Circuit breakers для AI/embedding/OCR</div>
+                <div style={SECTION_SUB}>Защита внешних сервисов</div>
               </div>
               {openBreakers.length > 0 && (
                 <span

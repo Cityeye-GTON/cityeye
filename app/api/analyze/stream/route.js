@@ -8,6 +8,7 @@ import {
 } from '../../../../lib/server/rateLimit.js';
 import { captureError, withRouteInstrumentation } from '../../../../lib/server/observability.js';
 import { CODES, toAppError } from '../../../../lib/server/errors.js';
+import { AI_PIPELINE_ENABLED } from '../../../../lib/server/featureFlags.js';
 import { recordPipelineRun } from '../../../../lib/server/pipelineRuns.js';
 import {
   prepareAnalyzeRequest,
@@ -24,6 +25,13 @@ function writeSse(event, payload) {
 }
 
 export const POST = withRouteInstrumentation('analyze.stream.POST', async function POST(request) {
+  if (!AI_PIPELINE_ENABLED) {
+    return Response.json(
+      { error: 'Pipeline is disabled', code: 'pipeline_disabled' },
+      { status: 503 },
+    );
+  }
+
   const rl = await enforceRateLimit(request, { bucket: 'analyze', max: 20, windowSec: 60 });
   if (!rl.allowed) return rateLimitResponse(rl);
 

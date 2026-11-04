@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { rejectUnauthorizedCron } from '../../../../lib/server/cronAuth.js';
 import { captureMessage, captureError } from '../../../../lib/server/observability.js';
 
 export const runtime = 'nodejs';
@@ -20,13 +21,8 @@ export const dynamic = 'force-dynamic';
  * Schedule: every 5 min via vercel.json.
  */
 export async function GET(request) {
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = request.headers.get('authorization') || '';
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-  }
+  const rejected = rejectUnauthorizedCron(request);
+  if (rejected) return rejected;
 
   // Build absolute URL — Vercel sets VERCEL_URL on every deployment.
   const base =

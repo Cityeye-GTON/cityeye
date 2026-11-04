@@ -4,7 +4,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { usePathname, useRouter } from 'next/navigation';
 import { supabase } from '../../lib/client/supabase';
 import { ensureProfileForAuthUser } from '../../lib/client/auth';
-import { clearDemoUser, readDemoUser, writeDemoUser } from '../../lib/client/demoAuth';
+import {
+  buildDemoUser,
+  clearDemoUser,
+  DEMO_AUTH_ENABLED,
+  readDemoUser,
+  writeDemoUser,
+} from '../../lib/client/demoAuth';
 
 const AUTH_TARGET_STORAGE_KEY = 'cityeye_auth_target';
 const CityEyeContext = createContext(null);
@@ -43,7 +49,12 @@ export function CityEyeProvider({ children }) {
   const hydrateAuthenticatedUser = useCallback(
     async (authUser, { strictGovernment = false } = {}) => {
       if (!authUser) {
-        const demoUser = readDemoUser();
+        // In a demo build nobody has to sign in: visitors start as a resident.
+        let demoUser = readDemoUser();
+        if (!demoUser && DEMO_AUTH_ENABLED) {
+          demoUser = buildDemoUser('citizen');
+          writeDemoUser(demoUser);
+        }
         setUser(demoUser);
         setAuthError('');
         return demoUser;
@@ -132,8 +143,14 @@ export function CityEyeProvider({ children }) {
     [router],
   );
 
+  const switchDemoRole = useCallback((demoUser) => {
+    writeDemoUser(demoUser);
+    setUser(demoUser);
+  }, []);
+
   const value = useMemo(
     () => ({
+      switchDemoRole,
       user,
       authLoading,
       authError,
@@ -142,7 +159,7 @@ export function CityEyeProvider({ children }) {
       canAccessGov: canAccessGov(user),
       canAccessContractor: canAccessContractor(user),
     }),
-    [authError, authLoading, loginDemo, logout, user],
+    [authError, authLoading, loginDemo, logout, switchDemoRole, user],
   );
 
   return <CityEyeContext.Provider value={value}>{children}</CityEyeContext.Provider>;

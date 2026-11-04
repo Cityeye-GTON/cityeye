@@ -163,7 +163,7 @@ export function buildGeoAnalytics(reports = []) {
       const lng = toFiniteNumber(report.lng);
       if (!hasValidGeoPoint(lat, lng)) return null;
 
-      const type = normalizeType(report.type ?? report.category);
+      const type = normalizeType(report.category ?? report.type);
       return {
         id: report.id,
         lat,
@@ -330,7 +330,7 @@ export function buildAnalyticsOverview(reports = []) {
   const byType = new Map();
   const byDistrict = new Map();
   for (const report of reports) {
-    const type = normalizeType(report.type ?? report.category);
+    const type = normalizeType(report.category ?? report.type);
     const district = extractDistrict(report.address) ?? 'Без района';
 
     if (!byType.has(type)) {

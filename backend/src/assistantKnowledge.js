@@ -295,7 +295,7 @@ function buildSlaTarget(report = {}, route) {
 function buildReasoning(report = {}, route, department, queue, slaTarget) {
   const rule = getRule(report);
   const triageSignal = toNonEmptyString(report.ai_comment)
-    ? 'AI triage уже зафиксировал приоритет и характер кейса.'
+    ? 'Приоритет и характер кейса уже зафиксированы.'
     : 'Кейс ещё требует уточняющего triage, но базовые routing rules уже применимы.';
 
   return `${rule.routeReason} ${triageSignal} Рабочая очередь: ${queue}. Контрольный SLA: ${slaTarget}. Рекомендуемый исполнитель: ${department}.`;

@@ -19,7 +19,7 @@ import { CollaborationTimeline, PartnerCommentBox } from '../CollaborationWidget
 import { GlassCard, GlassPanel } from '../GlassPanel';
 import { VerifyBadge } from '../VerifyBadge';
 import { Badge, Button, Card, EmptyState, SEVERITY_TONES, STATUS_TONES } from '../ui';
-import { supabase } from '../../lib/client/supabase';
+import { uploadPhoto } from '../../lib/client/photoUpload';
 import { updateReport, updateStatus } from '../../lib/client/api';
 import {
   getContractorOrgName,
@@ -170,6 +170,42 @@ function getProofVariant(status) {
   if (status === 'uploaded') return 'medium';
   if (status === 'required') return 'high';
   return 'neutral';
+}
+
+function badgeClasses(variant = 'neutral') {
+  return (
+    {
+      neutral: 'border-slate-200 bg-slate-50 text-slate-700',
+      medium: 'border-blue-200 bg-blue-50 text-blue-700',
+      high: 'border-amber-200 bg-amber-50 text-amber-800',
+      critical: 'border-rose-200 bg-rose-50 text-rose-700',
+      success: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+      'soft-success': 'border-emerald-100 bg-emerald-50/70 text-emerald-700',
+      sky: 'border-sky-200 bg-sky-50 text-sky-700',
+      violet: 'border-violet-200 bg-violet-50 text-violet-700',
+      dark: 'border-slate-900 bg-slate-900 text-white',
+    }[variant] || 'border-slate-200 bg-slate-50 text-slate-700'
+  );
+}
+
+function metricClasses(tone) {
+  return {
+    neutral: 'border-white/85 bg-white/82 text-slate-950',
+    alert: 'border-rose-100 bg-rose-50/90 text-rose-700',
+    blocked: 'border-violet-100 bg-violet-50/90 text-violet-700',
+    done: 'border-emerald-100 bg-emerald-50/90 text-emerald-700',
+  }[tone];
+}
+
+function actionButtonClasses(kind = 'secondary') {
+  return {
+    primary:
+      'inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_14px_30px_rgba(15,23,42,0.12)] transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45',
+    secondary:
+      'inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.04)] transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45',
+    warning:
+      'inline-flex items-center justify-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] font-semibold text-amber-900 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-45',
+  }[kind];
 }
 
 const BADGE_TONES = {
@@ -395,16 +431,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
       let completionImageUrl = existingCompletionImage;
 
       if (completionFile) {
-        const fileName = `completion-${report.id}-${Date.now()}-${completionFile.name}`;
-        const { error: uploadError } = await supabase.storage
-          .from('reports-images')
-          .upload(fileName, completionFile);
-
-        if (uploadError) throw new Error(uploadError.message);
-
-        const { data: publicUrl } = supabase.storage.from('reports-images').getPublicUrl(fileName);
-
-        completionImageUrl = publicUrl.publicUrl;
+        completionImageUrl = await uploadPhoto(completionFile, { prefix: 'completion' });
       }
 
       await updateStatus(report.id, 'resolved', {
@@ -1018,7 +1045,7 @@ function WorkOrderDetailPanel({
           {['resolved', 'verified'].includes(report.status) &&
           originalImage &&
           report.completion_image_url ? (
-            <SectionCard title="AI Verify">
+            <SectionCard title="Проверка по фото">
               <VerifyBadge
                 beforeUrl={originalImage}
                 afterUrl={report.completion_image_url}
@@ -1029,11 +1056,11 @@ function WorkOrderDetailPanel({
           ) : null}
 
           <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_340px]">
-            <SectionCard title="AI routing dossier" padded={false}>
+            <SectionCard title="Сводка по маршруту" padded={false}>
               <AITriagePanel
                 data={report}
                 compact={false}
-                title="AI routing dossier"
+                title="Сводка по маршруту"
                 showHeader={false}
               />
             </SectionCard>

@@ -65,7 +65,7 @@ create or replace function public.check_gov_allowlist(candidate_email text)
 returns table (
   email text,
   full_name text,
-  position text,
+  "position" text,
   district text,
   active boolean
 )

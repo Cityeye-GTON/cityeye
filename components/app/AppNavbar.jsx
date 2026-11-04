@@ -1,8 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useCityEye } from './CityEyeProvider';
+import { buildDemoUser, DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
+
+const DEMO_ROLES = [
+  { role: 'citizen', label: 'Житель', href: '/map' },
+  { role: 'government', label: 'Акимат', href: '/gov' },
+  { role: 'business', label: 'Подрядчик', href: '/contractor' },
+];
 
 const NAV_ITEMS = [
   { href: '/map', label: 'Карта' },
@@ -20,7 +27,9 @@ function managedSubtitle(user) {
 
 export function AppNavbar({ floating = false }) {
   const pathname = usePathname();
-  const { user, logout } = useCityEye();
+  const router = useRouter();
+  const { user, logout, switchDemoRole } = useCityEye();
+  const showDemoRoles = DEMO_AUTH_ENABLED && (!user || user.demo);
 
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (!item.managed) return true;
@@ -60,7 +69,27 @@ export function AppNavbar({ floating = false }) {
       </nav>
 
       <div className="flex shrink-0 items-center gap-2.5">
-        {user ? (
+        {showDemoRoles ? (
+          <label className="flex items-center gap-1.5 text-[11px] text-city-muted sm:text-[13px]">
+            <span className="hidden sm:inline">Демо, роль:</span>
+            <select
+              aria-label="Роль в демо"
+              value={user?.role ?? 'citizen'}
+              onChange={(event) => {
+                const next = DEMO_ROLES.find((item) => item.role === event.target.value);
+                switchDemoRole(buildDemoUser(next.role));
+                router.push(next.href);
+              }}
+              className="glass-button-secondary px-2 py-1.5 text-[11px] sm:text-[13px]"
+            >
+              {DEMO_ROLES.map((item) => (
+                <option key={item.role} value={item.role}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : user ? (
           <>
             <div className="hidden text-right leading-[1.25] sm:block">
               <div className="text-[13px] font-semibold text-city-text">

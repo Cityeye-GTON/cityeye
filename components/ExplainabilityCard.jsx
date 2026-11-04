@@ -245,7 +245,7 @@ export function ConfidenceBanner({ confidence }) {
       <span className="text-xl leading-none">&#9888;</span>
       <div>
         <div className="text-[11px] font-extrabold text-amber-700 uppercase tracking-wider mb-1">
-          AI не уверен — требуется уточнение
+          Нужна проверка сотрудником
         </div>
         <div className="text-[13px] text-amber-900 leading-relaxed">
           {confidence.clarification_prompt}
@@ -296,9 +296,9 @@ export function ExplainabilityCard({
       <div className="flex items-center justify-between mb-3.5">
         <div>
           <div className="text-[10px] font-extrabold text-indigo-500 uppercase tracking-wider mb-0.5">
-            AI Explainability
+            Обоснование
           </div>
-          <div className="text-sm font-bold text-slate-900">Почему AI решил так</div>
+          <div className="text-sm font-bold text-slate-900">Почему предложено так</div>
         </div>
         <div
           className={`${confidenceBg} border-[1.5px] rounded-[10px] px-3 py-1.5 text-lg font-extrabold ${confidenceColor}`}
@@ -333,10 +333,12 @@ export function ExplainabilityCard({
         className={`rounded-[10px] px-3 py-2.5 mb-3 text-[13px] ${ai_rule_agreement ? 'bg-green-50 border border-green-300' : 'bg-amber-50 border border-amber-300'}`}
       >
         <div className="font-bold text-slate-900 mb-1">
-          {ai_rule_agreement ? '\u2713 AI и правила согласны' : '\u26A0 AI и правила расходятся'}
+          {ai_rule_agreement
+            ? '\u2713 Подсказка и правила согласны'
+            : '\u26A0 Подсказка и правила расходятся'}
         </div>
         <div className="text-slate-600 leading-relaxed">
-          AI маршрут: <strong>{ROUTE_LABELS[ai_route] || ai_route}</strong>
+          Предложенный маршрут: <strong>{ROUTE_LABELS[ai_route] || ai_route}</strong>
           {' \u00B7 '}
           Правила: <strong>{ROUTE_LABELS[rule_route] || rule_route}</strong>
           {routing_reasoning && (
@@ -399,7 +401,7 @@ export function ExplainabilityCard({
       {pipelineTrace && pipelineTrace.length > 0 && (
         <div>
           <div className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">
-            AI Pipeline Trace
+            Ход обработки
           </div>
           <div className="bg-slate-50 rounded-[10px] px-3 py-2 border border-slate-200">
             {pipelineTrace.map((step, i) => (

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { rejectUnauthorizedCron } from '../../../../lib/server/cronAuth.js';
 import { createServerSupabaseClient } from '../../../../lib/server/supabaseServer.js';
 
 export const runtime = 'nodejs';
@@ -14,16 +15,11 @@ export const dynamic = 'force-dynamic';
  *
  * Schedule: daily at 03:00 UTC (see vercel.json crons).
  *
- * Protected by CRON_SECRET when set.
+ * Protected by CRON_SECRET.
  */
 export async function GET(request) {
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = request.headers.get('authorization') || '';
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-  }
+  const rejected = rejectUnauthorizedCron(request);
+  if (rejected) return rejected;
 
   try {
     const supabase = createServerSupabaseClient();

@@ -25,7 +25,7 @@ function Pill({ tone, children }) {
 
 export function AITriagePanel({
   data,
-  title = 'AI-досье кейса',
+  title = 'Сводка по обращению',
   compact = false,
   showHeader = true,
 }) {
@@ -67,7 +67,7 @@ export function AITriagePanel({
       <div className="mb-3">
         <div className="flex justify-between items-center mb-1.5">
           <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">
-            Срочность AI-triage
+            Срочность
           </span>
           <span className="text-xs text-slate-900 font-bold">{dossier.priorityScore}/100</span>
         </div>
@@ -95,7 +95,7 @@ export function AITriagePanel({
       <div className="grid grid-cols-2 gap-2.5">
         {compact ? (
           <>
-            <MetaCell label="AI маршрут" value={dossier.suggestedRole.label} />
+            <MetaCell label="Предложенный маршрут" value={dossier.suggestedRole.label} />
             <MetaCell label="Департамент" value={dossier.responsibleDept || 'Требует уточнения'} />
             <MetaCell label="Риск" value={dossier.riskFor || 'Нужна выездная проверка'} />
             <MetaCell
@@ -105,7 +105,7 @@ export function AITriagePanel({
           </>
         ) : (
           <>
-            <MetaCell label="AI маршрут" value={dossier.suggestedRole.label} />
+            <MetaCell label="Предложенный маршрут" value={dossier.suggestedRole.label} />
             <MetaCell
               label="Ожидаемый срок"
               value={dossier.estimatedFixTime || 'Требует уточнения'}

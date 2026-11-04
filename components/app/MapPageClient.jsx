@@ -334,7 +334,7 @@ export default function MapPageClient() {
 
               {getAIDossier(selectedReport)?.hasTriage ? (
                 <div className="mt-4">
-                  <AITriagePanel data={selectedReport} compact title="AI summary" />
+                  <AITriagePanel data={selectedReport} compact title="Сводка" />
                 </div>
               ) : null}
 

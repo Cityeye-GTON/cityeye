@@ -257,6 +257,24 @@ export async function transportFetch({
   throw lastError ?? new LLMTransportError('exhausted retries', { kind: 'unknown' });
 }
 
+/**
+ * Read the answer from an OpenAI-shaped chat response.
+ *
+ * Only `message.content` is an answer. Qwen3 returns `content: null` with
+ * `finish_reason: 'length'` when its reasoning uses up the token budget (the
+ * `enable_thinking: false` flag is ignored upstream), and `reasoning_content`
+ * is the model's draft thinking, so it must never be parsed as a result.
+ *
+ * @returns {{ text: string, finishReason: string|null, truncated: boolean }}
+ */
+export function readChatContent(data) {
+  const choice = data?.choices?.[0];
+  const content = choice?.message?.content;
+  const text = typeof content === 'string' ? content.trim() : '';
+  const finishReason = choice?.finish_reason ?? null;
+  return { text, finishReason, truncated: !text && finishReason === 'length' };
+}
+
 export async function transportJson(opts) {
   const res = await transportFetch(opts);
   try {

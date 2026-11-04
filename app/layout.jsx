@@ -4,7 +4,7 @@ import { CityEyeProvider } from '../components/app/CityEyeProvider';
 import { ServiceWorkerRegistrar } from '../components/app/ServiceWorkerRegistrar';
 
 export const metadata = {
-  title: 'CityEye · Urban AI Monitor',
+  title: 'CityEye · Городской мониторинг',
   description: 'CityEye — инфраструктурный execution layer для современного города.',
   manifest: '/manifest.json',
   appleWebApp: {

@@ -8,7 +8,7 @@ const VERDICT_CFG = {
     text: 'text-green-800',
     iconBg: 'bg-green-100',
     icon: '\u2713',
-    label: 'AI: Проблема устранена',
+    label: 'Проверка по фото: похоже, устранено',
   },
   SUSPICIOUS: {
     bg: 'bg-amber-50',
@@ -16,7 +16,7 @@ const VERDICT_CFG = {
     text: 'text-amber-800',
     iconBg: 'bg-amber-100',
     icon: '?',
-    label: 'AI: Требует проверки',
+    label: 'Проверка по фото: есть сомнения',
   },
   NOT_FIXED: {
     bg: 'bg-red-50',
@@ -24,7 +24,7 @@ const VERDICT_CFG = {
     text: 'text-red-700',
     iconBg: 'bg-red-100',
     icon: '\u2717',
-    label: 'AI: Проблема не устранена',
+    label: 'Проверка по фото: похоже, не устранено',
   },
   LOADING: {
     bg: 'bg-sky-50',
@@ -32,7 +32,7 @@ const VERDICT_CFG = {
     text: 'text-sky-700',
     iconBg: 'bg-sky-100',
     icon: '\u25CB',
-    label: 'AI проверяет фото...',
+    label: 'Сравниваем фото...',
   },
 };
 
@@ -62,10 +62,7 @@ export function VerifyBadge({
         report_id: reportId,
       });
       setResult(data);
-      // Notify parent if status changed (auto-reopen or auto-verify)
-      if (data.auto_reopened || data.verdict === 'VERIFIED') {
-        onStatusChange?.(data);
-      }
+      onStatusChange?.(data);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -101,8 +98,7 @@ export function VerifyBadge({
         onClick={runVerify}
         className="flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-gradient-to-r from-indigo-500 to-purple-500 text-white text-xs font-bold hover:scale-[1.03] transition-transform"
       >
-        <span className="text-[15px]">&#129302;</span>
-        AI Verify: сравнить до/после
+        Проверка по фото: сравнить до/после
       </button>
     );
   }
@@ -130,15 +126,10 @@ export function VerifyBadge({
           Изменения: {result.changes_detected}
         </p>
       )}
-      {result?.auto_reopened && (
-        <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-red-100 border border-red-200 text-red-700 text-[11px] font-bold">
-          Кейс автоматически переоткрыт — проблема не устранена
-        </div>
-      )}
-      {result?.verdict === 'VERIFIED' && (
-        <div className="mt-2 px-2.5 py-1.5 rounded-lg bg-green-100 border border-green-200 text-green-700 text-[11px] font-bold">
-          Кейс подтверждён AI — статус обновлён
-        </div>
+      {result && !loading && (
+        <p className="text-slate-500 text-[11px] mt-2 font-semibold">
+          Это подсказка. Решение принимает сотрудник.
+        </p>
       )}
     </div>
   );

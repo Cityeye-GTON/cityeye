@@ -3,55 +3,49 @@ import { isOcrConfigured, verifyCompletion } from '../../../backend/src/alemServ
 import { validateVerifyPayload } from '../../../lib/server/apiValidation.js';
 import { updateReport } from '../../../lib/server/reportRepository.js';
 import { enforceRateLimit, rateLimitResponse } from '../../../lib/server/rateLimit.js';
+import { assertManagedRole, requireAuthenticatedRequest } from '../../../lib/server/requestAuth.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/**
+ * Before/after photo comparison. This is only a hint: it stores the score for
+ * the employee reviewing the case and never changes the status. Closing or
+ * reopening a case is always a person's decision.
+ */
 export async function POST(request) {
+  let auth;
+  try {
+    auth = await requireAuthenticatedRequest(request);
+    assertManagedRole(auth);
+  } catch (error) {
+    return NextResponse.json(
+      { error: error.message || 'Authentication required' },
+      { status: error.statusCode || 401 },
+    );
+  }
+
   const rl = await enforceRateLimit(request, { bucket: 'verify', max: 15, windowSec: 60 });
   if (!rl.allowed) return rateLimitResponse(rl);
 
   if (!isOcrConfigured()) {
-    return NextResponse.json({ error: 'OCR/Vision model not configured' }, { status: 503 });
+    return NextResponse.json({ error: 'Photo comparison is not configured' }, { status: 503 });
   }
 
   try {
     const body = await request.json().catch(() => ({}));
-    const { before_url, after_url, type, description } = validateVerifyPayload(body);
+    const { before_url, after_url, type, description, report_id } = validateVerifyPayload(body);
     const result = await verifyCompletion(before_url, after_url, { type, description });
 
-    // Auto-reopen: if AI Verify says NOT_FIXED and report_id is provided,
-    // automatically set status back to in_progress with AI reasoning
-    const reportId = body.report_id;
-    if (reportId && result.verdict === 'NOT_FIXED') {
+    if (report_id) {
       try {
-        await updateReport(reportId, {
-          status: 'in_progress',
-          verification_score: result.confidence,
-          proof_status: 'rejected',
-          partner_comment: `[AI Verify] Проблема не устранена: ${result.reasoning}. Кейс автоматически переоткрыт.`,
-        });
-        result.auto_reopened = true;
-      } catch (reopenErr) {
-        console.warn('Auto-reopen failed:', reopenErr.message);
-        result.auto_reopened = false;
-        result.auto_reopen_error = reopenErr.message;
-      }
-    }
-
-    // Store verification score for VERIFIED/SUSPICIOUS too
-    if (reportId && result.verdict !== 'NOT_FIXED') {
-      try {
-        const updates = {
-          verification_score: result.confidence,
-          proof_status: result.verdict === 'VERIFIED' ? 'accepted' : 'pending_review',
-        };
-        if (result.verdict === 'VERIFIED') {
-          updates.status = 'verified';
-        }
-        await updateReport(reportId, updates);
-      } catch (updateErr) {
-        console.warn('Verify status update failed:', updateErr.message);
+        await updateReport(
+          report_id,
+          { verification_score: result.confidence },
+          { authToken: auth.token, demoOnly: auth.demo },
+        );
+      } catch (updateError) {
+        console.warn('Verification score was not saved:', updateError.message);
       }
     }
 

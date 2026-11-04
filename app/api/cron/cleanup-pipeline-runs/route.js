@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { rejectUnauthorizedCron } from '../../../../lib/server/cronAuth.js';
 import { createServerSupabaseClient } from '../../../../lib/server/supabaseServer.js';
 
 export const runtime = 'nodejs';
@@ -18,13 +19,8 @@ export const dynamic = 'force-dynamic';
  * Override window with PIPELINE_RUNS_RETENTION_DAYS env (e.g. 14).
  */
 export async function GET(request) {
-  const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const auth = request.headers.get('authorization') || '';
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-  }
+  const rejected = rejectUnauthorizedCron(request);
+  if (rejected) return rejected;
 
   const retentionDays = Math.max(7, Number(process.env.PIPELINE_RUNS_RETENTION_DAYS) || 30);
   const cutoffIso = new Date(Date.now() - retentionDays * 86400_000).toISOString();

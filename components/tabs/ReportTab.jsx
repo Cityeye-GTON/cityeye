@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { supabase } from '../../lib/client/supabase';
 import { analyzeImage, analyzeImageStream, createReport } from '../../lib/client/api';
+import { AI_PIPELINE_ENABLED } from '../../lib/client/flags';
+import { uploadPhoto } from '../../lib/client/photoUpload';
 import { AITriagePanel } from '../AITriagePanel';
 import { getAIDossier } from '../../lib/client/aiTriage';
 import { buildCollaborationFields } from '../../lib/client/reportCollaboration';
@@ -192,12 +193,12 @@ function PipelineIcon({ name, size = 14, color = 'currentColor' }) {
 
 const PIPELINE_STEP_META = {
   input_ocr: { icon: 'camera', label: 'OCR анализ фото', sub: 'Извлекаем визуальный контекст' },
-  classify: { icon: 'brain', label: 'Классификация', sub: 'Qwen определяет тип и severity' },
+  classify: { icon: 'brain', label: 'Классификация', sub: 'Определяем тип и срочность' },
   embed: { icon: 'link', label: 'Векторизация', sub: 'Собираем семантический вектор кейса' },
   dedup: { icon: 'search', label: 'Dedup', sub: 'Ищем похожие кейсы и соседние точки' },
   route: { icon: 'route', label: 'Маршрутизация', sub: 'Определяем owner и контур исполнения' },
   score: { icon: 'target', label: 'Скоринг', sub: 'Считаем приоритет и давление на поток' },
-  explain: { icon: 'lightbulb', label: 'Explainability', sub: 'Собираем обоснование AI решения' },
+  explain: { icon: 'lightbulb', label: 'Explainability', sub: 'Собираем обоснование' },
 };
 
 const PIPELINE_ORDER = ['input_ocr', 'classify', 'embed', 'dedup', 'route', 'score', 'explain'];
@@ -373,7 +374,7 @@ function LivePipelineTrace({ steps, loading, totalLatency, streamMode, fallbackN
               marginBottom: 4,
             }}
           >
-            AI decision timeline
+            Ход обработки
           </div>
           <div style={{ fontSize: 16, fontWeight: 800, color: '#0f172a' }}>
             {loading ? 'Пайплайн выполняется в реальном времени' : 'Пайплайн завершён'}
@@ -496,7 +497,7 @@ async function buildAnalyzePreview(file) {
   const image = await new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error('Не удалось подготовить изображение для AI.'));
+    img.onerror = () => reject(new Error('Не удалось подготовить изображение.'));
     img.src = rawDataUrl;
   }).catch(() => null);
 
@@ -571,6 +572,9 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     Boolean(result) && Boolean(analyzedSignature) && analyzedSignature !== contextSignature;
   const canManualAnalyze = hasAnalyzablePhoto && hasContext && !loading;
   const successDossier = result ? getAIDossier(result) : null;
+  const canSubmit = AI_PIPELINE_ENABLED
+    ? !saving && !loading && isResultFresh
+    : !saving && hasPhoto && Boolean(selectedType);
 
   useEffect(() => {
     if (!window.ymaps) return;
@@ -633,12 +637,12 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
 
   async function runAnalyze(signature = contextSignature, resetOutput = false) {
     if (!photoFile) {
-      setError('Для AI triage сначала загрузите фото.');
+      setError('Сначала загрузите фото.');
       return;
     }
 
     if (!photoPreview) {
-      setError('Подождите, пока изображение подготовится для AI-анализа.');
+      setError('Подождите, пока изображение подготовится.');
       return;
     }
 
@@ -723,7 +727,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     } catch (err) {
       if (err?.name === 'AbortError') return;
       if (pendingAnalyzeSignature.current !== signature) return;
-      setError(err.message || 'Не удалось выполнить AI triage.');
+      setError(err.message || 'Не удалось выполнить анализ.');
     } finally {
       if (pendingAnalyzeSignature.current === signature) {
         setLoading(false);
@@ -733,6 +737,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   }
 
   useEffect(() => {
+    if (!AI_PIPELINE_ENABLED) return;
     if (!hasAnalyzablePhoto || !hasContext || saving || submitted || loading) return;
     if (!contextSignature || analyzedSignature === contextSignature) return;
 
@@ -794,7 +799,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       }
     } catch (previewError) {
       if (previewTokenRef.current === nextToken) {
-        setError(previewError.message || 'Не удалось подготовить фото для AI.');
+        setError(previewError.message || 'Не удалось подготовить фото.');
       }
     }
   }
@@ -811,7 +816,12 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       return;
     }
 
-    if (!isResultFresh) {
+    if (!AI_PIPELINE_ENABLED && !selectedType) {
+      setError('Выберите тип проблемы.');
+      return;
+    }
+
+    if (AI_PIPELINE_ENABLED && !isResultFresh) {
       setError('Подождите завершения анализа или запустите повторный анализ.');
       return;
     }
@@ -820,8 +830,10 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     setError(null);
 
     const collaborationFields = buildCollaborationFields(user);
+    const selectedLabel = TYPES.find((type) => type.id === selectedType)?.label;
     const basePayload = {
-      type: result?.type || selectedType || 'other',
+      // category is the code; type is the label people read.
+      type: selectedLabel || result?.detected_issue_title || result?.type || 'Другое',
       category: result?.type || selectedType || 'other',
       detected_issue_title: result?.detected_issue_title,
       severity: result?.severity,
@@ -863,22 +875,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     }
 
     try {
-      let imageUrl = null;
-
-      if (photoFile) {
-        const fileName = `${Date.now()}-${photoFile.name}`;
-        const { error: uploadError } = await supabase.storage
-          .from('reports-images')
-          .upload(fileName, photoFile);
-
-        if (uploadError) {
-          throw new Error(uploadError.message);
-        }
-
-        const { data: urlData } = supabase.storage.from('reports-images').getPublicUrl(fileName);
-
-        imageUrl = urlData.publicUrl;
-      }
+      const imageUrl = await uploadPhoto(photoFile);
 
       await createReport({ ...basePayload, image_url: imageUrl });
 
@@ -888,7 +885,9 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       // Network-style failures → fall back to the offline queue so the
       // citizen's work isn't lost. We still surface the error as a notice.
       const looksLikeNetwork =
-        err instanceof TypeError || /network|failed to fetch|load failed/i.test(err?.message || '');
+        err?.isNetworkError ||
+        err instanceof TypeError ||
+        /network|failed to fetch|load failed/i.test(err?.message || '');
 
       if (looksLikeNetwork) {
         try {
@@ -962,7 +961,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           <p style={{ margin: '0 0 20px', fontSize: 14, color: '#64748b', lineHeight: 1.7 }}>
             {isBusinessAuthor
               ? 'Заявка подрядчика оформлена и направлена на совместную обработку с акиматом.'
-              : 'Обращение проанализировано и направлено в систему исполнения.'}
+              : 'Обращение принято и направлено в работу.'}
           </p>
 
           {successDossier?.hasTriage && (
@@ -987,7 +986,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
                   marginBottom: 6,
                 }}
               >
-                AI-досье
+                Сводка
               </div>
               <div style={{ fontSize: 16, fontWeight: 800, color: '#0f172a', marginBottom: 8 }}>
                 {successDossier.diagnosisTitle}
@@ -1021,10 +1020,10 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     <div className="report-tab-root" style={pageStyle}>
       <div>
         <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0f172a' }}>
-          Photo-first AI triage
+          Сообщить о проблеме
         </h1>
         <p style={{ margin: '6px 0 0', fontSize: 14, color: '#64748b' }}>
-          Сначала фото, затем AI собирает досье кейса и готовит маршрут исполнения.
+          Добавьте фото, выберите тип и укажите место. Дальше обращение идёт по правилам.
         </p>
       </div>
 
@@ -1050,8 +1049,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             Shared-case mode
           </div>
           <div style={{ fontSize: 14, color: '#475569', lineHeight: 1.65 }}>
-            Кейс от подрядчика сразу получает AI-triage и уходит в видимый контур совместной работы
-            с акиматом.
+            Обращение от подрядчика сразу попадает в совместную работу с акиматом.
           </div>
         </div>
       )}
@@ -1112,9 +1110,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
               <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
                 Загрузите фото проблемы
               </div>
-              <div style={{ fontSize: 12, color: '#94a3b8' }}>
-                Фото обязательно для photo-first AI triage · JPG PNG WEBP
-              </div>
+              <div style={{ fontSize: 12, color: '#94a3b8' }}>Фото обязательно · JPG PNG WEBP</div>
             </>
           )}
         </div>
@@ -1281,7 +1277,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             marginBottom: 4,
           }}
         >
-          <SectionTitle>Контекст для AI</SectionTitle>
+          <SectionTitle>Описание</SectionTitle>
           <VoiceInput
             onTranscript={(text) => setComment((prev) => (prev ? prev + ' ' + text : text))}
             disabled={loading}
@@ -1295,51 +1291,71 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           style={textareaStyle}
         />
         <div style={{ marginTop: 10, fontSize: 12, color: '#94a3b8', lineHeight: 1.6 }}>
-          Достаточно фото и одного элемента контекста: тип, адрес или короткое описание.
+          Описание необязательно, но помогает быстрее разобраться.
         </div>
       </div>
 
-      <InfoBanner
-        tone={
-          !hasPhoto
-            ? 'neutral'
-            : isPreparingPhoto
-              ? 'info'
-              : loading
+      {!AI_PIPELINE_ENABLED ? (
+        <InfoBanner
+          tone={canSubmit ? 'success' : hasPhoto ? 'warning' : 'neutral'}
+          title={
+            !hasPhoto
+              ? 'Загрузите фото'
+              : !selectedType
+                ? 'Выберите тип проблемы'
+                : 'Готово к отправке'
+          }
+          text={
+            !hasPhoto
+              ? 'Начните с фотографии проблемы.'
+              : !selectedType
+                ? 'Тип проблемы определяет, кто получит обращение.'
+                : 'Обращение уйдёт ответственным автоматически, по правилам.'
+          }
+        />
+      ) : (
+        <InfoBanner
+          tone={
+            !hasPhoto
+              ? 'neutral'
+              : isPreparingPhoto
                 ? 'info'
-                : isResultFresh
-                  ? 'success'
-                  : hasContext
-                    ? 'info'
-                    : 'warning'
-        }
-        title={
-          !hasPhoto
-            ? 'Загрузите фото'
-            : isPreparingPhoto
-              ? 'Подготовка изображения'
-              : loading
-                ? 'Анализ обращения'
-                : isResultFresh
-                  ? 'Готово к отправке'
-                  : hasContext
-                    ? 'Анализ запускается автоматически'
-                    : 'Заполните детали обращения'
-        }
-        text={
-          !hasPhoto
-            ? 'Начните с фотографии проблемы — это ускорит обработку обращения.'
-            : isPreparingPhoto
-              ? 'Подготавливаем изображение для анализа.'
-              : loading
-                ? 'Система определяет категорию, приоритет и маршрут исполнения.'
-                : isResultFresh
-                  ? 'Обращение проанализировано. Определены приоритет, маршрут и план действий.'
-                  : hasContext
-                    ? 'Через мгновение система подготовит обращение к отправке.'
-                    : 'Укажите тип проблемы, адрес или добавьте описание.'
-        }
-      />
+                : loading
+                  ? 'info'
+                  : isResultFresh
+                    ? 'success'
+                    : hasContext
+                      ? 'info'
+                      : 'warning'
+          }
+          title={
+            !hasPhoto
+              ? 'Загрузите фото'
+              : isPreparingPhoto
+                ? 'Подготовка изображения'
+                : loading
+                  ? 'Анализ обращения'
+                  : isResultFresh
+                    ? 'Готово к отправке'
+                    : hasContext
+                      ? 'Анализ запускается автоматически'
+                      : 'Заполните детали обращения'
+          }
+          text={
+            !hasPhoto
+              ? 'Начните с фотографии проблемы — это ускорит обработку обращения.'
+              : isPreparingPhoto
+                ? 'Подготавливаем изображение для анализа.'
+                : loading
+                  ? 'Система определяет категорию, приоритет и маршрут исполнения.'
+                  : isResultFresh
+                    ? 'Обращение проанализировано. Определены приоритет, маршрут и план действий.'
+                    : hasContext
+                      ? 'Через мгновение система подготовит обращение к отправке.'
+                      : 'Укажите тип проблемы, адрес или добавьте описание.'
+          }
+        />
+      )}
 
       {error && (
         <div style={errorStyle}>
@@ -1360,17 +1376,19 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         </div>
       )}
 
-      {(result || loading) && (
+      {(result || loading || !AI_PIPELINE_ENABLED) && (
         <div className="report-card" style={{ ...cardStyle, padding: 18 }}>
-          <LivePipelineTrace
-            steps={pipelineSteps}
-            loading={loading}
-            totalLatency={pipelineLatency}
-            streamMode={traceMode}
-            fallbackNotice={traceFallbackNotice}
-          />
+          {AI_PIPELINE_ENABLED && (
+            <LivePipelineTrace
+              steps={pipelineSteps}
+              loading={loading}
+              totalLatency={pipelineLatency}
+              streamMode={traceMode}
+              fallbackNotice={traceFallbackNotice}
+            />
+          )}
 
-          {result && <AITriagePanel data={result} title="AI-досье кейса" />}
+          {result && <AITriagePanel data={result} title="Сводка по обращению" />}
 
           {(!offlineQueue.isOnline || offlineQueue.pendingCount > 0) && (
             <div
@@ -1425,28 +1443,30 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button
-              onClick={() => runAnalyze(contextSignature, true)}
-              disabled={!canManualAnalyze}
-              style={{
-                ...btnSecondary,
-                borderColor: '#c7d2fe',
-                color: '#4338ca',
-                background: '#eef2ff',
-                opacity: canManualAnalyze ? 1 : 0.55,
-              }}
-            >
-              {loading ? 'Переанализируем...' : 'Переанализировать'}
-            </button>
+            {AI_PIPELINE_ENABLED && (
+              <button
+                onClick={() => runAnalyze(contextSignature, true)}
+                disabled={!canManualAnalyze}
+                style={{
+                  ...btnSecondary,
+                  borderColor: '#c7d2fe',
+                  color: '#4338ca',
+                  background: '#eef2ff',
+                  opacity: canManualAnalyze ? 1 : 0.55,
+                }}
+              >
+                {loading ? 'Переанализируем...' : 'Переанализировать'}
+              </button>
+            )}
 
             <button
               onClick={handleSubmit}
-              disabled={saving || loading || !isResultFresh}
+              disabled={!canSubmit}
               style={{
                 ...btnPrimary,
                 flex: 1,
                 minWidth: 220,
-                opacity: saving || loading || !isResultFresh ? 0.65 : 1,
+                opacity: canSubmit ? 1 : 0.65,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1496,7 +1516,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         </div>
       )}
 
-      {!result && canManualAnalyze && !loading && (
+      {AI_PIPELINE_ENABLED && !result && canManualAnalyze && !loading && (
         <button
           onClick={() => runAnalyze(contextSignature, true)}
           style={{
@@ -1522,7 +1542,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
-          Запустить AI triage сейчас
+          Запустить анализ сейчас
         </button>
       )}
 

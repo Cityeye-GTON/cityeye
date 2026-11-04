@@ -30,7 +30,11 @@ export async function PATCH(request, { params }) {
   }
 
   try {
-    const updated = await updateReport(params.id, payload, { authToken: auth.token });
+    const { id } = await params;
+    const updated = await updateReport(id, payload, {
+      authToken: auth.token,
+      demoOnly: auth.demo,
+    });
     return NextResponse.json(updated);
   } catch (error) {
     return NextResponse.json(

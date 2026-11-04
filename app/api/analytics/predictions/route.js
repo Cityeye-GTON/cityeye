@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { AI_PIPELINE_ENABLED } from '../../../../lib/server/featureFlags.js';
 import { readAnalyticsSource } from '../../../../lib/server/reportRepository.js';
 import {
   buildStatisticalPredictions,
@@ -18,7 +19,7 @@ export const GET = withRouteInstrumentation(
 
     try {
       const url = new URL(request.url);
-      const withAi = url.searchParams.get('ai') !== 'false'; // default: include AI narrative
+      const withAi = AI_PIPELINE_ENABLED && url.searchParams.get('ai') !== 'false'; // default: include AI narrative
 
       const { reports } = await readAnalyticsSource();
       const predictions = buildStatisticalPredictions(reports);

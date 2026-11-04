@@ -29,6 +29,9 @@ const MODEL_EMBEDDER = () => process.env.ALEM_EMBEDDER_MODEL || 'text-1024';
 const MODEL_RERANKER = () => process.env.ALEM_RERANKER_MODEL || 'reranker';
 const MODEL_STT = () => process.env.ALEM_STT_MODEL || 'speech-to-text-kk';
 
+const CHAT_MAX_TOKENS = 3000;
+const CHAT_MAX_TOKENS_RETRY = 6000;
+
 const TIMEOUT_MS = () => Number(process.env.ALEM_TIMEOUT_MS) || 20000;
 const MAX_RETRIES = () => Number(process.env.ALEM_MAX_RETRIES) || 1;
 
@@ -40,7 +43,13 @@ const MODEL_ANTHROPIC = () => process.env.ANTHROPIC_MODEL || 'claude-3-5-haiku-l
 /*  Low-level transport — delegates retry/breaker to llmClient         */
 /* ------------------------------------------------------------------ */
 
-import { transportJson, transportFetch, LLMTransportError, breakerSnapshot } from './llmClient.js';
+import {
+  transportJson,
+  transportFetch,
+  readChatContent,
+  LLMTransportError,
+  breakerSnapshot,
+} from './llmClient.js';
 
 export { LLMTransportError, breakerSnapshot };
 
@@ -175,14 +184,14 @@ export async function chatCompletionDetailed({ system, user, model, signal = nul
   if (system) messages.push({ role: 'system', content: system });
   messages.push({ role: 'user', content: user });
 
-  try {
-    const data = await alemFetch(
+  const requestAlem = (maxTokens) =>
+    alemFetch(
       '/chat/completions',
       KEY_LLM(),
       {
         model: model || MODEL_LLM(),
         messages,
-        max_tokens: 3000,
+        max_tokens: maxTokens,
         temperature: 0.2,
         enable_thinking: false,
       },
@@ -190,8 +199,23 @@ export async function chatCompletionDetailed({ system, user, model, signal = nul
       'alem.chat',
       signal,
     );
-    const msg = data?.choices?.[0]?.message;
-    const text = msg?.content || msg?.reasoning_content || '';
+
+  try {
+    let data = await requestAlem(CHAT_MAX_TOKENS);
+    let { text, finishReason, truncated } = readChatContent(data);
+
+    // Reasoning ate the budget: one more try with room left for the answer.
+    if (truncated) {
+      data = await requestAlem(CHAT_MAX_TOKENS_RETRY);
+      ({ text, finishReason } = readChatContent(data));
+    }
+
+    if (!text) {
+      throw new LLMTransportError(`alem.chat: empty content (finish_reason=${finishReason})`, {
+        kind: 'server',
+      });
+    }
+
     return {
       text,
       provider: 'alem',
@@ -602,7 +626,7 @@ export async function verifyCompletion(beforeUrl, afterUrl, context = {}) {
             {
               type: 'text',
               text: `/no_think
-Ты проверяешь качество ремонта городской инфраструктуры в Алматы.
+Ты сравниваешь два фото городского объекта. Твой ответ только подсказка для сотрудника.
 Первое фото — проблема (ДО ремонта). Второе фото — результат (ПОСЛЕ ремонта).
 ${context.type ? `Тип проблемы: ${context.type}.` : ''}
 ${context.description ? `Описание: ${context.description}` : ''}
@@ -637,7 +661,7 @@ ${context.description ? `Описание: ${context.description}` : ''}
     return {
       verdict: 'SUSPICIOUS',
       confidence: 30,
-      reasoning: 'AI не смог проанализировать фото',
+      reasoning: 'Фото не удалось сравнить, нужна ручная проверка',
       changes_detected: raw.slice(0, 200),
     };
   }
@@ -655,7 +679,7 @@ ${context.description ? `Описание: ${context.description}` : ''}
     return {
       verdict: 'SUSPICIOUS',
       confidence: 30,
-      reasoning: 'Ошибка парсинга ответа AI',
+      reasoning: 'Фото не удалось сравнить, нужна ручная проверка',
       changes_detected: '',
     };
   }

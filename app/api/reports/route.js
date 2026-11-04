@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createReport, readReportsPage } from '../../../lib/server/reportRepository.js';
 import {
+  assertManagedRole,
   assertReportCreator,
   buildReportAuthorFields,
+  getBearerToken,
   requireAuthenticatedRequest,
 } from '../../../lib/server/requestAuth.js';
 import {
@@ -21,10 +23,29 @@ import { createServerSupabaseClient } from '../../../lib/server/supabaseServer.j
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/**
+ * Reports are public, but the reporter's identity is for staff only. An
+ * invalid or missing session just means the public view, never an error.
+ */
+async function resolveStaffToken(request) {
+  if (!getBearerToken(request.headers.get('authorization'))) return null;
+  try {
+    const auth = await requireAuthenticatedRequest(request);
+    assertManagedRole(auth);
+    return auth.token;
+  } catch {
+    return null;
+  }
+}
+
 export const GET = withRouteInstrumentation('reports.GET', async function GET(request) {
   try {
     const params = parseReportListParams(request.nextUrl.searchParams);
-    const page = await readReportsPage(params);
+    const staff = await resolveStaffToken(request);
+    const page = await readReportsPage(params, {
+      authToken: staff,
+      includePersonal: Boolean(staff),
+    });
     return NextResponse.json(page);
   } catch (error) {
     const appError = toAppError(error, 'Failed to read reports');
@@ -83,7 +104,7 @@ export const POST = withRouteInstrumentation('reports.POST', async function POST
         ...reportPayload,
         ...buildReportAuthorFields(auth.profile),
       },
-      { authToken: auth.token, aiPrediction: aiPrediction || null },
+      { authToken: auth.token, aiPrediction: aiPrediction || null, isDemo: auth.demo },
     );
 
     if (idempotencyKey) {

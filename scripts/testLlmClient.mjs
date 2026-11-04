@@ -9,6 +9,7 @@
 import {
   transportFetch,
   transportJson,
+  readChatContent,
   breakerSnapshot,
   LLMTransportError,
 } from '../backend/src/llmClient.js';
@@ -181,6 +182,28 @@ await group('network error → kind=network, retried', async () => {
   assert(data.ok === true, 'recovers from network errors');
   assert(calls === 3, `3 attempts (got ${calls})`);
   restoreFetch();
+});
+
+group('readChatContent', () => {
+  const ok = readChatContent({
+    choices: [{ finish_reason: 'stop', message: { content: '\n\n{"ok":true}' } }],
+  });
+  assert(ok.text === '{"ok":true}' && !ok.truncated, 'trims normal content');
+
+  const cut = readChatContent({
+    choices: [
+      { finish_reason: 'length', message: { content: null, reasoning_content: 'draft thinking' } },
+    ],
+  });
+  assert(cut.text === '', 'content:null never falls back to reasoning_content');
+  assert(cut.truncated === true, 'content:null + length is reported as truncated');
+
+  const stop = readChatContent({
+    choices: [{ finish_reason: 'stop', message: { content: null } }],
+  });
+  assert(stop.text === '' && stop.truncated === false, 'content:null + stop is not truncated');
+
+  assert(readChatContent(null).text === '', 'missing body is empty, not a crash');
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

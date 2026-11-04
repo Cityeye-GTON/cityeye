@@ -9,6 +9,7 @@ import {
 } from '../../../lib/server/rateLimit.js';
 import { captureError, withRouteInstrumentation } from '../../../lib/server/observability.js';
 import { CODES } from '../../../lib/server/errors.js';
+import { AI_PIPELINE_ENABLED } from '../../../lib/server/featureFlags.js';
 import { recordPipelineRun } from '../../../lib/server/pipelineRuns.js';
 import {
   prepareAnalyzeRequest,
@@ -21,6 +22,13 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export const POST = withRouteInstrumentation('analyze.POST', async function POST(request) {
+  if (!AI_PIPELINE_ENABLED) {
+    return Response.json(
+      { error: 'Pipeline is disabled', code: 'pipeline_disabled' },
+      { status: 503 },
+    );
+  }
+
   const rl = await enforceRateLimit(request, { bucket: 'analyze', max: 20, windowSec: 60 });
   if (!rl.allowed) return rateLimitResponse(rl);
 

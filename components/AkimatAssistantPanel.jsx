@@ -66,12 +66,12 @@ export function AkimatAssistantPanel({
   );
   const riskTone = RISK_META[data?.risk_level] ?? RISK_META.medium;
   const confTone = CONFIDENCE_META[data?.confidence_label] ?? CONFIDENCE_META.medium;
-  const source = data?.source === 'ai' ? 'Живой AI-режим' : 'Rule-engine fallback';
+  const source = data?.source === 'ai' ? 'Подсказка' : 'По правилам';
 
   async function copySummary() {
     if (!data) return;
     const lines = [
-      'AI-ассистент акимата',
+      'Сводка для акимата',
       '',
       data.executive_summary,
       '',
@@ -95,7 +95,7 @@ export function AkimatAssistantPanel({
       <div className="flex justify-between gap-3.5 items-start mb-3.5 flex-wrap">
         <div>
           <div className="text-[11px] text-indigo-500 font-extrabold uppercase tracking-wider mb-1">
-            AI-ассистент акимата
+            Сводка для акимата
           </div>
           <div className="text-lg font-extrabold text-slate-900 leading-tight">
             {focusedReport ? 'Рекомендация по выбранному кейсу' : 'Обзор оперативного контроля'}
@@ -103,7 +103,7 @@ export function AkimatAssistantPanel({
           <div className="mt-1 text-xs text-slate-500 leading-relaxed">
             {focusedReport
               ? `Фокус: ${focusedReport.detected_issue_title || focusedReport.type || 'кейс'}`
-              : 'Агрегированная AI-сводка по текущему контуру заявок'}
+              : 'Сводка по текущим заявкам'}
           </div>
         </div>
         <div className="flex gap-2 flex-wrap">
@@ -127,7 +127,7 @@ export function AkimatAssistantPanel({
             disabled={loading}
             className="px-3.5 py-2 rounded-[10px] bg-indigo-500 text-white text-xs font-bold hover:bg-indigo-600"
           >
-            {loading ? 'Обновляем...' : 'Обновить AI'}
+            {loading ? 'Обновляем...' : 'Обновить'}
           </button>
         </div>
       </div>
@@ -140,7 +140,7 @@ export function AkimatAssistantPanel({
       )}
       {!error && loading && !data && (
         <div className="rounded-[14px] border border-blue-100 bg-blue-50/40 px-4 py-4 text-blue-700 text-sm font-semibold">
-          AI-ассистент собирает сводку...
+          Собираем сводку...
         </div>
       )}
       {!loading && !error && !data && (
@@ -183,7 +183,7 @@ export function AkimatAssistantPanel({
             <MetaCell label="Срок реагирования" value={data.sla_target || 'Не задан'} />
             <MetaCell label="Эскалация" value={data.escalation_owner || 'Не требуется'} />
             <MetaCell label="Обоснование" value={data.reasoning} />
-            <MetaCell label="Уверенность AI" value={confTone.label} />
+            <MetaCell label="Уверенность" value={confTone.label} />
           </div>
 
           {/* Apply route */}
@@ -194,7 +194,7 @@ export function AkimatAssistantPanel({
                 disabled={routeApplying}
                 className="px-3.5 py-2 rounded-[10px] bg-indigo-500 text-white text-xs font-bold"
               >
-                {routeApplying ? 'Применяем...' : 'Применить AI-маршрут'}
+                {routeApplying ? 'Применяем...' : 'Применить маршрут'}
               </button>
               <button
                 onClick={() => onOpenReport?.(focusedReport)}

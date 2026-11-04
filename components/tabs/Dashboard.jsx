@@ -534,7 +534,7 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
             </div>
           )}
 
-          <AITriagePanel report={report} data={report} title="AI-досье кейса" />
+          <AITriagePanel report={report} data={report} title="Сводка по обращению" />
 
           {/* Meta grid */}
           <div
@@ -717,7 +717,7 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
             </div>
             {aiDossier.hasTriage && (
               <div style={{ marginBottom: 10, fontSize: 12, color: '#475569', lineHeight: 1.6 }}>
-                AI рекомендует маршрут:{' '}
+                Предложенный маршрут:{' '}
                 <strong style={{ color: aiDossier.suggestedRole.color }}>
                   {aiDossier.suggestedRole.label}
                 </strong>
@@ -1207,7 +1207,7 @@ export default function Dashboard({
     // By type breakdown
     const byType = {};
     reports.forEach((r) => {
-      const t = r.type || 'other';
+      const t = r.category || r.type || 'other';
       if (!byType[t])
         byType[t] = {
           type: t,
@@ -2403,8 +2403,8 @@ export default function Dashboard({
                                   fontWeight: 700,
                                 }}
                               >
-                                AI {String(r.confidence_label).toUpperCase()} ·{' '}
-                                {r.priority_score ?? 0}/100
+                                {String(r.confidence_label).toUpperCase()} · {r.priority_score ?? 0}
+                                /100
                               </div>
                             )}
                           </td>
@@ -2661,7 +2661,7 @@ function RouteButton({ active, label, color, onClick, disabled, recommended = fa
       }}
     >
       {label}
-      {recommended ? ' · AI' : ''}
+      {recommended ? ' · предложено' : ''}
     </button>
   );
 }

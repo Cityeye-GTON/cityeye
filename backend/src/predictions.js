@@ -120,11 +120,11 @@ function analyzeTypeTrends(reports) {
   const prevByType = {};
 
   for (const r of recent) {
-    const t = normalizeType(r.type ?? r.category);
+    const t = normalizeType(r.category ?? r.type);
     recentByType[t] = (recentByType[t] || 0) + 1;
   }
   for (const r of previous) {
-    const t = normalizeType(r.type ?? r.category);
+    const t = normalizeType(r.category ?? r.type);
     prevByType[t] = (prevByType[t] || 0) + 1;
   }
 

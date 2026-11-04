@@ -1,13 +1,22 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
+import { buildDemoUser, DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
 import { useCityEye } from './CityEyeProvider';
 import { PageLayout } from './PageLayout';
 
 export function ProtectedRoleGate({ role, children }) {
-  const { user, authLoading } = useCityEye();
+  const { user, authLoading, switchDemoRole } = useCityEye();
 
-  if (authLoading) {
+  // Demo visitors (never real accounts) move to the role this screen needs.
+  const needsDemoSwitch = DEMO_AUTH_ENABLED && !authLoading && user?.demo && user.role !== role;
+
+  useEffect(() => {
+    if (needsDemoSwitch) switchDemoRole(buildDemoUser(role));
+  }, [needsDemoSwitch, role, switchDemoRole]);
+
+  if (authLoading || needsDemoSwitch) {
     return (
       <PageLayout maxWidth="max-w-[720px]">
         <div className="glass-panel-matte rounded-[28px] px-8 py-7 text-center shadow-matte-xl">

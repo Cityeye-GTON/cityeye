@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { AI_PIPELINE_ENABLED } from '../../../../lib/server/featureFlags.js';
 import { buildAnalyticsOverview } from '../../../../backend/src/analytics.js';
 import { readAnalyticsSource } from '../../../../lib/server/reportRepository.js';
 import {
@@ -18,7 +19,7 @@ export const GET = withRouteInstrumentation('reports.pdf.GET', async function GE
 
   try {
     const url = new URL(request.url);
-    const withAi = url.searchParams.get('ai') !== 'false';
+    const withAi = AI_PIPELINE_ENABLED && url.searchParams.get('ai') !== 'false';
 
     // Gather all data in parallel
     const { reports, summary } = await readAnalyticsSource();
