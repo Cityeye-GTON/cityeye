@@ -279,7 +279,11 @@ export default function YandexMap({
   onLocationSelect,
   selectedReportId = null,
   onReportSelect,
+  center = DEFAULT_CENTER,
+  zoom = DEFAULT_ZOOM,
 }) {
+  // Starting position only. To move to another place, remount with a new key.
+  const initialViewRef = useRef({ center, zoom });
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const userPlacemarkRef = useRef(null);
@@ -309,8 +313,8 @@ export default function YandexMap({
 
         const map = new ymaps.Map(
           containerRef.current,
-          { center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM, controls: MAP_CONTROLS },
-          { suppressMapOpenBlock: true, yandexMapAutoSwitch: false },
+          { ...initialViewRef.current, controls: MAP_CONTROLS },
+          { suppressMapOpenBlock: true, yandexMapAutoSwitch: false, autoFitToViewport: 'always' },
         );
 
         mapRef.current = map;

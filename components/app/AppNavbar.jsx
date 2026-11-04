@@ -44,7 +44,7 @@ export function AppNavbar({ floating = false }) {
           : 'glass-navbar flex items-center justify-between gap-2 px-3 sm:px-5'
       }
     >
-      <Link href="/map" className="shrink-0 text-[15px] font-bold tracking-[-0.3px] text-city-text">
+      <Link href="/" className="shrink-0 text-[15px] font-bold tracking-[-0.3px] text-city-text">
         CityEye
       </Link>
 

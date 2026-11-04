@@ -1,5 +1,5 @@
-import MapPage from './map/page';
+import DirectionPicker from '../components/directions/DirectionPicker';
 
 export default function HomePage() {
-  return <MapPage />;
+  return <DirectionPicker />;
 }
