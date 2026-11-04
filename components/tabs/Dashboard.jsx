@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { AppNavbar } from '../app/AppNavbar';
+import { REPORT_STATUS_LABEL } from '../../lib/client/reportCollaboration';
 import {
   AreaChart,
   Area,
@@ -45,19 +47,20 @@ const NEXT_LABEL = {
   rejected: '↺ Вернуть',
 };
 const ST_LABEL = {
+  ...REPORT_STATUS_LABEL,
   new: 'Новый',
   in_progress: 'В работе',
   resolved: 'Решено',
   rejected: 'Отклонён',
 };
 const ST_COLOR = {
-  new: '#6366f1',
+  new: '#0b4ea2',
   in_progress: '#f59e0b',
   resolved: '#22c55e',
   rejected: '#94a3b8',
 };
 const ST_BG = {
-  new: 'rgba(99,102,241,0.1)',
+  new: 'rgba(11,78,162,0.1)',
   in_progress: 'rgba(245,158,11,0.1)',
   resolved: 'rgba(34,197,94,0.1)',
   rejected: 'rgba(148,163,184,0.1)',
@@ -256,7 +259,7 @@ function ChartTooltip({ active, payload, label }) {
     <div
       style={{
         background: '#fff',
-        border: '1px solid #e2e8f0',
+        border: '1px solid #e5e8ef',
         borderRadius: 10,
         padding: '10px 14px',
         fontSize: 12,
@@ -284,7 +287,7 @@ function StatCard({ value, label, color, icon, sub }) {
     <div
       style={{
         background: '#fff',
-        border: '1px solid #e8eaed',
+        border: '1px solid #e5e8ef',
         borderRadius: 14,
         padding: '18px 20px',
       }}
@@ -460,7 +463,7 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
             style={{
               height: 120,
               borderRadius: '20px 20px 0 0',
-              background: '#f4f5f7',
+              background: '#f5f6f8',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -570,8 +573,6 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
                   fontSize: 11,
                   color: '#16a34a',
                   fontWeight: 700,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.5px',
                   marginBottom: 8,
                 }}
               >
@@ -652,7 +653,7 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
                 onClick={advance}
                 style={{
                   flex: 1,
-                  background: '#6366f1',
+                  background: '#0b4ea2',
                   color: '#fff',
                   border: 'none',
                   borderRadius: 10,
@@ -661,7 +662,7 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
                   fontWeight: 700,
                   cursor: busy ? 'not-allowed' : 'pointer',
                   opacity: busy ? 0.6 : 1,
-                  boxShadow: '0 2px 10px rgba(99,102,241,0.3)',
+                  boxShadow: '0 2px 10px rgba(11,78,162,0.3)',
                 }}
               >
                 {busy ? '...' : NEXT_LABEL[report.status]}
@@ -688,7 +689,7 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
             <button
               onClick={onClose}
               style={{
-                background: '#f4f5f7',
+                background: '#f5f6f8',
                 color: '#64748b',
                 border: 'none',
                 borderRadius: 10,
@@ -708,8 +709,6 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
                 fontSize: 11,
                 color: '#94a3b8',
                 fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.5px',
                 marginBottom: 10,
               }}
             >
@@ -727,7 +726,7 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
               <RouteButton
                 active={responsibility === 'government'}
                 label="Вести акиматом"
-                color="#6366f1"
+                color="#0b4ea2"
                 recommended={aiDossier.suggestedRoleKey === 'government'}
                 onClick={() => routeTo(buildGovernmentRouteFields())}
                 disabled={busy}
@@ -758,14 +757,12 @@ function ReportModal({ report: initialReport, user, onClose, onStatusChange, onR
 
 function Cell({ label, value }) {
   return (
-    <div style={{ background: '#f8fafc', borderRadius: 8, padding: '10px 12px' }}>
+    <div style={{ background: '#f8f9fb', borderRadius: 8, padding: '10px 12px' }}>
       <div
         style={{
           fontSize: 10,
           color: '#94a3b8',
           fontWeight: 700,
-          textTransform: 'uppercase',
-          letterSpacing: '0.4px',
           marginBottom: 4,
         }}
       >
@@ -831,7 +828,7 @@ function buildTodayReactionReason(report) {
 }
 
 function buildSharedStuckReason(report) {
-  if (!getAssignedOrgName(report)) return 'Shared-case без назначенной организации';
+  if (!getAssignedOrgName(report)) return 'Совместное обращение без организации';
   if (!report?.partner_comment) return 'Нет координационного комментария';
   if (report?.status === 'waiting_partner') return 'Кейс завис в ожидании ответа партнёра';
   return 'Нужна синхронизация между акиматом и подрядчиком';
@@ -884,7 +881,7 @@ function ControlCaseItem({ report, reason, onOpen }) {
         width: '100%',
         textAlign: 'left',
         background: '#fff',
-        border: '1px solid #e2e8f0',
+        border: '1px solid #e5e8ef',
         borderRadius: 14,
         padding: '12px 14px',
         cursor: 'pointer',
@@ -947,7 +944,7 @@ function ControlCaseItem({ report, reason, onOpen }) {
             display: 'inline-flex',
             alignItems: 'center',
             borderRadius: 999,
-            background: ST_BG[report.status] ?? '#f8fafc',
+            background: ST_BG[report.status] ?? '#f8f9fb',
             color: ST_COLOR[report.status] ?? '#64748b',
             border: `1px solid ${ST_COLOR[report.status] ?? '#cbd5e1'}40`,
             padding: '5px 9px',
@@ -975,7 +972,7 @@ function ControlCaseItem({ report, reason, onOpen }) {
         <div style={{ fontSize: 11, color: '#94a3b8', lineHeight: 1.5 }}>
           {getReporterName(report)} · {REPORTER_ROLE_LABEL[getReporterRole(report)]}
         </div>
-        <div style={{ fontSize: 11, color: '#6366f1', fontWeight: 700 }}>Открыть кейс</div>
+        <div style={{ fontSize: 11, color: '#0b4ea2', fontWeight: 700 }}>Открыть кейс</div>
       </div>
     </button>
   );
@@ -994,8 +991,8 @@ function ControlBoard({ reactionToday = [], stuckShared = [], onOpen }) {
       <div
         style={{
           background: '#fff',
-          border: '1px solid #e8eaed',
-          borderRadius: 16,
+          border: '1px solid #e5e8ef',
+          borderRadius: 14,
           padding: '18px 20px',
         }}
       >
@@ -1040,7 +1037,7 @@ function ControlBoard({ reactionToday = [], stuckShared = [], onOpen }) {
             style={{
               borderRadius: 14,
               border: '1px dashed #d1d5db',
-              background: '#f8fafc',
+              background: '#f8f9fb',
               padding: '16px 18px',
               fontSize: 13,
               color: '#64748b',
@@ -1066,8 +1063,8 @@ function ControlBoard({ reactionToday = [], stuckShared = [], onOpen }) {
       <div
         style={{
           background: '#fff',
-          border: '1px solid #e8eaed',
-          borderRadius: 16,
+          border: '1px solid #e5e8ef',
+          borderRadius: 14,
           padding: '18px 20px',
         }}
       >
@@ -1082,7 +1079,7 @@ function ControlBoard({ reactionToday = [], stuckShared = [], onOpen }) {
         >
           <div>
             <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>
-              Зависшие shared-case
+              Зависшие совместные обращения
             </div>
             <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 3 }}>
               Совместные кейсы, где акимату нужно снять блокировку и вернуть движение
@@ -1112,14 +1109,14 @@ function ControlBoard({ reactionToday = [], stuckShared = [], onOpen }) {
             style={{
               borderRadius: 14,
               border: '1px dashed #d1d5db',
-              background: '#f8fafc',
+              background: '#f8f9fb',
               padding: '16px 18px',
               fontSize: 13,
               color: '#64748b',
               lineHeight: 1.6,
             }}
           >
-            Сейчас нет shared-case, требующих ручной координации.
+            Сейчас нет совместных обращений, требующих координации.
           </div>
         ) : (
           <div style={{ display: 'grid', gap: 10 }}>
@@ -1148,7 +1145,6 @@ export default function Dashboard({
   onStatusChange,
   onTabChange,
   user,
-  onLogout,
 }) {
   const [filterSev, setFilterSev] = useState('all');
   const [filterSt, setFilterSt] = useState('all');
@@ -1159,7 +1155,6 @@ export default function Dashboard({
   const [assistantLoading, setAssistantLoading] = useState(false);
   const [assistantError, setAssistantError] = useState(null);
   const [assistantRouteBusy, setAssistantRouteBusy] = useState(false);
-  const [activeNav, setActiveNav] = useState('chart');
   const [lastUpdated, setLastUpdated] = useState(null);
 
   const refreshReports = useCallback(async () => {
@@ -1199,7 +1194,7 @@ export default function Dashboard({
       waste: '#84cc16',
       greenery: '#22c55e',
       utilities: '#06b6d4',
-      parking: '#8b5cf6',
+      parking: '#0b4ea2',
       vandal: '#ec4899',
       other: '#94a3b8',
     };
@@ -1449,7 +1444,7 @@ export default function Dashboard({
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
-          background: '#f4f5f7',
+          background: '#f5f6f8',
           gap: 16,
           fontFamily: "'Inter', system-ui, sans-serif",
         }}
@@ -1458,7 +1453,7 @@ export default function Dashboard({
           style={{
             width: 64,
             height: 64,
-            borderRadius: 16,
+            borderRadius: 14,
             background: 'rgba(239,68,68,0.08)',
             display: 'flex',
             alignItems: 'center',
@@ -1479,13 +1474,13 @@ export default function Dashboard({
             marginTop: 8,
             padding: '10px 24px',
             borderRadius: 10,
-            background: '#6366f1',
+            background: '#0b4ea2',
             color: '#fff',
             border: 'none',
             fontSize: 14,
             fontWeight: 600,
             cursor: 'pointer',
-            boxShadow: '0 4px 12px rgba(99,102,241,0.3)',
+            boxShadow: '0 4px 12px rgba(11,78,162,0.3)',
           }}
         >
           Вернуться на карту
@@ -1494,255 +1489,75 @@ export default function Dashboard({
     );
   }
 
-  const sideNavItems = [
-    { id: 'map', icon: 'map', label: 'Карта' },
-    { id: 'feed', icon: 'feed', label: 'Лента' },
-    { id: 'chart', icon: 'chart', label: 'Дашборд' },
-  ];
-
   return (
     <div
       className="gov-dashboard"
       style={{
         height: '100dvh',
         display: 'flex',
+        flexDirection: 'column',
         overflow: 'hidden',
-        background: '#f4f5f7',
+        background: '#f5f6f8',
         fontFamily: "'Inter', system-ui, sans-serif",
       }}
     >
-      {/* ── Sidebar ── */}
-      <aside
-        className="gov-dashboard-sidebar"
-        style={{
-          width: 72,
-          flexShrink: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          padding: '16px 0',
-          background: '#fff',
-          borderRight: '1px solid #e8eaed',
-        }}
-      >
-        <div
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 12,
-            background: 'linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 28,
-            boxShadow: '0 4px 12px rgba(99,102,241,0.35)',
-          }}
-        >
-          <Icon n="eye" size={18} color="white" />
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 4,
-            width: '100%',
-            alignItems: 'center',
-          }}
-        >
-          {sideNavItems.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => (item.id === 'chart' ? setActiveNav('chart') : onTabChange?.(item.id))}
-              title={item.label}
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 11,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: activeNav === item.id ? 'rgba(99,102,241,0.1)' : 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                transition: 'background 0.15s',
-              }}
-            >
-              <Icon n={item.icon} size={19} color={activeNav === item.id ? '#6366f1' : '#94a3b8'} />
-            </button>
-          ))}
-        </div>
-        <div style={{ flex: 1 }} />
-        <button
-          onClick={onLogout}
-          title="Выйти"
-          style={{
-            width: 44,
-            height: 44,
-            borderRadius: 11,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'transparent',
-            border: 'none',
-            cursor: 'pointer',
-          }}
-        >
-          <Icon n="logout" size={19} color="#94a3b8" />
-        </button>
-      </aside>
+      <AppNavbar />
 
       {/* ── Main ── */}
       <div
         className="gov-dashboard-main"
         style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
       >
-        {/* ── Navbar ── */}
-        <header
-          className="gov-dashboard-header"
-          style={{
-            height: 64,
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            padding: '0 24px',
-            gap: 12,
-            background: '#fff',
-            borderBottom: '1px solid #e8eaed',
-          }}
-        >
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: '#0f172a' }}>Панель акимата</div>
-            {lastUpdated && (
-              <div style={{ fontSize: 11, color: '#94a3b8' }}>
-                Обновлено: {lastUpdated.toLocaleTimeString('ru-RU')}
-              </div>
-            )}
-          </div>
-          <div style={{ flex: 1 }} />
-
-          {/* Live indicator */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-              background: '#f0fdf4',
-              border: '1px solid #bbf7d0',
-              borderRadius: 20,
-              padding: '4px 12px',
-            }}
-          >
-            <div
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: '#22c55e',
-                animation: 'pulse 2s infinite',
-              }}
-            />
-            <span style={{ fontSize: 11, color: '#16a34a', fontWeight: 600 }}>Live</span>
-          </div>
-
-          <button
-            onClick={refreshReports}
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 9,
-              background: '#f4f5f7',
-              border: '1px solid #e8eaed',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            <Icon n="refresh" size={15} color="#64748b" />
-          </button>
-
-          {/* Gov profile chip */}
-          <div
-            className="gov-dashboard-profile"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 10,
-              background: '#fafafa',
-              border: '1px solid #e8eaed',
-              borderRadius: 40,
-              padding: '5px 14px 5px 5px',
-            }}
-          >
-            <div style={{ position: 'relative' }}>
-              <img
-                src={user?.avatar ?? '/ruslan-avatar.jpg'}
-                alt="avatar"
-                style={{
-                  width: 34,
-                  height: 34,
-                  borderRadius: '50%',
-                  objectFit: 'cover',
-                  border: '2px solid #6366f1',
-                  display: 'block',
-                }}
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none';
-                  e.currentTarget.nextSibling.style.display = 'flex';
-                }}
-              />
-              <div
-                style={{
-                  display: 'none',
-                  width: 34,
-                  height: 34,
-                  borderRadius: '50%',
-                  background: '#eef2ff',
-                  border: '2px solid #6366f1',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: '#6366f1',
-                }}
-              >
-                {user?.initials ?? 'RB'}
-              </div>
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: 0,
-                  right: 0,
-                  width: 9,
-                  height: 9,
-                  borderRadius: '50%',
-                  background: '#22c55e',
-                  border: '1.5px solid #fff',
-                }}
-              />
-            </div>
-            <div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: '#0f172a', lineHeight: 1.2 }}>
-                {user?.name ?? 'Ruslan Berdenov'}
-              </div>
-              <div style={{ fontSize: 10, color: '#6366f1', fontWeight: 500 }}>
-                Зам. акима Алматы
-              </div>
-            </div>
-          </div>
-        </header>
-
         {/* ── Scrollable body ── */}
         <div
           className="gov-dashboard-content"
           style={{ flex: 1, minWidth: 0, overflowY: 'auto', padding: '24px 28px 40px' }}
         >
           {/* Title */}
-          <div style={{ marginBottom: 20 }}>
-            <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, color: '#0f172a' }}>Сегодня</h1>
-            <p style={{ margin: '5px 0 0', fontSize: 14, color: '#64748b' }}>
-              {total} обращений всего · {newCnt} новых · {inProgCnt} в работе · {resolvedCnt} решено
-            </p>
+          <div
+            style={{
+              marginBottom: 20,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 12,
+            }}
+          >
+            <div>
+              <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0f172a' }}>
+                Панель акимата
+              </h1>
+              <p style={{ margin: '5px 0 0', fontSize: 14, color: '#64748b' }}>
+                {total} обращений всего · {newCnt} новых · {inProgCnt} в работе · {resolvedCnt}{' '}
+                решено
+              </p>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              {lastUpdated && (
+                <span style={{ fontSize: 13, color: '#64748b' }}>
+                  Обновлено: {lastUpdated.toLocaleTimeString('ru-RU')}
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={refreshReports}
+                aria-label="Обновить"
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 8,
+                  background: '#fff',
+                  border: '1px solid #e5e8ef',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <Icon n="refresh" size={15} color="#64748b" />
+              </button>
+            </div>
           </div>
 
           {/* ── Stat cards ── */}
@@ -1758,7 +1573,7 @@ export default function Dashboard({
             <StatCard
               value={total}
               label="Всего обращений"
-              color="#6366f1"
+              color="#0b4ea2"
               icon="chart"
               sub="в базе"
             />
@@ -1811,8 +1626,8 @@ export default function Dashboard({
           <div
             style={{
               background: '#fff',
-              border: '1px solid #e8eaed',
-              borderRadius: 16,
+              border: '1px solid #e5e8ef',
+              borderRadius: 14,
               padding: '20px 20px 12px',
               marginBottom: 20,
             }}
@@ -1835,7 +1650,7 @@ export default function Dashboard({
               </div>
               <div style={{ display: 'flex', gap: 16 }}>
                 {[
-                  { color: '#6366f1', label: 'Новые' },
+                  { color: '#0b4ea2', label: 'Новые' },
                   { color: '#22c55e', label: 'Решённые' },
                 ].map((l) => (
                   <div key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1851,8 +1666,8 @@ export default function Dashboard({
               <AreaChart data={chartData} margin={{ top: 4, right: 10, left: -20, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gNew" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6366f1" stopOpacity={0.15} />
-                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                    <stop offset="5%" stopColor="#0b4ea2" stopOpacity={0.15} />
+                    <stop offset="95%" stopColor="#0b4ea2" stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="gRes" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#22c55e" stopOpacity={0.12} />
@@ -1870,17 +1685,17 @@ export default function Dashboard({
                 <YAxis tick={{ fill: '#cbd5e1', fontSize: 10 }} axisLine={false} tickLine={false} />
                 <Tooltip
                   content={<ChartTooltip />}
-                  cursor={{ stroke: '#e2e8f0', strokeWidth: 1 }}
+                  cursor={{ stroke: '#e5e8ef', strokeWidth: 1 }}
                 />
                 <Area
                   type="monotone"
                   dataKey="new"
                   name="Новые"
-                  stroke="#6366f1"
+                  stroke="#0b4ea2"
                   strokeWidth={2}
                   fill="url(#gNew)"
                   dot={false}
-                  activeDot={{ r: 4, fill: '#6366f1' }}
+                  activeDot={{ r: 4, fill: '#0b4ea2' }}
                 />
                 <Area
                   type="monotone"
@@ -1905,13 +1720,13 @@ export default function Dashboard({
             <div
               style={{
                 background: '#fff',
-                border: '1px solid #e8eaed',
-                borderRadius: 16,
+                border: '1px solid #e5e8ef',
+                borderRadius: 14,
                 padding: '20px',
               }}
             >
               <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginBottom: 4 }}>
-                Breakdown по типам
+                По типам
               </div>
               <div style={{ fontSize: 12, color: '#94a3b8', marginBottom: 14 }}>
                 Распределение кейсов по категориям
@@ -1982,14 +1797,14 @@ export default function Dashboard({
               <div
                 style={{
                   background: '#fff',
-                  border: '1px solid #e8eaed',
-                  borderRadius: 16,
+                  border: '1px solid #e5e8ef',
+                  borderRadius: 14,
                   padding: '20px',
                   flex: 1,
                 }}
               >
                 <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a', marginBottom: 14 }}>
-                  SLA Performance
+                  Соблюдение сроков
                 </div>
                 <div
                   className="gov-dashboard-two-col"
@@ -2011,7 +1826,7 @@ export default function Dashboard({
                       {analytics.slaPercent}%
                     </div>
                     <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 2 }}>
-                      SLA compliance (72ч)
+                      В срок (72 ч)
                     </div>
                   </div>
                   <div>
@@ -2048,7 +1863,7 @@ export default function Dashboard({
                   />
                 </div>
                 <div style={{ fontSize: 11, color: '#64748b', marginTop: 6 }}>
-                  {analytics.slaCompliant} из {analytics.resolvedCount} закрыты в рамках SLA
+                  {analytics.slaCompliant} из {analytics.resolvedCount} закрыты в срок
                 </div>
               </div>
 
@@ -2056,8 +1871,8 @@ export default function Dashboard({
               <div
                 style={{
                   background: '#fff',
-                  border: '1px solid #e8eaed',
-                  borderRadius: 16,
+                  border: '1px solid #e5e8ef',
+                  borderRadius: 14,
                   padding: '20px',
                   flex: 1,
                 }}
@@ -2067,9 +1882,9 @@ export default function Dashboard({
                 </div>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {[
-                    { label: 'Акимат', count: analytics.govRoute, color: '#6366f1', bg: '#eef2ff' },
+                    { label: 'Акимат', count: analytics.govRoute, color: '#0b4ea2', bg: '#eef4fc' },
                     {
-                      label: 'Shared',
+                      label: 'Совместно',
                       count: analytics.sharedCnt,
                       color: '#a16207',
                       bg: '#fef3c7',
@@ -2123,8 +1938,8 @@ export default function Dashboard({
           <div
             style={{
               background: '#fff',
-              border: '1px solid #e8eaed',
-              borderRadius: 16,
+              border: '1px solid #e5e8ef',
+              borderRadius: 14,
               overflow: 'hidden',
             }}
           >
@@ -2159,7 +1974,7 @@ export default function Dashboard({
                       paddingRight: 12,
                       height: 34,
                       borderRadius: 8,
-                      border: '1px solid #e5e7eb',
+                      border: '1px solid #e5e8ef',
                       fontSize: 13,
                       width: 200,
                       fontFamily: 'inherit',
@@ -2209,20 +2024,18 @@ export default function Dashboard({
                       fontWeight: 600,
                       cursor: 'pointer',
                       background:
-                        filterSt === s.id
-                          ? (ST_BG[s.id] ?? 'rgba(99,102,241,0.08)')
-                          : 'transparent',
-                      color: filterSt === s.id ? (ST_COLOR[s.id] ?? '#6366f1') : '#94a3b8',
+                        filterSt === s.id ? (ST_BG[s.id] ?? 'rgba(11,78,162,0.08)') : 'transparent',
+                      color: filterSt === s.id ? (ST_COLOR[s.id] ?? '#0b4ea2') : '#94a3b8',
                       border:
                         filterSt === s.id
-                          ? `1px solid ${ST_COLOR[s.id] ?? '#6366f1'}50`
+                          ? `1px solid ${ST_COLOR[s.id] ?? '#0b4ea2'}50`
                           : '1px solid transparent',
                     }}
                   >
                     {s.label}
                   </button>
                 ))}
-                <div style={{ width: 1, background: '#e5e7eb', margin: '0 4px' }} />
+                <div style={{ width: 1, background: '#e5e8ef', margin: '0 4px' }} />
                 {/* Severity */}
                 {[
                   { id: 'all', label: 'Все приоритеты' },
@@ -2242,12 +2055,12 @@ export default function Dashboard({
                       cursor: 'pointer',
                       background:
                         filterSev === s.id
-                          ? (SEV_BG[s.id] ?? 'rgba(99,102,241,0.08)')
+                          ? (SEV_BG[s.id] ?? 'rgba(11,78,162,0.08)')
                           : 'transparent',
-                      color: filterSev === s.id ? (SEV_COLOR[s.id] ?? '#6366f1') : '#94a3b8',
+                      color: filterSev === s.id ? (SEV_COLOR[s.id] ?? '#0b4ea2') : '#94a3b8',
                       border:
                         filterSev === s.id
-                          ? `1px solid ${SEV_COLOR[s.id] ?? '#6366f1'}50`
+                          ? `1px solid ${SEV_COLOR[s.id] ?? '#0b4ea2'}50`
                           : '1px solid transparent',
                     }}
                   >
@@ -2295,8 +2108,6 @@ export default function Dashboard({
                             fontSize: 11,
                             fontWeight: 600,
                             color: '#94a3b8',
-                            textTransform: 'uppercase',
-                            letterSpacing: '0.5px',
                             whiteSpace: 'nowrap',
                           }}
                         >
@@ -2323,7 +2134,7 @@ export default function Dashboard({
                             setSelected(r);
                           }}
                           style={{
-                            borderBottom: isLast ? 'none' : '1px solid #f8fafc',
+                            borderBottom: isLast ? 'none' : '1px solid #f8f9fb',
                             cursor: 'pointer',
                             transition: 'background 0.1s',
                           }}
@@ -2341,7 +2152,7 @@ export default function Dashboard({
                                   height: 40,
                                   borderRadius: 8,
                                   objectFit: 'cover',
-                                  border: '1px solid #e8eaed',
+                                  border: '1px solid #e5e8ef',
                                   display: 'block',
                                 }}
                               />
@@ -2351,8 +2162,8 @@ export default function Dashboard({
                                   width: 40,
                                   height: 40,
                                   borderRadius: 8,
-                                  background: '#f4f5f7',
-                                  border: '1px solid #e8eaed',
+                                  background: '#f5f6f8',
+                                  border: '1px solid #e5e8ef',
                                   display: 'flex',
                                   alignItems: 'center',
                                   justifyContent: 'center',
@@ -2399,11 +2210,16 @@ export default function Dashboard({
                                 style={{
                                   marginTop: 5,
                                   fontSize: 11,
-                                  color: '#6366f1',
+                                  color: '#0b4ea2',
                                   fontWeight: 700,
                                 }}
                               >
-                                {String(r.confidence_label).toUpperCase()} · {r.priority_score ?? 0}
+                                {{
+                                  high: 'Высокая уверенность',
+                                  medium: 'Средняя уверенность',
+                                  low: 'Низкая уверенность',
+                                }[String(r.confidence_label).toLowerCase()] ?? ''}{' '}
+                                · {r.priority_score ?? 0}
                                 /100
                               </div>
                             )}
@@ -2524,8 +2340,8 @@ export default function Dashboard({
               <div
                 style={{
                   background: '#fff',
-                  border: '1px solid #e8eaed',
-                  borderRadius: 16,
+                  border: '1px solid #e5e8ef',
+                  borderRadius: 14,
                   padding: '20px 24px',
                   marginTop: 20,
                 }}
@@ -2613,7 +2429,7 @@ export default function Dashboard({
 function QuickAction({ reportId, current, next, onDone }) {
   const [busy, setBusy] = useState(false);
   const label = NEXT_LABEL[current];
-  const color = next === 'resolved' ? '#22c55e' : '#6366f1';
+  const color = next === 'resolved' ? '#22c55e' : '#0b4ea2';
 
   async function handle() {
     setBusy(true);
@@ -2652,7 +2468,7 @@ function RouteButton({ active, label, color, onClick, disabled, recommended = fa
       style={{
         background: active ? `${color}16` : recommended ? `${color}08` : '#fff',
         color,
-        border: `1px solid ${active ? `${color}55` : recommended ? `${color}40` : '#e5e7eb'}`,
+        border: `1px solid ${active ? `${color}55` : recommended ? `${color}40` : '#e5e8ef'}`,
         borderRadius: 10,
         padding: '9px 14px',
         fontSize: 12,

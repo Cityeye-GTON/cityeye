@@ -11,8 +11,8 @@ const WINDOWS = [
 
 const CARD_STYLE = {
   background: '#fff',
-  border: '1px solid #e8eaed',
-  borderRadius: 16,
+  border: '1px solid #e5e8ef',
+  borderRadius: 14,
   padding: '18px 20px',
 };
 
@@ -22,7 +22,6 @@ const META_LABEL = {
   fontSize: 11,
   fontWeight: 600,
   color: '#64748b',
-  textTransform: 'uppercase',
   letterSpacing: 0.4,
 };
 
@@ -52,20 +51,20 @@ function pickTone(kind, value) {
   }
   if (kind === 'fallback' || kind === 'deadline') {
     if (value >= 0.1) return { color: '#c2410c', bg: '#fff7ed', border: '#fed7aa' };
-    return { color: '#0f172a', bg: '#f8fafc', border: '#e2e8f0' };
+    return { color: '#0f172a', bg: '#f8f9fb', border: '#e5e8ef' };
   }
-  return { color: '#0f172a', bg: '#f8fafc', border: '#e2e8f0' };
+  return { color: '#0f172a', bg: '#f8f9fb', border: '#e5e8ef' };
 }
 
 function Stat({ label, value, hint, tone }) {
-  const t = tone || { color: '#0f172a', bg: '#f8fafc', border: '#e2e8f0' };
+  const t = tone || { color: '#0f172a', bg: '#f8f9fb', border: '#e5e8ef' };
   return (
     <div
       style={{
         flex: '1 1 140px',
         minWidth: 140,
-        background: t.bg || '#f8fafc',
-        border: `1px solid ${t.border || '#e2e8f0'}`,
+        background: t.bg || '#f8f9fb',
+        border: `1px solid ${t.border || '#e5e8ef'}`,
         borderRadius: 12,
         padding: '12px 14px',
       }}
@@ -79,7 +78,7 @@ function Stat({ label, value, hint, tone }) {
   );
 }
 
-function Bar({ name, count, max, color = '#6366f1' }) {
+function Bar({ name, count, max, color = '#0b4ea2' }) {
   const pct = max > 0 ? (count / max) * 100 : 0;
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
@@ -123,7 +122,7 @@ function Bar({ name, count, max, color = '#6366f1' }) {
   );
 }
 
-function BucketCard({ title, hint, buckets, color = '#6366f1' }) {
+function BucketCard({ title, hint, buckets, color = '#0b4ea2' }) {
   const entries = Object.entries(buckets || {})
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
@@ -139,7 +138,7 @@ function BucketCard({ title, hint, buckets, color = '#6366f1' }) {
           style={{
             borderRadius: 12,
             border: '1px dashed #d1d5db',
-            background: '#f8fafc',
+            background: '#f8f9fb',
             padding: '14px 16px',
             fontSize: 12,
             color: '#64748b',
@@ -252,7 +251,7 @@ export function AdminMetricsPanel({ user }) {
             style={{
               display: 'flex',
               background: '#fff',
-              border: '1px solid #e8eaed',
+              border: '1px solid #e5e8ef',
               borderRadius: 10,
               padding: 3,
             }}
@@ -269,7 +268,7 @@ export function AdminMetricsPanel({ user }) {
                   borderRadius: 7,
                   border: 'none',
                   cursor: 'pointer',
-                  background: w.key === windowKey ? '#6366f1' : 'transparent',
+                  background: w.key === windowKey ? '#0b4ea2' : 'transparent',
                   color: w.key === windowKey ? '#fff' : '#475569',
                   transition: 'background 0.2s',
                 }}
@@ -287,7 +286,7 @@ export function AdminMetricsPanel({ user }) {
               width: 36,
               height: 36,
               borderRadius: 10,
-              border: '1px solid #e8eaed',
+              border: '1px solid #e5e8ef',
               background: '#fff',
               color: '#475569',
               cursor: loading ? 'wait' : 'pointer',
@@ -310,7 +309,7 @@ export function AdminMetricsPanel({ user }) {
             Метрики доступны только с настоящей авторизацией
           </div>
           <div style={{ fontSize: 12, color: '#9a3412', marginTop: 4 }}>
-            Войдите через аккаунт акимата. Demo-вход не имеет доступа к серверным данным.
+            Войдите через аккаунт акимата. В демо этот раздел недоступен.
           </div>
         </div>
       )}
@@ -428,7 +427,7 @@ export function AdminMetricsPanel({ user }) {
               title="По классификатору"
               hint="Источник решения о типе"
               buckets={summary.by_classifier}
-              color="#6366f1"
+              color="#0b4ea2"
             />
             <BucketCard
               title="По маршруту"
@@ -495,7 +494,7 @@ export function AdminMetricsPanel({ user }) {
                 style={{
                   borderRadius: 12,
                   border: '1px dashed #d1d5db',
-                  background: '#f8fafc',
+                  background: '#f8f9fb',
                   padding: '14px 16px',
                   fontSize: 12,
                   color: '#64748b',

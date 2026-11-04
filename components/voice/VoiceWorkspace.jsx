@@ -105,7 +105,7 @@ function ResolveForm({ problem, roleId, onDone }) {
         type="button"
         disabled={busy || !note.trim()}
         onClick={resolve}
-        className="mt-1 min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+        className="mt-1 min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
       >
         Закрыть проблему
       </button>
@@ -165,7 +165,7 @@ function MapScreen({ direction, overview, roleId, refresh }) {
             Закрытая проблема
           </li>
           <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-slate-700/40" />
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-gov-600/40" />
             Несколько обращений рядом
           </li>
         </ul>
@@ -308,7 +308,7 @@ function AppealForm({ direction, overview, roleId, onDone }) {
       <button
         type="submit"
         disabled={busy || !topicId}
-        className="mt-3 min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+        className="mt-3 min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
       >
         {busy ? 'Сохраняем…' : 'Сохранить обращение'}
       </button>
@@ -390,7 +390,7 @@ function ImportPanel({ direction, overview, roleId, onDone }) {
               type="button"
               disabled={busy}
               onClick={runImport}
-              className="mt-2 min-h-11 rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-50"
+              className="mt-2 min-h-11 rounded-lg bg-gov-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
             >
               {busy ? 'Импортируем…' : `Импортировать (${parsed.appeals.length})`}
             </button>
@@ -451,7 +451,7 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[20px] font-bold text-city-text">Обращения</h1>
+      <h1 className="text-[24px] font-bold text-city-text">Обращения</h1>
       <AppealForm direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
       <ImportPanel direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
       {overview.telegramBotUsername && (
@@ -518,7 +518,7 @@ function CountBars({ rows, valueKey }) {
           <span className="h-3 overflow-hidden rounded-sm bg-city-surface2">
             {row[valueKey] > 0 && (
               <span
-                className="block h-full rounded-r bg-slate-700"
+                className="block h-full rounded-r bg-gov-600"
                 style={{ width: `${(row[valueKey] / max) * 100}%` }}
               />
             )}
@@ -538,7 +538,7 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] font-bold text-city-text">Темы и районы</h1>
+        <h1 className="text-[24px] font-bold text-city-text">Темы и районы</h1>
         <div role="group" aria-label="Период" className="flex gap-1">
           {PERIOD_OPTIONS.map((option) => (
             <button
@@ -548,7 +548,7 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
               onClick={() => setDays(option)}
               className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${
                 days === option
-                  ? 'bg-slate-900 text-white'
+                  ? 'bg-gov-600 text-white'
                   : 'border border-city-border bg-white text-city-muted hover:text-city-text'
               }`}
             >
@@ -638,7 +638,7 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
 function LogScreen({ overview }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[20px] font-bold text-city-text">Журнал</h1>
+      <h1 className="text-[24px] font-bold text-city-text">Журнал</h1>
       {overview.log.length === 0 ? (
         <p className="text-[14px] text-city-muted">Записей пока нет.</p>
       ) : (

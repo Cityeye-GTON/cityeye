@@ -11,6 +11,7 @@ import {
   resolveDirectionScreen,
 } from '../../lib/directions/modules';
 import { useCityEye } from '../app/CityEyeProvider';
+import { DemoRoleSelect, HeaderLogo, HeaderNavLink } from '../ui/HeaderParts';
 import { useDirections } from './useDirections';
 
 const MODULE_WORKSPACES = {
@@ -38,9 +39,7 @@ function DirectionHeader({ direction, directions, directionModule, screen, roleI
 
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-city-border bg-white px-3 py-2.5 sm:px-5">
-      <Link href="/" className="text-[15px] font-bold tracking-[-0.3px] text-city-text">
-        CityEye
-      </Link>
+      <HeaderLogo />
 
       <select
         aria-label="Направление"
@@ -62,37 +61,19 @@ function DirectionHeader({ direction, directions, directionModule, screen, roleI
         {directionModule.screens.map((item, index) => {
           const active = item.id === screen?.id;
           return (
-            <Link
+            <HeaderNavLink
               key={item.id}
               href={index === 0 ? `/d/${direction.slug}` : `/d/${direction.slug}/${item.id}`}
-              aria-current={active ? 'page' : undefined}
-              className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] transition ${
-                active
-                  ? 'bg-slate-900 text-white'
-                  : 'text-city-muted hover:bg-city-surface2 hover:text-city-text'
-              }`}
+              active={active}
             >
               {item.label}
-            </Link>
+            </HeaderNavLink>
           );
         })}
       </nav>
 
       {DEMO_AUTH_ENABLED && (
-        <label className="ml-auto flex items-center gap-1.5 whitespace-nowrap text-[13px] text-city-muted">
-          Демо, роль:
-          <select
-            value={roleId}
-            onChange={(event) => onRoleChange(event.target.value)}
-            className="!w-auto rounded-lg border border-city-border bg-white px-2 py-1.5 text-[13px] text-city-text"
-          >
-            {directionModule.roles.map((role) => (
-              <option key={role.id} value={role.id}>
-                {role.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <DemoRoleSelect value={roleId} onChange={onRoleChange} roles={directionModule.roles} />
       )}
     </header>
   );
@@ -102,7 +83,7 @@ function CenteredMessage({ title, text, children }) {
   return (
     <div className="flex flex-1 items-center justify-center px-5 py-16 text-center">
       <div className="max-w-[420px]">
-        <h1 className="text-[20px] font-bold text-city-text">{title}</h1>
+        <h1 className="text-[24px] font-bold text-city-text">{title}</h1>
         {text && <p className="mt-2 text-[14px] leading-6 text-city-muted">{text}</p>}
         {children}
       </div>

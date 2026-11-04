@@ -65,7 +65,7 @@ export const CATEGORY_META = {
   utilities: { label: 'Коммуналка', short: 'Коммуналка', color: '#0891b2', icon: Droplets },
   greenery: { label: 'Благоустройство', short: 'Благо-во', color: '#16a34a', icon: TreePine },
   waste: { label: 'Санитария', short: 'Санитария', color: '#65a30d', icon: Trash2 },
-  parking: { label: 'Парковка', short: 'Парковка', color: '#7c3aed', icon: Car },
+  parking: { label: 'Парковка', short: 'Парковка', color: '#0b4ea2', icon: Car },
   vandal: { label: 'Вандализм', short: 'Вандализм', color: '#db2777', icon: Hammer },
   other: { label: 'Прочее', short: 'Прочее', color: '#64748b', icon: Layers },
 };

@@ -1,29 +1,23 @@
 'use client';
 
-import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCityEye } from './CityEyeProvider';
 import { buildDemoUser, DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
+import { DemoRoleSelect, HeaderLogo, HeaderNavLink } from '../ui/HeaderParts';
 
 const DEMO_ROLES = [
-  { role: 'citizen', label: 'Житель', href: '/map' },
-  { role: 'government', label: 'Акимат', href: '/gov' },
-  { role: 'business', label: 'Подрядчик', href: '/contractor' },
+  { id: 'citizen', label: 'Житель', href: '/map' },
+  { id: 'government', label: 'Акимат', href: '/gov' },
+  { id: 'business', label: 'Подрядчик', href: '/contractor' },
 ];
 
 const NAV_ITEMS = [
   { href: '/map', label: 'Карта' },
   { href: '/feed', label: 'Лента' },
   { href: '/report', label: 'Обращение' },
-  { href: '/gov', label: 'Панель управления', managed: 'government' },
+  { href: '/gov', label: 'Панель акимата', managed: 'government' },
   { href: '/contractor', label: 'Подрядчик', managed: 'business' },
 ];
-
-function managedSubtitle(user) {
-  if (user?.role === 'government') return 'Зам. акима Алматы';
-  if (user?.role === 'business') return user.position ?? 'Подрядчик городской инфраструктуры';
-  return null;
-}
 
 export function AppNavbar({ floating = false }) {
   const pathname = usePathname();
@@ -38,81 +32,53 @@ export function AppNavbar({ floating = false }) {
 
   return (
     <header
-      className={
+      className={`flex flex-wrap items-center gap-x-4 gap-y-2 bg-white px-3 py-2.5 sm:px-5 ${
         floating
-          ? 'glass-panel-matte absolute inset-x-2 top-2 z-30 flex h-14 items-center justify-between gap-2 px-3 sm:inset-x-4 sm:top-4 sm:h-[60px] sm:px-5'
-          : 'glass-navbar flex items-center justify-between gap-2 px-3 sm:px-5'
-      }
+          ? 'absolute inset-x-2 top-2 z-30 rounded-card border border-city-border shadow-matte sm:inset-x-4 sm:top-4'
+          : 'border-b border-city-border'
+      }`}
     >
-      <Link href="/" className="shrink-0 text-[15px] font-bold tracking-[-0.3px] text-city-text">
-        CityEye
-      </Link>
+      <HeaderLogo />
+      <span className="hidden text-[13px] text-city-muted sm:inline">
+        Городские обращения · Алматы
+      </span>
 
-      <nav className="flex min-w-0 max-w-[62vw] items-center gap-0.5 overflow-x-auto whitespace-nowrap rounded-full bg-white/50 px-1 py-1 sm:max-w-none sm:gap-1.5 sm:px-1.5">
-        {visibleItems.map((item) => {
-          const active = pathname === item.href;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              aria-current={active ? 'page' : undefined}
-              className={`shrink-0 rounded-full px-2 py-1.5 text-[11px] transition sm:px-3 sm:text-[13px] ${
-                active
-                  ? 'bg-white text-city-text shadow-[0_2px_8px_rgba(23,32,51,0.09)]'
-                  : 'bg-transparent text-city-muted hover:bg-white/60 hover:text-city-text'
-              }`}
-            >
-              {item.label}
-            </Link>
-          );
-        })}
+      <nav
+        aria-label="Разделы"
+        className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+      >
+        {visibleItems.map((item) => (
+          <HeaderNavLink key={item.href} href={item.href} active={pathname === item.href}>
+            {item.label}
+          </HeaderNavLink>
+        ))}
       </nav>
 
-      <div className="flex shrink-0 items-center gap-2.5">
-        {showDemoRoles ? (
-          <label className="flex items-center gap-1.5 text-[11px] text-city-muted sm:text-[13px]">
-            <span className="hidden sm:inline">Демо, роль:</span>
-            <select
-              aria-label="Роль в демо"
-              value={user?.role ?? 'citizen'}
-              onChange={(event) => {
-                const next = DEMO_ROLES.find((item) => item.role === event.target.value);
-                switchDemoRole(buildDemoUser(next.role));
-                router.push(next.href);
-              }}
-              className="glass-button-secondary px-2 py-1.5 text-[11px] sm:text-[13px]"
-            >
-              {DEMO_ROLES.map((item) => (
-                <option key={item.role} value={item.role}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : user ? (
-          <>
-            <div className="hidden text-right leading-[1.25] sm:block">
-              <div className="text-[13px] font-semibold text-city-text">
-                {user.name || user.full_name || user.email}
-              </div>
-              <div className="text-[11px] text-city-subtle">
-                {managedSubtitle(user) || user.email}
-              </div>
-            </div>
-            <button onClick={logout} className="glass-button-secondary px-3 py-1.5 text-[13px]">
-              Выйти
-            </button>
-          </>
-        ) : (
-          <Link
-            href="/auth/sign-in"
-            className="glass-button-primary whitespace-nowrap px-2.5 py-2 text-[11px] sm:px-4 sm:text-[13px]"
+      {showDemoRoles ? (
+        <DemoRoleSelect
+          value={user?.role ?? 'citizen'}
+          roles={DEMO_ROLES}
+          onChange={(roleId) => {
+            switchDemoRole(buildDemoUser(roleId));
+            router.push(DEMO_ROLES.find((item) => item.id === roleId).href);
+          }}
+        />
+      ) : user ? (
+        <div className="ml-auto flex items-center gap-2.5">
+          <span className="hidden text-[13px] font-medium text-city-text sm:inline">
+            {user.name || user.full_name || user.email}
+          </span>
+          <button
+            type="button"
+            onClick={logout}
+            className="min-h-9 rounded-lg border border-city-border bg-white px-3 py-1.5 text-[13px] text-city-text hover:border-city-border-hover"
           >
-            <span className="sm:hidden">Войти</span>
-            <span className="hidden sm:inline">Войти в кабинет</span>
-          </Link>
-        )}
-      </div>
+            Выйти
+          </button>
+        </div>
+      ) : (
+        <HeaderNavLink href="/auth/sign-in">Войти</HeaderNavLink>
+      )}
     </header>
   );
 }

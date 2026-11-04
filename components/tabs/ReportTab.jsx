@@ -126,7 +126,7 @@ const TYPES = [
 const PIN_SVG = encodeURIComponent(`
   <svg width="28" height="36" viewBox="0 0 28 36" xmlns="http://www.w3.org/2000/svg">
     <path d="M14 1C7.37 1 2 6.37 2 13c0 9.75 12 21 12 21S26 22.75 26 13C26 6.37 20.63 1 14 1z"
-      fill="#6366f1" filter="drop-shadow(0 2px 4px rgba(0,0,0,.3))"/>
+      fill="#0b4ea2" filter="drop-shadow(0 2px 4px rgba(0,0,0,.3))"/>
     <circle cx="14" cy="13" r="5" fill="white"/>
   </svg>
 `);
@@ -238,8 +238,8 @@ function PipelineStepCard({ step, compact = false }) {
     : isDone
       ? { bg: '#f0fdf4', border: '#bbf7d0', title: '#15803d', sub: '#166534', badge: '#dcfce7' }
       : isRunning
-        ? { bg: '#eef2ff', border: '#c7d2fe', title: '#3730a3', sub: '#4338ca', badge: '#e0e7ff' }
-        : { bg: '#f8fafc', border: '#e2e8f0', title: '#0f172a', sub: '#94a3b8', badge: '#f1f5f9' };
+        ? { bg: '#eef4fc', border: '#b9d3f2', title: '#0a4188', sub: '#0a4188', badge: '#dce9f9' }
+        : { bg: '#f8f9fb', border: '#e5e8ef', title: '#0f172a', sub: '#94a3b8', badge: '#f1f5f9' };
 
   return (
     <div
@@ -250,7 +250,7 @@ function PipelineStepCard({ step, compact = false }) {
         padding: compact ? '10px 12px' : '12px 14px',
         minHeight: compact ? 84 : 96,
         transition: 'all 0.24s ease',
-        boxShadow: isRunning ? '0 12px 28px rgba(99,102,241,0.14)' : 'none',
+        boxShadow: isRunning ? '0 12px 28px rgba(11,78,162,0.14)' : 'none',
         position: 'relative',
         overflow: 'hidden',
       }}
@@ -261,7 +261,7 @@ function PipelineStepCard({ step, compact = false }) {
             position: 'absolute',
             inset: 0,
             background:
-              'linear-gradient(120deg, rgba(99,102,241,0.04) 0%, rgba(99,102,241,0.12) 48%, rgba(99,102,241,0.04) 100%)',
+              'linear-gradient(120deg, rgba(11,78,162,0.04) 0%, rgba(11,78,162,0.12) 48%, rgba(11,78,162,0.04) 100%)',
             animation: 'traceSweep 1.9s linear infinite',
             transform: 'translateX(-100%)',
           }}
@@ -309,7 +309,7 @@ function PipelineStepCard({ step, compact = false }) {
             style={{
               width: 14,
               height: 14,
-              border: '2px solid #6366f1',
+              border: '2px solid #0b4ea2',
               borderTopColor: 'transparent',
               borderRadius: '50%',
               animation: 'spin 0.8s linear infinite',
@@ -368,9 +368,7 @@ function LivePipelineTrace({ steps, loading, totalLatency, streamMode, fallbackN
             style={{
               fontSize: 11,
               fontWeight: 800,
-              color: '#6366f1',
-              textTransform: 'uppercase',
-              letterSpacing: '0.8px',
+              color: '#0b4ea2',
               marginBottom: 4,
             }}
           >
@@ -935,7 +933,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
               width: 72,
               height: 72,
               borderRadius: '50%',
-              background: 'linear-gradient(135deg, #0f172a, #334155)',
+              background: '#0b4ea2',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -970,19 +968,17 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
                 margin: '0 auto 24px',
                 maxWidth: 440,
                 padding: '16px 18px',
-                borderRadius: 16,
-                background: 'linear-gradient(135deg,#f8fbff,#eef4ff)',
-                border: '1px solid #c7d2fe',
+                borderRadius: 14,
+                background: '#eef4fc',
+                border: '1px solid #b9d3f2',
                 textAlign: 'left',
               }}
             >
               <div
                 style={{
                   fontSize: 11,
-                  color: '#6366f1',
+                  color: '#0b4ea2',
                   fontWeight: 800,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.8px',
                   marginBottom: 6,
                 }}
               >
@@ -1030,8 +1026,8 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       {isBusinessAuthor && (
         <div
           style={{
-            background: 'linear-gradient(135deg, rgba(15,118,110,0.08), rgba(20,184,166,0.08))',
-            border: '1px solid rgba(20,184,166,0.18)',
+            background: '#eef4fc',
+            border: '1px solid #b9d3f2',
             borderRadius: 14,
             padding: '14px 16px',
           }}
@@ -1040,13 +1036,11 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             style={{
               fontSize: 12,
               fontWeight: 700,
-              color: '#0f766e',
-              textTransform: 'uppercase',
-              letterSpacing: '0.8px',
+              color: '#0a4188',
               marginBottom: 6,
             }}
           >
-            Shared-case mode
+            Совместная работа
           </div>
           <div style={{ fontSize: 14, color: '#475569', lineHeight: 1.65 }}>
             Обращение от подрядчика сразу попадает в совместную работу с акиматом.
@@ -1063,13 +1057,13 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           className={`report-photo-dropzone${photoPreview ? ' is-ready' : ''}`}
           onClick={() => fileInputRef.current?.click()}
           style={{
-            border: '2px dashed #dbe3ef',
-            borderRadius: 16,
+            border: '2px dashed #e5e8ef',
+            borderRadius: 14,
             padding: photoPreview ? 0 : 32,
             textAlign: 'center',
             cursor: 'pointer',
             overflow: 'hidden',
-            background: photoPreview ? 'none' : '#fafafa',
+            background: photoPreview ? 'none' : '#f8f9fb',
             transition: 'all 0.2s',
           }}
         >
@@ -1085,7 +1079,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
                 style={{
                   width: 56,
                   height: 56,
-                  borderRadius: 16,
+                  borderRadius: 14,
                   background: '#f1f5f9',
                   display: 'flex',
                   alignItems: 'center',
@@ -1159,7 +1153,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
               onClick={() => setSelectedType(type.id)}
               style={{
                 padding: '16px 12px',
-                border: selectedType === type.id ? '2px solid #0f172a' : '1.5px solid #e2e8e0',
+                border: selectedType === type.id ? '2px solid #0f172a' : '1.5px solid #e5e8ef',
                 borderRadius: 12,
                 textAlign: 'center',
                 cursor: 'pointer',
@@ -1237,7 +1231,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
               height: 220,
               borderRadius: 12,
               overflow: 'hidden',
-              border: '1px solid #e5e7eb',
+              border: '1px solid #e5e8ef',
             }}
           />
           {location && (
@@ -1245,7 +1239,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
               style={{
                 marginTop: 8,
                 fontSize: 12,
-                color: '#6366f1',
+                color: '#0b4ea2',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 4,
@@ -1256,7 +1250,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
                 height="12"
                 viewBox="0 0 24 24"
                 fill="none"
-                stroke="#6366f1"
+                stroke="#0b4ea2"
                 strokeWidth="2.5"
                 strokeLinecap="round"
               >
@@ -1449,9 +1443,9 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
                 disabled={!canManualAnalyze}
                 style={{
                   ...btnSecondary,
-                  borderColor: '#c7d2fe',
-                  color: '#4338ca',
-                  background: '#eef2ff',
+                  borderColor: '#b9d3f2',
+                  color: '#0a4188',
+                  background: '#eef4fc',
                   opacity: canManualAnalyze ? 1 : 0.55,
                 }}
               >
@@ -1554,7 +1548,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         }
         .report-photo-dropzone:not(.is-ready):hover {
           border-color: #94a3b8 !important;
-          background: #f8f9f6 !important;
+          background: #f8f9fb !important;
         }
         input:focus, textarea:focus {
           border-color: #94a3b8 !important;
@@ -1596,7 +1590,7 @@ function SummaryBadge({ tone, children }) {
 
 function InfoBanner({ tone, title, text }) {
   const palette = {
-    neutral: { bg: '#f8fafc', border: '#e2e8f0', title: '#334155', text: '#64748b' },
+    neutral: { bg: '#f8f9fb', border: '#e5e8ef', title: '#334155', text: '#64748b' },
     info: { bg: '#eff6ff', border: '#bfdbfe', title: '#1d4ed8', text: '#475569' },
     success: { bg: '#f0fdf4', border: '#bbf7d0', title: '#15803d', text: '#475569' },
     warning: { bg: '#fff7ed', border: '#fed7aa', title: '#c2410c', text: '#7c2d12' },
@@ -1631,8 +1625,8 @@ const pageStyle = {
 
 const cardStyle = {
   background: 'rgba(255,255,255,0.85)',
-  border: '1px solid #e2e8e0',
-  borderRadius: 16,
+  border: '1px solid #e5e8ef',
+  borderRadius: 14,
   padding: 24,
   backdropFilter: 'blur(12px)',
   WebkitBackdropFilter: 'blur(12px)',
@@ -1644,7 +1638,7 @@ const inputStyle = {
   paddingRight: 14,
   height: 44,
   borderRadius: 10,
-  border: '1px solid #e5e7eb',
+  border: '1px solid #e5e8ef',
   fontSize: 14,
   boxSizing: 'border-box',
   fontFamily: 'inherit',
@@ -1657,7 +1651,7 @@ const textareaStyle = {
   width: '100%',
   padding: '12px 14px',
   borderRadius: 10,
-  border: '1px solid #e5e7eb',
+  border: '1px solid #e5e8ef',
   fontSize: 14,
   resize: 'vertical',
   boxSizing: 'border-box',
@@ -1668,7 +1662,7 @@ const textareaStyle = {
 };
 
 const btnPrimary = {
-  background: '#0f172a',
+  background: '#0b4ea2',
   color: '#fff',
   border: 'none',
   borderRadius: 10,
@@ -1676,14 +1670,13 @@ const btnPrimary = {
   fontSize: 14,
   fontWeight: 700,
   cursor: 'pointer',
-  boxShadow: '0 10px 24px rgba(15,23,42,0.12)',
   transition: 'opacity 0.15s',
 };
 
 const btnSecondary = {
   background: '#fff',
   color: '#64748b',
-  border: '1px solid #e5e7eb',
+  border: '1px solid #e5e8ef',
   borderRadius: 10,
   padding: '10px 16px',
   fontSize: 13,

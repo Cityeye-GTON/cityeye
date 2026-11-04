@@ -8,10 +8,10 @@ const STEP_CLS = {
     line: 'bg-green-300',
   },
   current: {
-    dot: 'bg-indigo-50 text-indigo-700 border-indigo-300',
-    title: 'text-indigo-700',
-    caption: 'text-indigo-400',
-    line: 'bg-indigo-200',
+    dot: 'bg-gov-50 text-gov-700 border-gov-300',
+    title: 'text-gov-700',
+    caption: 'text-gov-400',
+    line: 'bg-gov-200',
   },
   upcoming: {
     dot: 'bg-slate-50 text-slate-400 border-slate-200',
@@ -26,9 +26,7 @@ export function CollaborationTimeline({ report, title = 'Ход заявки' })
 
   return (
     <div className="mb-3.5">
-      <div className="text-[11px] text-slate-400 font-bold uppercase tracking-wider mb-2.5">
-        {title}
-      </div>
+      <div className="text-[11px] text-slate-400 font-bold tracking-wider mb-2.5">{title}</div>
       <div
         className="grid gap-2.5"
         style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
@@ -67,8 +65,8 @@ export function PartnerCommentBox({
   const canSave = draft.trim().length > 0;
 
   return (
-    <div className="mt-3.5 rounded-[14px] border border-blue-100 bg-blue-50/30 p-3.5">
-      <div className="text-[11px] text-blue-600 font-bold uppercase tracking-wider mb-2.5">
+    <div className="mt-3.5 rounded-card border border-blue-100 bg-blue-50/30 p-3.5">
+      <div className="text-[11px] text-blue-600 font-bold tracking-wider mb-2.5">
         Координационный комментарий
       </div>
 
@@ -93,7 +91,7 @@ export function PartnerCommentBox({
         <button
           onClick={onSave}
           disabled={busy || !canSave}
-          className={`px-3.5 py-2 rounded-[10px] text-xs font-bold text-white transition ${canSave ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-400'}`}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold text-white transition ${canSave ? 'bg-blue-600 hover:bg-blue-700' : 'bg-slate-400'}`}
         >
           {busy ? 'Сохраняем...' : 'Сохранить комментарий'}
         </button>

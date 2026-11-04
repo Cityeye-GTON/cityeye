@@ -39,7 +39,7 @@ const CATEGORY_META = {
   greenery: { label: 'Озеленение', color: '#16a34a', initials: 'ЗЛ' },
   utilities: { label: 'Коммуникации', color: '#2563eb', initials: 'КМ' },
   parking: { label: 'Парковка', color: '#0f766e', initials: 'ПР' },
-  vandal: { label: 'Вандализм', color: '#8b5cf6', initials: 'ВД' },
+  vandal: { label: 'Вандализм', color: '#0b4ea2', initials: 'ВД' },
   other: { label: 'Город', color: '#64748b', initials: 'ГО' },
 };
 
@@ -64,7 +64,7 @@ const SEVERITY_META = {
   },
   low: {
     label: 'Низкий',
-    color: '#7c3aed',
+    color: '#0b4ea2',
     bg: 'rgba(124,58,237,0.08)',
     border: 'rgba(124,58,237,0.18)',
   },
@@ -334,7 +334,7 @@ function FilterChip({ active, children, onClick }) {
       onClick={onClick}
       className={`rounded-full border px-4 py-2 text-[13px] font-semibold transition ${
         active
-          ? 'border-slate-900 bg-slate-900 text-white shadow-[0_10px_24px_rgba(15,23,42,0.18)]'
+          ? 'border-gov-600 bg-gov-600 text-white shadow-[0_10px_24px_rgba(15,23,42,0.18)]'
           : 'border-white/70 bg-white/72 text-slate-600 backdrop-blur-xl hover:border-slate-200 hover:text-slate-900'
       }`}
     >
@@ -345,7 +345,7 @@ function FilterChip({ active, children, onClick }) {
 
 function ThreadComposer({ draft, onDraftChange, onSubmit, submitLabel = 'Опубликовать' }) {
   return (
-    <div className="glass-panel-matte mt-4 rounded-[22px] px-4 py-4 shadow-matte-md">
+    <div className="glass-panel-matte mt-4 rounded-2xl px-4 py-4 shadow-matte-md">
       <textarea
         value={draft}
         onChange={(event) => onDraftChange(event.target.value)}
@@ -389,7 +389,7 @@ function CommentList({ comments }) {
                 <span className="truncate text-[13px] font-semibold text-slate-900">
                   {comment.author_name}
                 </span>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
                   {comment.author_role_label}
                 </span>
               </div>
@@ -408,9 +408,7 @@ function ActionButton({ icon, label, active = false, onClick }) {
     <button
       onClick={onClick}
       className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-[13px] font-semibold transition ${
-        active
-          ? 'bg-slate-900 text-white'
-          : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
+        active ? 'bg-gov-600 text-white' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
       }`}
     >
       {icon}
@@ -543,18 +541,14 @@ function ReportThread({
               className={`mt-4 grid gap-3 ${beforeImage && afterImage ? 'sm:grid-cols-2' : 'grid-cols-1'}`}
             >
               {beforeImage ? (
-                <div className="overflow-hidden rounded-[22px] border border-city-border bg-white/70">
-                  <div className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">
-                    До
-                  </div>
+                <div className="overflow-hidden rounded-2xl border border-city-border bg-white/70">
+                  <div className="px-4 pt-3 text-[11px] font-semibold text-slate-400">До</div>
                   <img src={beforeImage} alt="До" className="mt-2 h-52 w-full object-cover" />
                 </div>
               ) : null}
               {afterImage ? (
-                <div className="overflow-hidden rounded-[22px] border border-emerald-200 bg-emerald-50/70">
-                  <div className="px-4 pt-3 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-600">
-                    После
-                  </div>
+                <div className="overflow-hidden rounded-2xl border border-emerald-200 bg-emerald-50/70">
+                  <div className="px-4 pt-3 text-[11px] font-semibold text-emerald-600">После</div>
                   <img src={afterImage} alt="После" className="mt-2 h-52 w-full object-cover" />
                 </div>
               ) : null}
@@ -617,8 +611,8 @@ function ReportThread({
                 transition={{ duration: 0.22 }}
                 className="overflow-hidden"
               >
-                <div className="space-y-4 rounded-[24px] border border-city-border/70 bg-[#f7faf7]/95 px-4 py-4">
-                  <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                <div className="space-y-4 rounded-2xl border border-city-border/70 bg-[#f7faf7]/95 px-4 py-4">
+                  <div className="flex items-center gap-2 text-[12px] font-semibold text-slate-400">
                     <Ic n="msg" size={14} color="#94a3b8" />
                     Обсуждение кейса
                   </div>
@@ -661,16 +655,16 @@ function NewsThread({
     >
       <div className="flex gap-4">
         <div className="flex w-11 flex-shrink-0 flex-col items-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-indigo-200 bg-indigo-50 text-indigo-600 shadow-[0_10px_22px_rgba(99,102,241,0.12)]">
-            <Ic n="official" size={18} color="#6366f1" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-full border border-gov-200 bg-gov-50 text-gov-600 shadow-[0_10px_22px_rgba(11,78,162,0.12)]">
+            <Ic n="official" size={18} color="#0b4ea2" />
           </div>
-          <div className="mt-3 h-full w-px min-h-8 bg-gradient-to-b from-indigo-200 via-slate-100 to-transparent" />
+          <div className="mt-3 h-full w-px min-h-8 bg-gradient-to-b from-gov-200 via-slate-100 to-transparent" />
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-[13px] text-slate-500">
-            <span className="font-semibold text-slate-900">Ruslan Berdenov</span>
-            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-indigo-600">
+            <span className="font-semibold text-slate-900">Акимат</span>
+            <span className="rounded-full bg-gov-50 px-2.5 py-0.5 text-[10px] font-semibold text-gov-600">
               Официально
             </span>
             <span className="h-1 w-1 rounded-full bg-slate-300" />
@@ -735,8 +729,8 @@ function NewsThread({
                 transition={{ duration: 0.22 }}
                 className="overflow-hidden"
               >
-                <div className="space-y-4 rounded-[24px] border border-city-border/70 bg-[#f7faf7]/95 px-4 py-4">
-                  <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+                <div className="space-y-4 rounded-2xl border border-city-border/70 bg-[#f7faf7]/95 px-4 py-4">
+                  <div className="flex items-center gap-2 text-[12px] font-semibold text-slate-400">
                     <Ic n="msg" size={14} color="#94a3b8" />
                     Обсуждение публикации
                   </div>
@@ -879,13 +873,13 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-        className="glass-panel-matte relative overflow-hidden rounded-[30px] px-5 py-5 shadow-matte-xl sm:px-6"
+        className="glass-panel-matte relative overflow-hidden rounded-2xl px-5 py-5 shadow-matte-xl sm:px-6"
       >
         <div className="relative flex flex-col gap-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[28px] font-semibold tracking-[-0.05em] text-slate-950">
+                <h1 className="text-[24px] font-bold tracking-[-0.05em] text-slate-950">
                   Лента Алматы
                 </h1>
                 <span className="glass-chip border-white/80 bg-white/75 px-3 py-1.5 text-[11px] font-semibold text-slate-500 shadow-none">
@@ -960,7 +954,7 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
                       onClick={() => setTypeFilter(type)}
                       className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition ${
                         typeFilter === type
-                          ? 'border-slate-900 bg-slate-900 text-white'
+                          ? 'border-gov-600 bg-gov-600 text-white'
                           : 'border-white/75 bg-white/72 text-slate-600 hover:text-slate-900'
                       }`}
                     >
@@ -980,7 +974,7 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
         </div>
       </motion.section>
 
-      <div className="mt-6 overflow-hidden rounded-[30px] border border-city-border/70 bg-[linear-gradient(180deg,rgba(255,255,255,0.84)_0%,rgba(248,250,248,0.92)_100%)] shadow-matte-xl backdrop-blur-xl">
+      <div className="mt-6 overflow-hidden rounded-2xl border border-city-border/70 bg-white shadow-matte-xl backdrop-blur-xl">
         {visibleItems.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-20 text-center">
             <div className="glass-chip mb-3">

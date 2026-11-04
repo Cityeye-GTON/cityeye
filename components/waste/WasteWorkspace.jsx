@@ -116,7 +116,7 @@ function SiteStatusForm({ site, roleId, onDone }) {
             onClick={() => setStatus(id)}
             className={`flex min-h-11 items-center justify-center gap-1.5 rounded-lg border px-1 py-2 text-[12px] font-medium transition ${
               status === id
-                ? 'border-slate-900 bg-slate-900 text-white'
+                ? 'border-gov-600 bg-gov-600 text-white'
                 : 'border-city-border bg-white text-city-text hover:border-city-border-hover'
             }`}
           >
@@ -143,7 +143,7 @@ function SiteStatusForm({ site, roleId, onDone }) {
         type="button"
         disabled={!status || !file || saving}
         onClick={submit}
-        className="mt-2 min-h-11 w-full rounded-lg bg-slate-900 px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+        className="mt-2 min-h-11 w-full rounded-lg bg-gov-600 px-3 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
       >
         {saving ? 'Отправляем…' : 'Отправить'}
       </button>
@@ -308,7 +308,7 @@ function ImportPanel({ slug, roleId, onDone }) {
               type="button"
               disabled={busy}
               onClick={runImport}
-              className="mt-2 min-h-11 rounded-lg bg-slate-900 px-4 py-2 font-semibold text-white disabled:opacity-50"
+              className="mt-2 min-h-11 rounded-lg bg-gov-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
             >
               {busy ? 'Импортируем…' : `Импортировать (${parsed.sites.length})`}
             </button>
@@ -353,7 +353,7 @@ function StickersPanel({ direction, data }) {
           type="button"
           disabled={busy || data.sites.length === 0}
           onClick={download}
-          className="mt-3 min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+          className="mt-3 min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
         >
           {busy ? 'Создаём PDF…' : `Скачать PDF (${data.sites.length})`}
         </button>
@@ -370,7 +370,7 @@ function StickersPanel({ direction, data }) {
 function SitesScreen({ direction, data, roleId, refresh }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[20px] font-bold text-city-text">Площадки</h1>
+      <h1 className="text-[24px] font-bold text-city-text">Площадки</h1>
       {STAFF_ROLES.includes(roleId) && (
         <ImportPanel slug={direction.slug} roleId={roleId} onDone={refresh} />
       )}
@@ -471,7 +471,7 @@ function CloseTaskForm({ task, roleId, onDone }) {
         type="button"
         disabled={!file || busy}
         onClick={close}
-        className="min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+        className="min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
       >
         {busy ? 'Закрываем…' : 'Закрыть задание'}
       </button>
@@ -505,7 +505,7 @@ function ReviewButtons({ task, roleId, onDone }) {
           type="button"
           disabled={busy}
           onClick={() => decide(true)}
-          className="min-h-11 rounded-lg bg-slate-900 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+          className="min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
         >
           Подтвердить вывоз
         </button>
@@ -599,7 +599,7 @@ function TasksScreen({ data, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[20px] font-bold text-city-text">Задания</h1>
+      <h1 className="text-[24px] font-bold text-city-text">Задания</h1>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Фильтр заданий">
         {TASK_FILTERS.map((item) => (
           <button
@@ -609,7 +609,7 @@ function TasksScreen({ data, roleId, refresh }) {
             onClick={() => setFilterId(item.id)}
             className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${
               filterId === item.id
-                ? 'bg-slate-900 text-white'
+                ? 'bg-gov-600 text-white'
                 : 'border border-city-border bg-white text-city-muted hover:text-city-text'
             }`}
           >
@@ -637,7 +637,7 @@ function TasksScreen({ data, roleId, refresh }) {
 function LogScreen({ data }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[20px] font-bold text-city-text">Журнал</h1>
+      <h1 className="text-[24px] font-bold text-city-text">Журнал</h1>
       {data.log.length === 0 ? (
         <p className="text-[14px] text-city-muted">Записей пока нет.</p>
       ) : (

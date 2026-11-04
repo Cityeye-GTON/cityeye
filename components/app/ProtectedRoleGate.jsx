@@ -19,7 +19,7 @@ export function ProtectedRoleGate({ role, children }) {
   if (authLoading || needsDemoSwitch) {
     return (
       <PageLayout maxWidth="max-w-[720px]">
-        <div className="glass-panel-matte rounded-[28px] px-8 py-7 text-center shadow-matte-xl">
+        <div className="glass-panel-matte rounded-2xl px-8 py-7 text-center shadow-matte-xl">
           <div className="mx-auto mb-3 h-10 w-10 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900" />
           <div className="text-sm font-semibold text-slate-900">Проверяем доступ</div>
           <div className="mt-1 text-sm text-slate-500">Загружаем профиль и роль кабинета…</div>
@@ -32,8 +32,8 @@ export function ProtectedRoleGate({ role, children }) {
     const href = role === 'government' ? '/auth/gov' : '/auth/sign-in?role=business';
     return (
       <PageLayout maxWidth="max-w-[720px]">
-        <div className="glass-panel-matte rounded-[28px] p-8 shadow-matte-xl">
-          <div className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">
+        <div className="glass-panel-matte rounded-2xl p-8 shadow-matte-xl">
+          <div className="text-[24px] font-bold tracking-[-0.03em] text-slate-950">
             Доступ только по роли
           </div>
           <p className="mt-3 text-sm leading-6 text-slate-600">
@@ -56,8 +56,8 @@ export function ProtectedRoleGate({ role, children }) {
   if (role === 'business' && user.status === 'pending_approval') {
     return (
       <PageLayout maxWidth="max-w-[720px]">
-        <div className="glass-panel-matte rounded-[28px] p-8 shadow-matte-xl">
-          <div className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">
+        <div className="glass-panel-matte rounded-2xl p-8 shadow-matte-xl">
+          <div className="text-[24px] font-bold tracking-[-0.03em] text-slate-950">
             Заявка подрядчика ждёт подтверждения
           </div>
           <p className="mt-3 text-sm leading-6 text-slate-600">
@@ -76,8 +76,8 @@ export function ProtectedRoleGate({ role, children }) {
   if (user.role !== role || user.status !== 'active') {
     return (
       <PageLayout maxWidth="max-w-[720px]">
-        <div className="glass-panel-matte rounded-[28px] p-8 shadow-matte-xl">
-          <div className="text-[28px] font-bold tracking-[-0.03em] text-slate-950">
+        <div className="glass-panel-matte rounded-2xl p-8 shadow-matte-xl">
+          <div className="text-[24px] font-bold tracking-[-0.03em] text-slate-950">
             Недостаточно прав
           </div>
           <p className="mt-3 text-sm leading-6 text-slate-600">

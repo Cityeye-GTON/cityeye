@@ -9,12 +9,12 @@ import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 
 const Dashboard = dynamic(() => import('../tabs/Dashboard'), {
   ssr: false,
-  loading: () => <div className="min-h-[60vh] rounded-[28px] bg-white/55" />,
+  loading: () => <div className="min-h-[60vh] rounded-2xl bg-white/55" />,
 });
 
 export default function GovPageClient() {
   const router = useRouter();
-  const { logout, user } = useCityEye();
+  const { user } = useCityEye();
   const accessGranted = user?.role === 'government' && user?.status === 'active';
   const {
     reports,
@@ -41,7 +41,6 @@ export default function GovPageClient() {
         onStatusChange={handleRefresh}
         onTabChange={(tabId) => router.push(hrefForTab(tabId))}
         user={user}
-        onLogout={logout}
       />
     </ProtectedRoleGate>
   );

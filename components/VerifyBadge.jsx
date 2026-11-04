@@ -96,7 +96,7 @@ export function VerifyBadge({
     return (
       <button
         onClick={runVerify}
-        className="flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-gradient-to-r from-indigo-500 to-purple-500 text-white text-xs font-bold hover:scale-[1.03] transition-transform"
+        className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gov-600 text-white text-xs font-bold hover:bg-gov-700 transition-colors"
       >
         Проверка по фото: сравнить до/после
       </button>

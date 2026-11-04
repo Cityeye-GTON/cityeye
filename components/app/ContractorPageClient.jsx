@@ -10,7 +10,7 @@ import { useReportsResource } from './useRouteData';
 
 const BusinessDashboard = dynamic(() => import('../tabs/BusinessDashboard'), {
   ssr: false,
-  loading: () => <div className="min-h-[60vh] rounded-[28px] bg-white/55" />,
+  loading: () => <div className="min-h-[60vh] rounded-2xl bg-white/55" />,
 });
 
 export default function ContractorPageClient() {
@@ -28,10 +28,7 @@ export default function ContractorPageClient() {
 
   return (
     <ProtectedRoleGate role="business">
-      <PageLayout
-        maxWidth="max-w-[1480px]"
-        contentClassName="bg-[radial-gradient(circle_at_top_left,#f4fbff_0%,#eef4ec_68%,#f7faf7_100%)]"
-      >
+      <PageLayout maxWidth="max-w-[1480px]">
         <BusinessDashboard
           reports={reports}
           user={user}

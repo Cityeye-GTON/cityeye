@@ -114,7 +114,7 @@ function MapRuntimeOverlay({ mapState, mapError }) {
       <div
         style={{
           width: 'min(420px, calc(100% - 32px))',
-          borderRadius: 22,
+          borderRadius: 14,
           border: '1px solid rgba(226,232,240,0.95)',
           background: 'rgba(255,255,255,0.94)',
           padding: '22px 24px',
@@ -126,7 +126,6 @@ function MapRuntimeOverlay({ mapState, mapError }) {
             fontSize: 11,
             fontWeight: 800,
             letterSpacing: '0.08em',
-            textTransform: 'uppercase',
             color: '#64748b',
           }}
         >
@@ -173,7 +172,6 @@ function HeatmapFallbackNotice({ heatmapNotice, interactive, mapState }) {
           fontSize: 11,
           fontWeight: 800,
           letterSpacing: '0.08em',
-          textTransform: 'uppercase',
           color: '#a16207',
         }}
       >
@@ -456,14 +454,14 @@ export default function YandexMap({
         } catch {
           heatmapRef.current?.setMap?.(null);
           setHeatmapStatus('error');
-          setHeatmapNotice('Heatmap временно недоступен. Показываем пины.');
+          setHeatmapNotice('Тепловая карта недоступна. Показываем метки.');
         }
       })
       .catch(() => {
         if (cancelled) return;
         heatmapRef.current?.setMap?.(null);
         setHeatmapStatus('error');
-        setHeatmapNotice('Heatmap-модуль не загрузился. Показываем пины.');
+        setHeatmapNotice('Тепловая карта не загрузилась. Показываем метки.');
       });
 
     return () => {

@@ -104,12 +104,12 @@ const DEPARTMENT_RULES = {
       'Повреждение среды часто требует участия владельца объекта и городской координации.',
   },
   other: {
-    department: 'Дежурный triage-контур акимата',
-    queue: 'Операционный triage-стол',
+    department: 'Дежурный контур разбора акимата',
+    queue: 'Операционный стол разбора',
     districtLead: 'Дежурный аппарат акима района',
     escalation: 'Операционный руководитель смены',
     defaultRoute: 'government',
-    routeReason: 'Кейс требует городского triage и назначения профильного департамента.',
+    routeReason: 'Кейс требует городского разбора и назначения профильного департамента.',
   },
 };
 
@@ -296,9 +296,9 @@ function buildReasoning(report = {}, route, department, queue, slaTarget) {
   const rule = getRule(report);
   const triageSignal = toNonEmptyString(report.ai_comment)
     ? 'Приоритет и характер кейса уже зафиксированы.'
-    : 'Кейс ещё требует уточняющего triage, но базовые routing rules уже применимы.';
+    : 'Кейс ещё требует уточнения, но базовые правила маршрутизации уже применимы.';
 
-  return `${rule.routeReason} ${triageSignal} Рабочая очередь: ${queue}. Контрольный SLA: ${slaTarget}. Рекомендуемый исполнитель: ${department}.`;
+  return `${rule.routeReason} ${triageSignal} Рабочая очередь: ${queue}. Контрольный срок: ${slaTarget}. Рекомендуемый исполнитель: ${department}.`;
 }
 
 function buildNextActions(report = {}, route, department, queue, slaTarget) {
@@ -309,11 +309,11 @@ function buildNextActions(report = {}, route, department, queue, slaTarget) {
   if (report.status === 'new') {
     actions.push(`Подтвердить маршрут исполнения для кейса "${title}".`);
     actions.push(`Назначить исполнителя в очереди "${queue}".`);
-    actions.push(`Зафиксировать SLA: ${slaTarget}.`);
+    actions.push(`Зафиксировать срок: ${slaTarget}.`);
   } else if (report.status === 'waiting_partner') {
-    actions.push('Снять блокировку shared-case и запросить действие второй стороны.');
+    actions.push('Снять блокировку совместного обращения и запросить действие второй стороны.');
     actions.push(`Подтвердить, что очередь "${queue}" приняла кейс в работу.`);
-    actions.push(`Уточнить срок реакции по SLA: ${slaTarget}.`);
+    actions.push(`Уточнить срок реакции: ${slaTarget}.`);
   } else if (report.status === 'in_progress') {
     actions.push(`Проверить прогресс по контуру "${queue}".`);
     actions.push(`Сверить исполнителя: ${department}.`);
@@ -322,7 +322,7 @@ function buildNextActions(report = {}, route, department, queue, slaTarget) {
     actions.push('Проверить качество закрытия кейса и убедиться, что фото результата приложено.');
     actions.push('При необходимости перевести кейс в verified после проверки.');
   } else {
-    actions.push('Провести оперативный triage и назначить ответственный контур.');
+    actions.push('Провести оперативный разбор и назначить ответственный контур.');
   }
 
   if (route === 'shared') {
@@ -343,7 +343,7 @@ function buildOversightFlags(report = {}, route) {
     flags.push('Маршрут указывает на внешнего исполнителя, но организация не назначена.');
   }
   if (route === 'shared' && !toNonEmptyString(report.partner_comment)) {
-    flags.push('Для shared-case нет координационного комментария.');
+    flags.push('Для совместного обращения нет координационного комментария.');
   }
   if (report.status === 'resolved' && !toNonEmptyString(report.completion_image_url)) {
     flags.push('Кейс закрыт без фото результата.');
@@ -477,7 +477,9 @@ export function buildOverviewGuidance(reports = [], filters = {}) {
   if (criticalOpen > 0)
     nextActions.push(`Разобрать ${criticalOpen} кейсов высокого риска до конца смены.`);
   if (sharedWaiting > 0)
-    nextActions.push(`Снять зависание по ${sharedWaiting} shared-case с участием подрядчика.`);
+    nextActions.push(
+      `Снять зависание по совместным обращениям (${sharedWaiting}) с участием подрядчика.`,
+    );
   if (businessQueue > 0)
     nextActions.push(
       `Проверить назначение исполнителя в ${businessQueue} кейсах подрядного контура.`,
@@ -517,11 +519,11 @@ export function buildOverviewGuidance(reports = [], filters = {}) {
         : `Сегодня в контуре акимата ${unresolvedCount} активных кейсов. ${criticalOpen} требуют приоритетной реакции, ${sharedWaiting} нуждаются в координации с подрядчиком.`,
     recommended_department:
       criticalOpen > 0
-        ? 'Дежурный triage-штаб и профильные городские контуры'
-        : 'Операционный triage-стол акимата',
+        ? 'Дежурный штаб разбора и профильные городские контуры'
+        : 'Операционный стол разбора акимата',
     recommended_route: null,
     department_queue:
-      sharedWaiting > 0 ? 'Диспетчерский контур shared-case' : 'Операционный triage-стол',
+      sharedWaiting > 0 ? 'Диспетчерский контур совместных обращений' : 'Операционный стол разбора',
     control_mode: 'Операционный контроль смены',
     sla_target:
       criticalOpen > 0
@@ -530,7 +532,7 @@ export function buildOverviewGuidance(reports = [], filters = {}) {
     escalation_owner:
       criticalOpen > 0 ? 'Заместитель акима по инфраструктуре' : 'Дежурный руководитель смены',
     reasoning:
-      'Ассистент агрегирует severity, status, shared-case поля и routing rules, чтобы подсветить кейсы, очереди и точки эскалации для акимата.',
+      'Сводка учитывает срочность, статус, совместные обращения и правила маршрутизации, чтобы подсветить кейсы, очереди и точки эскалации для акимата.',
     risk_level: riskLevel,
     priority_label: buildPriorityLabel(criticalOpen > 0 ? 88 : unresolvedCount > 0 ? 58 : 20),
     confidence_label: 'high',

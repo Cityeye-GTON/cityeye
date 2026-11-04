@@ -26,7 +26,7 @@ const YandexMap = dynamic(() => import('../YandexMap'), {
 });
 
 const FILTERS = [
-  { id: 'all', label: 'Все обращения', color: '#0f172a', icon: Sparkles },
+  { id: 'all', label: 'Все обращения', color: '#0b4ea2', icon: Sparkles },
   { id: 'priority', label: 'Срочные', color: '#dc2626', icon: CircleAlert },
   { id: 'in_progress', label: 'В работе', color: '#d97706', icon: Clock3 },
   { id: 'shared', label: 'Совместно', color: '#a16207', icon: Handshake },
@@ -34,8 +34,8 @@ const FILTERS = [
 ];
 
 const MAP_LAYER_MODES = [
-  { id: 'pins', label: 'Пины' },
-  { id: 'heatmap', label: 'Heatmap' },
+  { id: 'pins', label: 'Метки' },
+  { id: 'heatmap', label: 'Тепловая карта' },
   { id: 'both', label: 'Оба слоя' },
 ];
 
@@ -121,7 +121,7 @@ function SeverityBadge({ report }) {
       critical: '#dc2626',
       high: '#d97706',
       medium: '#2563eb',
-      low: '#7c3aed',
+      low: '#0b4ea2',
       resolved: '#16a34a',
     }[level] ?? '#64748b';
 
@@ -208,10 +208,10 @@ export default function MapPageClient() {
       <AppNavbar floating />
 
       <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] left-2 right-2 z-20 max-h-[40dvh] overflow-y-auto sm:bottom-4 sm:left-4 sm:right-4 lg:left-1/2 lg:max-h-none lg:w-[min(1060px,calc(100%-40px))] lg:-translate-x-1/2 lg:overflow-visible">
-        <div className="glass-panel-matte rounded-[20px] px-3 py-3 shadow-matte-xl sm:rounded-[24px] sm:px-4 sm:py-4 lg:px-5 lg:py-[18px]">
+        <div className="glass-panel-matte rounded-2xl px-3 py-3 shadow-matte-xl sm:rounded-2xl sm:px-4 sm:py-4 lg:px-5 lg:py-[18px]">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div>
-              <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.1em] text-city-subtle">
+              <div className="flex items-center gap-2 text-[11px] font-bold text-city-subtle">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.12)]" />
                 Карта Алматы
               </div>
@@ -230,7 +230,7 @@ export default function MapPageClient() {
                     onClick={() => setActiveFilter(filter.id)}
                     className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-[12px] font-semibold transition ${
                       active
-                        ? 'border-city-text bg-city-text text-white shadow-matte'
+                        ? 'border-gov-600 bg-gov-600 text-white shadow-matte'
                         : 'border-city-border bg-white/72 text-city-text hover:bg-white'
                     }`}
                   >
@@ -250,7 +250,7 @@ export default function MapPageClient() {
                   onClick={() => setMapLayerMode(mode.id)}
                   className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-[12px] font-semibold transition ${
                     mapLayerMode === mode.id
-                      ? 'border-amber-200 bg-amber-50 text-amber-900 shadow-sm'
+                      ? 'border-gov-600 bg-gov-600 text-white shadow-matte'
                       : 'border-city-border bg-white/72 text-city-text hover:bg-white'
                   }`}
                 >
@@ -271,12 +271,10 @@ export default function MapPageClient() {
       {selectedReport ? (
         <>
           <div className="absolute right-5 top-[92px] z-20 hidden w-[390px] lg:block">
-            <div className="glass-panel-matte max-h-[calc(100vh-112px)] overflow-y-auto rounded-[26px] p-5 shadow-matte-xl">
+            <div className="glass-panel-matte max-h-[calc(100vh-112px)] overflow-y-auto rounded-2xl p-5 shadow-matte-xl">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-city-subtle">
-                    Выбранное обращение
-                  </div>
+                  <div className="text-[11px] font-bold text-city-subtle">Выбранное обращение</div>
                   <div className="mt-1 text-[20px] font-bold leading-[1.15] text-city-text">
                     {getReportTitle(selectedReport)}
                   </div>
@@ -358,12 +356,10 @@ export default function MapPageClient() {
           </div>
 
           <div className="absolute inset-x-4 top-[88px] z-20 lg:hidden">
-            <div className="glass-panel-matte rounded-[24px] p-4 shadow-matte-xl">
+            <div className="glass-panel-matte rounded-2xl p-4 shadow-matte-xl">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.08em] text-city-subtle">
-                    Выбрано на карте
-                  </div>
+                  <div className="text-[11px] font-bold text-city-subtle">Выбрано на карте</div>
                   <div className="mt-1 truncate text-[16px] font-bold text-city-text">
                     {getReportTitle(selectedReport)}
                   </div>
@@ -395,9 +391,7 @@ export default function MapPageClient() {
 function InfoCard({ label, value }) {
   return (
     <div className="rounded-xl border border-city-border bg-city-surface2/90 px-3 py-2.5">
-      <div className="mb-[5px] text-[10px] font-bold uppercase tracking-[0.08em] text-city-subtle">
-        {label}
-      </div>
+      <div className="mb-[5px] text-[10px] font-bold text-city-subtle">{label}</div>
       <div className="text-[13px] font-semibold leading-[1.5] text-city-text">{value}</div>
     </div>
   );

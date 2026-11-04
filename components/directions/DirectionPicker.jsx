@@ -15,7 +15,7 @@ function DirectionCard({ direction }) {
   return (
     <Link
       href={`/d/${direction.slug}`}
-      className="group flex items-center gap-4 rounded-2xl border border-city-border bg-white p-5 shadow-sm transition hover:border-city-border-hover hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+      className="group flex items-center gap-4 rounded-2xl border border-city-border bg-white p-5 shadow-sm transition hover:border-city-border-hover hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gov-600"
     >
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-city-surface2 text-city-text">
         <Icon size={22} aria-hidden="true" />
@@ -43,7 +43,7 @@ export default function DirectionPicker() {
     <main className="flex min-h-screen flex-col items-center bg-city-bg px-5 py-12 sm:py-20">
       <div className="w-full max-w-[560px]">
         <div className="text-[15px] font-bold tracking-[-0.3px] text-city-text">CityEye</div>
-        <h1 className="mt-6 text-[28px] font-bold tracking-[-0.02em] text-city-text">
+        <h1 className="mt-6 text-[24px] font-bold tracking-[-0.02em] text-city-text">
           Выберите направление
         </h1>
         <p className="mt-2 text-[14px] leading-6 text-city-muted">

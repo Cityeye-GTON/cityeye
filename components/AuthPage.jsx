@@ -50,7 +50,7 @@ const BRAND_FEATURES = [
   },
   {
     icon: Timer,
-    title: 'Контроль SLA и исполнения',
+    title: 'Контроль сроков и исполнения',
     text: 'Сроки реагирования и исполнения фиксируются и контролируются.',
   },
 ];
@@ -126,7 +126,7 @@ function RoleSwitch({ role, onChange, onGov }) {
         meta={ROLE_META.government}
         onClick={onGov}
         badge={
-          <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-gov-gold">
+          <span className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-bold tracking-wider text-gov-gold">
             <span className="h-1 w-1 rounded-full bg-gov-gold" />
             Госслужба
           </span>
@@ -139,9 +139,7 @@ function RoleSwitch({ role, onChange, onGov }) {
 function Field({ label, icon: Icon, type = 'text', value, onChange, placeholder, autoComplete }) {
   return (
     <label className="grid gap-1.5">
-      <span className="text-[11px] font-semibold uppercase tracking-[0.1em] text-city-muted">
-        {label}
-      </span>
+      <span className="text-[11px] font-semibold text-city-muted">{label}</span>
       <div className="relative">
         <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-city-subtle">
           <Icon size={16} />
@@ -279,7 +277,7 @@ export default function AuthPage({
     }
 
     if (normalized.includes('invalid login credentials') && demoEmailSet.has(normalizedEmail)) {
-      return 'Для demo-аккаунтов ниже включён быстрый вход. Эти профили есть в roles/profiles, но не заведены как обычные пароли Supabase Auth.';
+      return 'Для демо вход и пароль не нужны: выберите роль ниже.';
     }
 
     if (role === 'government' && normalized.includes('invalid login credentials')) {
@@ -291,9 +289,7 @@ export default function AuthPage({
 
   async function handleGoogleAuth() {
     if (!googleEnabled) {
-      setError(
-        'Google login выключен в текущем Supabase-проекте. Включите Google provider в Supabase Auth.',
-      );
+      setError('Вход через Google сейчас недоступен.');
       return;
     }
 
@@ -375,7 +371,7 @@ export default function AuthPage({
       if (!data.session) {
         setNotice(
           emailConfirmationRequired
-            ? 'Регистрация прошла. В текущем Supabase-проекте нужно подтвердить email, только после этого вход станет активным.'
+            ? 'Регистрация прошла. Подтвердите email по ссылке из письма, затем войдите.'
             : 'Аккаунт создан. Войдите с указанными реквизитами.',
         );
       } else {
@@ -509,7 +505,7 @@ export default function AuthPage({
                   </Button>
                 </div>
               ) : null}
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-city-muted">
+              <div className="text-[11px] font-semibold tracking-wider text-city-muted">
                 {view === 'gov' ? 'Gov auth' : 'Государственная платформа'}
               </div>
               <h1 className="mt-2 text-[24px] font-bold tracking-tight text-city-text">
@@ -569,11 +565,10 @@ export default function AuthPage({
                       </span>
                       <div className="min-w-0">
                         <div className="text-sm font-semibold text-city-text">
-                          Быстрый demo-доступ
+                          Демо без регистрации
                         </div>
                         <div className="mt-0.5 text-xs leading-5 text-city-muted">
-                          Для защиты доступны быстрые входы по ролям. Живые роли лежат в `profiles`,
-                          а пароли Supabase для demo email не заведены.
+                          Выберите роль, чтобы посмотреть систему. Вход и пароль не нужны.
                         </div>
                       </div>
                     </div>
@@ -597,15 +592,6 @@ export default function AuthPage({
                     </div>
                   </div>
                 ) : null}
-
-                <div className="rounded-xl border border-city-border bg-city-surface2 p-3.5 text-[13px] leading-6 text-city-muted">
-                  <span className="font-semibold text-city-text">Supabase:</span> Google{' '}
-                  <strong className="text-city-text">{googleEnabled ? 'on' : 'off'}</strong>, email
-                  confirmation{' '}
-                  <strong className="text-city-text">
-                    {emailConfirmationRequired ? 'on' : 'off'}
-                  </strong>
-                </div>
 
                 {error || externalError || notice ? (
                   <div
@@ -653,17 +639,17 @@ export default function AuthPage({
                   </form>
                 ) : (
                   <form onSubmit={handleCitizenOrBusinessSubmit} className="grid gap-4">
-                    {selectedRole === 'citizen' ? (
+                    {selectedRole === 'citizen' && googleEnabled ? (
                       <Button
                         type="button"
                         variant="secondary"
                         size="lg"
                         className="w-full"
                         onClick={handleGoogleAuth}
-                        disabled={submitting || loading || !googleEnabled}
+                        disabled={submitting || loading}
                         icon={GoogleIcon}
                       >
-                        {googleEnabled ? 'Войти через Google' : 'Google сейчас недоступен'}
+                        Войти через Google
                       </Button>
                     ) : null}
 

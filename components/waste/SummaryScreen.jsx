@@ -50,7 +50,7 @@ function WeekdayBars({ weekdays }) {
           <span className="h-3 overflow-hidden rounded-sm bg-city-surface2">
             {day.count > 0 && (
               <span
-                className="block h-full rounded-r bg-slate-700"
+                className="block h-full rounded-r bg-gov-600"
                 style={{ width: `${(day.count / max) * 100}%` }}
               />
             )}
@@ -147,7 +147,7 @@ export default function SummaryScreen({ direction }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] font-bold text-city-text">Сводка для ЖКХ</h1>
+        <h1 className="text-[24px] font-bold text-city-text">Сводка для ЖКХ</h1>
         <div className="flex flex-wrap items-center gap-1.5">
           <div role="group" aria-label="Период" className="flex gap-1">
             {PERIOD_OPTIONS.map((option) => (
@@ -158,7 +158,7 @@ export default function SummaryScreen({ direction }) {
                 onClick={() => setDays(option)}
                 className={`min-h-9 rounded-full px-3 py-1.5 text-[13px] ${
                   days === option
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-gov-600 text-white'
                     : 'border border-city-border bg-white text-city-muted hover:text-city-text'
                 }`}
               >

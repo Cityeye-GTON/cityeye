@@ -37,9 +37,7 @@ function Badge({ tone, className = '', children }) {
 function MetaCell({ label, value }) {
   return (
     <div className="bg-white rounded-xl border border-slate-200 px-3 py-2.5">
-      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-        {label}
-      </div>
+      <div className="text-[10px] font-bold text-slate-400 tracking-wider mb-1">{label}</div>
       <div className="text-[13px] font-semibold text-slate-900 leading-relaxed">
         {value || '\u2014'}
       </div>
@@ -94,7 +92,7 @@ export function AkimatAssistantPanel({
       {/* Header */}
       <div className="flex justify-between gap-3.5 items-start mb-3.5 flex-wrap">
         <div>
-          <div className="text-[11px] text-indigo-500 font-extrabold uppercase tracking-wider mb-1">
+          <div className="text-[11px] text-gov-600 font-extrabold tracking-wider mb-1">
             Сводка для акимата
           </div>
           <div className="text-lg font-extrabold text-slate-900 leading-tight">
@@ -110,7 +108,7 @@ export function AkimatAssistantPanel({
           {focusedReport && (
             <button
               onClick={onClearFocus}
-              className="px-3.5 py-2 rounded-[10px] border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50"
+              className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50"
             >
               Показать обзор
             </button>
@@ -118,14 +116,14 @@ export function AkimatAssistantPanel({
           <button
             onClick={copySummary}
             disabled={!data}
-            className="px-3.5 py-2 rounded-[10px] border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50"
+            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-slate-50"
           >
             {copied ? 'Скопировано' : 'Скопировать'}
           </button>
           <button
             onClick={onRefresh}
             disabled={loading}
-            className="px-3.5 py-2 rounded-[10px] bg-indigo-500 text-white text-xs font-bold hover:bg-indigo-600"
+            className="px-3.5 py-2 rounded-xl bg-gov-600 text-white text-xs font-bold hover:bg-gov-600"
           >
             {loading ? 'Обновляем...' : 'Обновить'}
           </button>
@@ -139,12 +137,12 @@ export function AkimatAssistantPanel({
         </div>
       )}
       {!error && loading && !data && (
-        <div className="rounded-[14px] border border-blue-100 bg-blue-50/40 px-4 py-4 text-blue-700 text-sm font-semibold">
+        <div className="rounded-card border border-blue-100 bg-blue-50/40 px-4 py-4 text-blue-700 text-sm font-semibold">
           Собираем сводку...
         </div>
       )}
       {!loading && !error && !data && (
-        <div className="rounded-[14px] border border-slate-200 bg-slate-50 px-4 py-4 text-slate-500 text-sm">
+        <div className="rounded-card border border-slate-200 bg-slate-50 px-4 py-4 text-slate-500 text-sm">
           Нужны заявки или выбранный кейс.
         </div>
       )}
@@ -159,16 +157,14 @@ export function AkimatAssistantPanel({
             <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-50 border border-slate-200 text-slate-600 text-xs font-bold">
               {data.priority_label}
             </span>
-            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-gov-50 border border-city-border text-gov-700 text-xs font-bold">
               {source}
             </span>
           </div>
 
           {/* Summary */}
-          <div className="bg-gradient-to-br from-slate-50 to-indigo-50/60 border border-indigo-100 rounded-[14px] px-4 py-3.5 mb-3.5">
-            <div className="text-[12px] font-bold text-slate-500 uppercase tracking-wider mb-2">
-              Сводка
-            </div>
+          <div className="bg-city-surface2 border border-gov-100 rounded-card px-4 py-3.5 mb-3.5">
+            <div className="text-[12px] font-bold text-slate-500 tracking-wider mb-2">Сводка</div>
             <div className="text-[14px] text-slate-700 leading-relaxed">
               {data.executive_summary}
             </div>
@@ -192,13 +188,13 @@ export function AkimatAssistantPanel({
               <button
                 onClick={onApplyRoute}
                 disabled={routeApplying}
-                className="px-3.5 py-2 rounded-[10px] bg-indigo-500 text-white text-xs font-bold"
+                className="px-3.5 py-2 rounded-xl bg-gov-600 text-white text-xs font-bold"
               >
                 {routeApplying ? 'Применяем...' : 'Применить маршрут'}
               </button>
               <button
                 onClick={() => onOpenReport?.(focusedReport)}
-                className="px-3.5 py-2 rounded-[10px] border border-slate-200 bg-white text-slate-600 text-xs font-bold"
+                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-bold"
               >
                 Открыть кейс
               </button>
@@ -208,7 +204,7 @@ export function AkimatAssistantPanel({
           {/* Actions */}
           {data.next_actions?.length > 0 && (
             <div className="mb-3.5">
-              <div className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider mb-2">
+              <div className="text-[11px] text-slate-400 font-extrabold tracking-wider mb-2">
                 Следующие действия
               </div>
               <div className="grid gap-2">
@@ -227,7 +223,7 @@ export function AkimatAssistantPanel({
           {/* Risks */}
           {data.oversight_flags?.length > 0 && (
             <div className="mb-3.5">
-              <div className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider mb-2">
+              <div className="text-[11px] text-slate-400 font-extrabold tracking-wider mb-2">
                 Контрольные риски
               </div>
               <div className="flex gap-2 flex-wrap">
@@ -246,20 +242,20 @@ export function AkimatAssistantPanel({
           {/* Hotspots */}
           {data.hotspots?.length > 0 && (
             <div className="mb-3.5">
-              <div className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider mb-2">
+              <div className="text-[11px] text-slate-400 font-extrabold tracking-wider mb-2">
                 Горячие зоны
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {data.hotspots.map((h) => (
                   <div
                     key={`${h.label}-${h.count}`}
-                    className="rounded-[14px] border border-slate-200 bg-white px-3.5 py-3"
+                    className="rounded-card border border-slate-200 bg-white px-3.5 py-3"
                   >
                     <div className="flex justify-between gap-2 items-start mb-2">
                       <div className="text-sm font-bold text-slate-900 leading-tight">
                         {h.label}
                       </div>
-                      <span className="text-xs font-extrabold text-indigo-500 bg-indigo-50 border border-indigo-200 rounded-full px-2 py-0.5">
+                      <span className="text-xs font-extrabold text-gov-600 bg-gov-50 border border-city-border rounded-full px-2 py-0.5">
                         {h.count}
                       </span>
                     </div>
@@ -283,7 +279,7 @@ export function AkimatAssistantPanel({
           {/* Spotlight */}
           {data.spotlight_reports?.length > 0 && (
             <div>
-              <div className="text-[11px] text-slate-400 font-extrabold uppercase tracking-wider mb-2">
+              <div className="text-[11px] text-slate-400 font-extrabold tracking-wider mb-2">
                 Кейсы под контролем
               </div>
               <div className="grid gap-2.5">
@@ -292,7 +288,7 @@ export function AkimatAssistantPanel({
                   return (
                     <div
                       key={r.id}
-                      className="flex justify-between gap-3.5 items-center rounded-[14px] border border-slate-200 bg-white px-3.5 py-3 flex-wrap"
+                      className="flex justify-between gap-3.5 items-center rounded-card border border-slate-200 bg-white px-3.5 py-3 flex-wrap"
                     >
                       <div className="min-w-[220px] flex-1">
                         <div className="text-sm font-bold text-slate-900 mb-1">{r.title}</div>

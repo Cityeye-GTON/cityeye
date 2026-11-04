@@ -48,9 +48,7 @@ function PipelineStep({ step }) {
     <div className="flex items-center gap-2 py-1 text-xs">
       <span className="w-5 text-center">{icons[step.step] || '\u25CF'}</span>
       <span className="text-slate-600 flex-1 font-medium">{step.step}</span>
-      {step.result && (
-        <span className="text-indigo-500 font-semibold text-[11px]">{step.result}</span>
-      )}
+      {step.result && <span className="text-gov-600 font-semibold text-[11px]">{step.result}</span>}
       {step.latency_ms != null && (
         <span className="text-slate-400 text-[11px] min-w-[50px] text-right">
           {step.latency_ms}ms
@@ -70,8 +68,8 @@ function AlmatyContextBlock({ ctx }) {
   if (!ctx) return null;
   const hotMark = ctx.is_seasonally_hot ? ' \u{1F525}' : '';
   return (
-    <div className="bg-gradient-to-br from-indigo-50 to-blue-50 border border-indigo-200 rounded-[10px] px-3 py-2.5 mb-3 text-[12px]">
-      <div className="text-[10px] font-extrabold text-indigo-600 uppercase tracking-wider mb-1.5">
+    <div className="bg-city-surface2 border border-city-border rounded-xl px-3 py-2.5 mb-3 text-[12px]">
+      <div className="text-[10px] font-extrabold text-gov-600 tracking-wider mb-1.5">
         База знаний акимата Алматы{hotMark}
       </div>
       <div className="space-y-1 text-slate-700">
@@ -94,7 +92,7 @@ function AlmatyContextBlock({ ctx }) {
         </div>
         {ctx.sla_hours != null && (
           <div>
-            <span className="font-bold">SLA:</span> {ctx.sla_hours} ч по нормативу
+            <span className="font-bold">Срок:</span> {ctx.sla_hours} ч по нормативу
           </div>
         )}
         {ctx.seasonal_context && (
@@ -114,10 +112,8 @@ function CaseHistoryBlock({ history }) {
       ? 'from-amber-50 to-rose-50 border-amber-300'
       : 'from-emerald-50 to-teal-50 border-emerald-200';
   return (
-    <div
-      className={`bg-gradient-to-br ${accent} border rounded-[10px] px-3 py-2.5 mb-3 text-[12px]`}
-    >
-      <div className="text-[10px] font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
+    <div className={`bg-gradient-to-br ${accent} border rounded-xl px-3 py-2.5 mb-3 text-[12px]`}>
+      <div className="text-[10px] font-extrabold text-slate-700 tracking-wider mb-1.5">
         Историческая память · {history.count} похожих закрытых кейсов
       </div>
       <div className="space-y-1 text-slate-700">
@@ -156,7 +152,7 @@ function CaseHistoryBlock({ history }) {
         )}
         {history.examples?.length > 0 && (
           <details className="mt-1.5 cursor-pointer">
-            <summary className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+            <summary className="text-[10px] tracking-wider text-slate-500 font-bold">
               Примеры ({history.examples.length})
             </summary>
             <ul className="mt-1 space-y-0.5 text-[11px] text-slate-600 pl-3">
@@ -200,7 +196,7 @@ function ConfidenceBreakdown({ confidence }) {
   return (
     <div className="mb-3.5">
       <div className="flex items-center justify-between mb-2">
-        <div className="text-[10px] font-extrabold text-indigo-500 uppercase tracking-wider">
+        <div className="text-[10px] font-extrabold text-gov-600 tracking-wider">
           Калиброванная уверенность
         </div>
         <div className={`border rounded-md px-2 py-0.5 text-[11px] font-extrabold ${labelTone}`}>
@@ -241,10 +237,10 @@ function ConfidenceBreakdown({ confidence }) {
 export function ConfidenceBanner({ confidence }) {
   if (!confidence?.needs_clarification || !confidence.clarification_prompt) return null;
   return (
-    <div className="bg-amber-50 border-2 border-amber-400 rounded-[12px] px-4 py-3 mb-3 flex items-start gap-3">
+    <div className="bg-amber-50 border-2 border-amber-400 rounded-xl px-4 py-3 mb-3 flex items-start gap-3">
       <span className="text-xl leading-none">&#9888;</span>
       <div>
-        <div className="text-[11px] font-extrabold text-amber-700 uppercase tracking-wider mb-1">
+        <div className="text-[11px] font-extrabold text-amber-700 tracking-wider mb-1">
           Нужна проверка сотрудником
         </div>
         <div className="text-[13px] text-amber-900 leading-relaxed">
@@ -291,17 +287,17 @@ export function ExplainabilityCard({
         : 'bg-amber-50 border-amber-200';
 
   return (
-    <div className="bg-white border border-slate-200 rounded-[14px] p-4 mt-3">
+    <div className="bg-white border border-slate-200 rounded-card p-4 mt-3">
       {/* Header */}
       <div className="flex items-center justify-between mb-3.5">
         <div>
-          <div className="text-[10px] font-extrabold text-indigo-500 uppercase tracking-wider mb-0.5">
+          <div className="text-[10px] font-extrabold text-gov-600 tracking-wider mb-0.5">
             Обоснование
           </div>
           <div className="text-sm font-bold text-slate-900">Почему предложено так</div>
         </div>
         <div
-          className={`${confidenceBg} border-[1.5px] rounded-[10px] px-3 py-1.5 text-lg font-extrabold ${confidenceColor}`}
+          className={`${confidenceBg} border-[1.5px] rounded-xl px-3 py-1.5 text-lg font-extrabold ${confidenceColor}`}
         >
           {confidence_score}%
         </div>
@@ -330,7 +326,7 @@ export function ExplainabilityCard({
 
       {/* Route agreement */}
       <div
-        className={`rounded-[10px] px-3 py-2.5 mb-3 text-[13px] ${ai_rule_agreement ? 'bg-green-50 border border-green-300' : 'bg-amber-50 border border-amber-300'}`}
+        className={`rounded-xl px-3 py-2.5 mb-3 text-[13px] ${ai_rule_agreement ? 'bg-green-50 border border-green-300' : 'bg-amber-50 border border-amber-300'}`}
       >
         <div className="font-bold text-slate-900 mb-1">
           {ai_rule_agreement
@@ -349,7 +345,7 @@ export function ExplainabilityCard({
 
       {/* RAG indicator */}
       {rag_used && (
-        <div className="bg-green-50 border border-green-300 rounded-[10px] px-3 py-2 mb-3 text-xs text-green-800 font-semibold flex items-center gap-1.5">
+        <div className="bg-green-50 border border-green-300 rounded-xl px-3 py-2 mb-3 text-xs text-green-800 font-semibold flex items-center gap-1.5">
           <span className="text-sm">&#128218;</span>
           Маршрутизация усилена через RAG (Knowledge Base акимата)
         </div>
@@ -357,17 +353,15 @@ export function ExplainabilityCard({
 
       {/* Duplicate signal */}
       {similar_count > 0 && (
-        <div className="bg-red-50 border border-red-200 rounded-[10px] px-3 py-2 mb-3 text-xs text-red-600 font-semibold">
+        <div className="bg-red-50 border border-red-200 rounded-xl px-3 py-2 mb-3 text-xs text-red-600 font-semibold">
           \u26A0 Найдено {similar_count} похожих кейсов в радиусе 200м — возможный дубликат
         </div>
       )}
 
       {/* OCR result */}
       {ocr_text && (
-        <div className="bg-slate-50 border border-slate-200 rounded-[10px] px-3 py-2 mb-3 text-xs">
-          <div className="font-bold text-slate-500 mb-1 text-[10px] uppercase tracking-wide">
-            OCR с фото
-          </div>
+        <div className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 mb-3 text-xs">
+          <div className="font-bold text-slate-500 mb-1 text-[10px] tracking-wide">OCR с фото</div>
           <div className="text-slate-900 leading-relaxed">
             {ocr_text.slice(0, 200)}
             {ocr_text.length > 200 ? '...' : ''}
@@ -378,17 +372,17 @@ export function ExplainabilityCard({
       {/* Priority factors */}
       {priority_factors.length > 0 && (
         <div className="mb-3">
-          <div className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-2">
+          <div className="text-[10px] font-extrabold text-slate-400 tracking-wider mb-2">
             Факторы приоритета
           </div>
           <div className="flex gap-1.5 flex-wrap">
             {priority_factors.map((f, i) => (
               <div
                 key={i}
-                className={`rounded-lg px-2 py-1 text-[11px] border ${f.contribution > 0.1 ? 'bg-indigo-50 border-indigo-200' : 'bg-slate-50 border-slate-200'}`}
+                className={`rounded-lg px-2 py-1 text-[11px] border ${f.contribution > 0.1 ? 'bg-gov-50 border-city-border' : 'bg-slate-50 border-slate-200'}`}
               >
                 <span className="text-slate-500">{f.name}</span>
-                <span className="text-indigo-500 font-bold ml-1">
+                <span className="text-gov-600 font-bold ml-1">
                   {(f.contribution * 100).toFixed(0)}
                 </span>
               </div>
@@ -400,10 +394,10 @@ export function ExplainabilityCard({
       {/* Pipeline trace */}
       {pipelineTrace && pipelineTrace.length > 0 && (
         <div>
-          <div className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1.5">
+          <div className="text-[10px] font-extrabold text-slate-400 tracking-wider mb-1.5">
             Ход обработки
           </div>
-          <div className="bg-slate-50 rounded-[10px] px-3 py-2 border border-slate-200">
+          <div className="bg-slate-50 rounded-xl px-3 py-2 border border-slate-200">
             {pipelineTrace.map((step, i) => (
               <PipelineStep key={i} step={step} />
             ))}

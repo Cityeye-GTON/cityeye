@@ -69,7 +69,7 @@ const QUEUE_META = {
   accepted: { label: 'В работе', icon: Wrench, variant: 'high' },
   blocked: { label: 'Ждёт акимат', icon: Handshake, variant: 'violet' },
   disputed: { label: 'Спорные', icon: CircleAlert, variant: 'critical' },
-  completed: { label: 'На verify', icon: ShieldCheck, variant: 'soft-success' },
+  completed: { label: 'На проверке', icon: ShieldCheck, variant: 'soft-success' },
   verified: { label: 'Закрыто', icon: CheckCircle2, variant: 'success' },
 };
 
@@ -183,7 +183,7 @@ function badgeClasses(variant = 'neutral') {
       'soft-success': 'border-emerald-100 bg-emerald-50/70 text-emerald-700',
       sky: 'border-sky-200 bg-sky-50 text-sky-700',
       violet: 'border-violet-200 bg-violet-50 text-violet-700',
-      dark: 'border-slate-900 bg-slate-900 text-white',
+      dark: 'border-gov-600 bg-gov-600 text-white',
     }[variant] || 'border-slate-200 bg-slate-50 text-slate-700'
   );
 }
@@ -200,7 +200,7 @@ function metricClasses(tone) {
 function actionButtonClasses(kind = 'secondary') {
   return {
     primary:
-      'inline-flex items-center justify-center gap-2 rounded-2xl bg-slate-950 px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_14px_30px_rgba(15,23,42,0.12)] transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-45',
+      'inline-flex items-center justify-center gap-2 rounded-2xl bg-gov-600 px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_14px_30px_rgba(15,23,42,0.12)] transition hover:bg-gov-700 disabled:cursor-not-allowed disabled:opacity-45',
     secondary:
       'inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-[13px] font-semibold text-slate-700 shadow-[0_10px_24px_rgba(15,23,42,0.04)] transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45',
     warning:
@@ -420,7 +420,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
     const existingCompletionImage = report.completion_image_url ?? null;
 
     if (!completionFile && !existingCompletionImage) {
-      setError('Для передачи кейса на verify сначала загрузите итоговое фото.');
+      setError('Сначала загрузите итоговое фото.');
       return;
     }
 
@@ -500,8 +500,8 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                   <Building2 size={24} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-city-muted">
-                    Execution Workspace
+                  <div className="text-[10px] font-semibold text-city-muted">
+                    Кабинет подрядчика
                   </div>
                   <div className="mt-2 text-xl font-bold tracking-tight text-city-text">
                     {user.name}
@@ -520,11 +520,11 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
               <MetricCard
                 title="Активно"
                 value={stats.active}
-                hint="live work orders"
+                hint="заданий в работе"
                 tone="neutral"
               />
               <MetricCard
-                title="SLA риск"
+                title="Срок под угрозой"
                 value={stats.slaRisk}
                 hint="нужна реакция"
                 tone="alert"
@@ -536,7 +536,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                 tone="blocked"
               />
               <MetricCard
-                title="Verify rate"
+                title="Подтверждено"
                 value={`${stats.verifyRate}%`}
                 hint="подтверждено"
                 tone="done"
@@ -549,7 +549,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
             <div className="mt-3 grid gap-3">
               <RailNote
                 label="Гарантия"
-                text="Если актив ещё в гарантийном сроке, кейс автоматически выглядит как work order подрядчика."
+                text="Если актив ещё в гарантийном сроке, кейс автоматически становится заданием подрядчика."
                 variant="success"
               />
               <RailNote
@@ -558,7 +558,7 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                 variant="sky"
               />
               <RailNote
-                label="Shared-case"
+                label="Совместные"
                 text="При спорной или общей зоне ответственности подрядчик и акимат держат единый рабочий контур."
                 variant="high"
               />
@@ -569,21 +569,21 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
             <SectionLabel>Фокус смены</SectionLabel>
             <div className="mt-3 grid gap-3">
               <FocusItem
-                label="Всего work orders"
+                label="Всего заданий"
                 value={stats.total}
-                hint="видно в contractor queue"
+                hint="в очереди подрядчика"
                 variant="neutral"
               />
               <FocusItem
-                label="Shared-case"
+                label="Совместные"
                 value={stats.shared}
                 hint="нужна синхронизация с акиматом"
                 variant="high"
               />
               <FocusItem
-                label="На verify / спорные"
+                label="На проверке и спорные"
                 value={`${stats.verifyQueue} / ${stats.disputed}`}
-                hint="proof и контур ответственности"
+                hint="фото и ответственность"
                 variant="violet"
               />
             </div>
@@ -596,16 +596,13 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
               <div className="flex flex-col gap-6">
                 <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
                   <div className="max-w-[840px]">
-                    <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-city-muted">
-                      Подрядчик / ТОО
-                    </div>
+                    <div className="text-[10px] font-semibold text-city-muted">Подрядчик / ТОО</div>
                     <h1 className="mt-2 text-2xl font-bold tracking-tight text-city-text">
                       Рабочие задания от акимата
                     </h1>
                     <div className="mt-3 text-sm leading-7 text-city-muted">
-                      Здесь подрядчик видит не поток жалоб, а оформленные execution tickets: SLA,
-                      контур ответственности, proof-of-execution и shared-case апдейты в одном
-                      рабочем слое.
+                      Здесь подрядчик видит оформленные задания: сроки, ответственность, фото
+                      результата и обновления совместных обращений.
                     </div>
                   </div>
 
@@ -614,30 +611,34 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
                       Обновить
                     </Button>
                     <div className="inline-flex h-10 items-center rounded-xl border border-gov-gold/30 bg-amber-50 px-4 text-[12px] font-semibold text-amber-800">
-                      {stats.shared} shared-case c акиматом
+                      {stats.shared} совместных с акиматом
                     </div>
                   </div>
                 </div>
 
                 <div className="grid gap-3 md:grid-cols-2 2xl:grid-cols-4">
-                  <HeroMetric label="Всего заданий" value={stats.total} hint="в contractor queue" />
+                  <HeroMetric
+                    label="Всего заданий"
+                    value={stats.total}
+                    hint="в очереди подрядчика"
+                  />
                   <HeroMetric label="В работе" value={stats.active} hint="назначено и принято" />
                   <HeroMetric
-                    label="SLA под риском"
+                    label="Срок под угрозой"
                     value={stats.slaRisk}
                     hint="нужен апдейт или выезд"
                   />
                   <HeroMetric
-                    label="На verify"
+                    label="На проверке"
                     value={stats.verifyQueue}
-                    hint="proof ждёт подтверждения"
+                    hint="фото ждёт подтверждения"
                   />
                 </div>
               </div>
             </div>
           </Card>
 
-          <GlassPanel className="rounded-[32px] border-white/85 bg-white/72 p-4 shadow-[0_22px_60px_rgba(15,23,42,0.05)]">
+          <GlassPanel className="rounded-2xl border-white/85 bg-white/72 p-4 shadow-[0_22px_60px_rgba(15,23,42,0.05)]">
             <div className="grid gap-4">
               <div>
                 <SectionLabel>Очереди</SectionLabel>
@@ -701,22 +702,21 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
           ) : null}
 
           {filteredReports.length === 0 ? (
-            <GlassPanel className="items-center gap-3 rounded-[32px] border-white/85 bg-white/72 px-6 py-12 text-center shadow-[0_22px_60px_rgba(15,23,42,0.05)]">
-              <div className="inline-flex h-16 w-16 items-center justify-center rounded-[22px] bg-emerald-50 text-emerald-700">
+            <GlassPanel className="items-center gap-3 rounded-2xl border-white/85 bg-white/72 px-6 py-12 text-center shadow-[0_22px_60px_rgba(15,23,42,0.05)]">
+              <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700">
                 <Wrench size={28} />
               </div>
               <div className="text-[22px] font-bold tracking-[-0.03em] text-slate-950">
                 В этой очереди пока пусто
               </div>
               <div className="max-w-[560px] text-sm leading-7 text-slate-600">
-                Новые назначения, гарантийные кейсы и shared-case появятся здесь, когда акимат
-                направит их в execution layer подрядчика или ТОО оставит следующий апдейт по
-                работам.
+                Новые назначения и совместные обращения появятся здесь, когда акимат направит их
+                подрядчику.
               </div>
             </GlassPanel>
           ) : (
             <div className="grid gap-4 2xl:grid-cols-[360px_minmax(0,1fr)]">
-              <GlassPanel className="rounded-[32px] border-white/85 bg-white/72 p-4 shadow-[0_22px_60px_rgba(15,23,42,0.05)]">
+              <GlassPanel className="rounded-2xl border-white/85 bg-white/72 p-4 shadow-[0_22px_60px_rgba(15,23,42,0.05)]">
                 <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-3">
                   <div>
                     <SectionLabel>Очередь заданий</SectionLabel>
@@ -774,15 +774,15 @@ export default function BusinessDashboard({ reports = [], user, onTabChange, onS
 function AccessDenied({ onBack }) {
   return (
     <div className="flex min-h-[70vh] flex-col items-center justify-center gap-4 px-5 text-center">
-      <div className="inline-flex h-16 w-16 items-center justify-center rounded-[20px] bg-rose-50 text-rose-600">
+      <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
         <CircleAlert size={28} />
       </div>
       <div className="text-[24px] font-bold tracking-[-0.03em] text-slate-950">
         Доступ только для подрядчика
       </div>
       <div className="max-w-[440px] text-sm leading-6 text-slate-600">
-        Войдите под contractor-аккаунтом ТОО, чтобы видеть назначенные work orders, загружать
-        proof-of-execution и синхронизировать shared-case с акиматом.
+        Войдите в аккаунт подрядчика, чтобы видеть задания, загружать фото результата и работать с
+        акиматом.
       </div>
       <button onClick={onBack} className={actionButtonClasses('primary')}>
         Вернуться на карту
@@ -807,7 +807,7 @@ function TicketListItem({ report, active, onClick }) {
       whileTap={{ scale: 0.995 }}
       transition={{ type: 'spring', stiffness: 380, damping: 28 }}
       className={cx(
-        'rounded-[26px] border p-4 text-left transition shadow-[0_14px_32px_rgba(15,23,42,0.04)]',
+        'rounded-2xl border p-4 text-left transition shadow-[0_14px_32px_rgba(15,23,42,0.04)]',
         active
           ? 'border-emerald-300 bg-emerald-50/80 text-slate-950 ring-1 ring-emerald-200/70'
           : 'border-white/85 bg-white/76 text-slate-950 hover:border-slate-200 hover:bg-white',
@@ -817,7 +817,7 @@ function TicketListItem({ report, active, onClick }) {
         <div className="min-w-0 flex-1">
           <div
             className={cx(
-              'text-[10px] font-semibold uppercase tracking-[0.16em]',
+              'text-[10px] font-semibold ',
               active ? 'text-emerald-700' : 'text-slate-500',
             )}
           >
@@ -858,7 +858,7 @@ function TicketListItem({ report, active, onClick }) {
 
       <div
         className={cx(
-          'mt-3 rounded-[18px] border px-3 py-2.5 text-[12px] leading-5',
+          'mt-3 rounded-card border px-3 py-2.5 text-[12px] leading-5',
           active
             ? 'border-emerald-200 bg-white/80 text-slate-700'
             : 'border-slate-100 bg-slate-50/80 text-slate-600',
@@ -914,12 +914,12 @@ function WorkOrderDetailPanel({
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
     >
-      <GlassPanel className="rounded-[32px] border-white/85 bg-[linear-gradient(180deg,rgba(255,255,255,0.92),rgba(248,250,248,0.84))] p-0 shadow-[0_24px_64px_rgba(15,23,42,0.05)]">
+      <GlassPanel className="rounded-2xl border-white/85 bg-white p-0 shadow-[0_24px_64px_rgba(15,23,42,0.05)]">
         <div className="border-b border-slate-100 px-5 py-5 sm:px-6">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Execution ticket · {getCategoryLabel(report)}
+              <div className="text-[10px] font-semibold text-slate-500">
+                Задание · {getCategoryLabel(report)}
               </div>
               <div className="mt-2 text-[24px] font-bold tracking-[-0.04em] text-slate-950">
                 {getReportTitle(report)}
@@ -989,7 +989,7 @@ function WorkOrderDetailPanel({
               </div>
               <div className="mt-4 grid gap-3 md:grid-cols-3">
                 <MetaCell
-                  label="SLA дедлайн"
+                  label="Срок"
                   value={deadline.dueAt ? formatDateTime(deadline.dueAt) : 'Уточняется'}
                 />
                 <MetaCell label="Зона" value={report.service_zone || report.district || 'Алматы'} />
@@ -1000,7 +1000,7 @@ function WorkOrderDetailPanel({
             <SectionCard title="Статус исполнения">
               <div className="grid gap-2.5">
                 <SideInfo
-                  label="Proof status"
+                  label="Фото «после»"
                   value={proofStatus.label}
                   badgeVariant={getProofVariant(proofStatusKey)}
                 />
@@ -1016,10 +1016,12 @@ function WorkOrderDetailPanel({
           {showPartnerBox ? (
             <InfoBanner
               variant={responsibility === 'shared' ? 'high' : 'violet'}
-              title={responsibility === 'shared' ? 'Shared-case активен' : 'Кейс в блокировке'}
+              title={
+                responsibility === 'shared' ? 'Совместная работа активна' : 'Кейс в блокировке'
+              }
               text={
                 responsibility === 'shared'
-                  ? 'Подрядчик и акимат работают в одном контуре. Оставляйте рабочие апдейты, чтобы не потерять SLA и договорённости по выезду.'
+                  ? 'Подрядчик и акимат работают в одном контуре. Оставляйте рабочие апдейты, чтобы не потерять срок и договорённости по выезду.'
                   : 'Оставьте ясный апдейт для акимата: что уже сделано, что блокирует бригаду и какое решение требуется.'
               }
             />
@@ -1033,7 +1035,7 @@ function WorkOrderDetailPanel({
                 emptyLabel="Фото обращения отсутствует"
               />
             </SectionCard>
-            <SectionCard title="Фото после / proof" padded={false}>
+            <SectionCard title="Фото «после»" padded={false}>
               <ImageCard
                 title={null}
                 image={completionImage}
@@ -1100,7 +1102,7 @@ function WorkOrderDetailPanel({
                 <>
                   <label className={cx(actionButtonClasses('secondary'), 'cursor-pointer')}>
                     <Camera size={15} />
-                    {completionImage ? 'Обновить proof' : 'Загрузить proof'}
+                    {completionImage ? 'Заменить фото' : 'Загрузить фото'}
                     <input
                       ref={registerInput}
                       type="file"
@@ -1115,7 +1117,7 @@ function WorkOrderDetailPanel({
                     disabled={busy || !canResolve}
                     className={actionButtonClasses('primary')}
                   >
-                    {busy ? 'Передаём…' : 'Передать на verify'}
+                    {busy ? 'Передаём…' : 'Передать на проверку'}
                     <ArrowRight size={14} />
                   </button>
 
@@ -1157,7 +1159,7 @@ function WorkOrderDetailPanel({
                   )}
                 >
                   <ShieldCheck size={16} />
-                  Proof загружен, ждём verify
+                  Фото загружено, ждём подтверждения
                 </div>
               ) : null}
 
@@ -1181,19 +1183,13 @@ function WorkOrderDetailPanel({
 }
 
 function SectionLabel({ children }) {
-  return (
-    <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-      {children}
-    </div>
-  );
+  return <div className="text-[10px] font-semibold text-slate-500">{children}</div>;
 }
 
 function HeroMetric({ label, value, hint }) {
   return (
-    <div className="rounded-[26px] border border-white/85 bg-white/72 px-4 py-4 shadow-[0_14px_32px_rgba(15,23,42,0.04)]">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-        {label}
-      </div>
+    <div className="rounded-2xl border border-white/85 bg-white/72 px-4 py-4 shadow-[0_14px_32px_rgba(15,23,42,0.04)]">
+      <div className="text-[10px] font-semibold text-slate-500">{label}</div>
       <div className="mt-2 text-[24px] font-bold leading-none text-slate-950">{value}</div>
       <div className="mt-2 text-[12px] text-slate-500">{hint}</div>
     </div>
@@ -1204,13 +1200,11 @@ function MetricCard({ title, value, hint, tone }) {
   return (
     <GlassCard
       className={cx(
-        'rounded-[24px] border p-4 shadow-[0_16px_34px_rgba(15,23,42,0.04)]',
+        'rounded-2xl border p-4 shadow-[0_16px_34px_rgba(15,23,42,0.04)]',
         metricClasses(tone),
       )}
     >
-      <div className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
-        {title}
-      </div>
+      <div className="text-[10px] font-semibold text-slate-500">{title}</div>
       <div className="mt-2 text-[28px] font-bold leading-none">{value}</div>
       <div className="mt-2 text-[12px] text-slate-500">{hint}</div>
     </GlassCard>
@@ -1219,7 +1213,7 @@ function MetricCard({ title, value, hint, tone }) {
 
 function RailNote({ label, text, variant }) {
   return (
-    <div className="rounded-[24px] border border-white/85 bg-white/70 p-4 shadow-[0_14px_28px_rgba(15,23,42,0.04)]">
+    <div className="rounded-2xl border border-white/85 bg-white/70 p-4 shadow-[0_14px_28px_rgba(15,23,42,0.04)]">
       <ToneBadge variant={variant}>{label}</ToneBadge>
       <div className="mt-3 text-[13px] leading-6 text-slate-600">{text}</div>
     </div>
@@ -1228,7 +1222,7 @@ function RailNote({ label, text, variant }) {
 
 function FocusItem({ label, value, hint, variant }) {
   return (
-    <div className="rounded-[24px] border border-white/85 bg-white/70 px-4 py-3 shadow-[0_14px_28px_rgba(15,23,42,0.04)]">
+    <div className="rounded-2xl border border-white/85 bg-white/70 px-4 py-3 shadow-[0_14px_28px_rgba(15,23,42,0.04)]">
       <div className="flex items-center justify-between gap-3">
         <div className="text-[12px] font-semibold text-slate-700">{label}</div>
         <ToneBadge variant={variant}>{value}</ToneBadge>
@@ -1263,10 +1257,8 @@ function FilterChip({ active, variant = 'neutral', children, count, icon: Icon, 
 
 function InfoBanner({ title, text, variant }) {
   return (
-    <div className={cx('rounded-[24px] border px-4 py-3.5', badgeClasses(variant))}>
-      <div className="text-[12px] font-semibold uppercase tracking-[0.14em] opacity-80">
-        {title}
-      </div>
+    <div className={cx('rounded-2xl border px-4 py-3.5', badgeClasses(variant))}>
+      <div className="text-[12px] font-semibold opacity-80">{title}</div>
       <div className="mt-1.5 text-[13px] leading-6">{text}</div>
     </div>
   );
@@ -1279,7 +1271,7 @@ function SectionCard({ title, children, padded = true }) {
       initial="initial"
       animate="animate"
       className={cx(
-        'rounded-[28px] border border-white/85 bg-white/76 shadow-[0_16px_34px_rgba(15,23,42,0.035)]',
+        'rounded-2xl border border-white/85 bg-white/76 shadow-[0_16px_34px_rgba(15,23,42,0.035)]',
         padded ? 'p-4 sm:p-5' : 'overflow-hidden',
       )}
     >
@@ -1310,10 +1302,8 @@ function CompactBadge({ active, variant, children }) {
 
 function MetaCell({ label, value }) {
   return (
-    <div className="rounded-[22px] border border-white/85 bg-white/74 px-4 py-3 shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-        {label}
-      </div>
+    <div className="rounded-2xl border border-white/85 bg-white/74 px-4 py-3 shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
+      <div className="text-[10px] font-semibold text-slate-500">{label}</div>
       <div className="mt-1.5 text-[14px] font-semibold leading-6 text-slate-900">{value}</div>
     </div>
   );
@@ -1321,10 +1311,8 @@ function MetaCell({ label, value }) {
 
 function SideInfo({ label, value, badgeVariant }) {
   return (
-    <div className="rounded-[22px] border border-white/85 bg-white/74 px-4 py-3 shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
-      <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
-        {label}
-      </div>
+    <div className="rounded-2xl border border-white/85 bg-white/74 px-4 py-3 shadow-[0_10px_24px_rgba(15,23,42,0.03)]">
+      <div className="text-[10px] font-semibold text-slate-500">{label}</div>
       {badgeVariant ? (
         <div className="mt-2">
           <ToneBadge variant={badgeVariant}>{value}</ToneBadge>
@@ -1338,9 +1326,9 @@ function SideInfo({ label, value, badgeVariant }) {
 
 function ImageCard({ title, image, emptyLabel }) {
   return (
-    <div className="group overflow-hidden rounded-[26px] border border-white/85 bg-white/78 shadow-[0_16px_34px_rgba(15,23,42,0.04)]">
+    <div className="group overflow-hidden rounded-2xl border border-white/85 bg-white/78 shadow-[0_16px_34px_rgba(15,23,42,0.04)]">
       {title ? (
-        <div className="border-b border-slate-100 px-4 py-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+        <div className="border-b border-slate-100 px-4 py-3 text-[10px] font-semibold text-slate-500">
           {title}
         </div>
       ) : null}

@@ -7,6 +7,7 @@ export const metadata = {
   title: 'CityEye · Городской мониторинг',
   description: 'CityEye — инфраструктурный execution layer для современного города.',
   manifest: '/manifest.json',
+  icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',

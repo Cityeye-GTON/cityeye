@@ -4,9 +4,7 @@ import { ExplainabilityCard, ConfidenceBanner } from './ExplainabilityCard';
 function MetaCell({ label, value }) {
   return (
     <div className="bg-white rounded-xl border border-slate-200 px-3 py-2.5">
-      <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
-        {label}
-      </div>
+      <div className="text-[10px] font-bold text-slate-400 tracking-wider mb-1">{label}</div>
       <div className="text-[13px] font-semibold text-slate-900 leading-relaxed">{value}</div>
     </div>
   );
@@ -41,12 +39,12 @@ export function AITriagePanel({
 
   return (
     <div
-      className={`bg-gradient-to-br from-slate-50 to-indigo-50 border border-indigo-300 ${compact ? 'rounded-[14px] p-3.5 mb-3' : 'rounded-2xl p-[18px] mb-4'}`}
+      className={`bg-city-surface2 border border-city-border ${compact ? 'rounded-card p-3.5 mb-3' : 'rounded-2xl p-[18px] mb-4'}`}
     >
       {showHeader && (
         <div className="flex items-start justify-between gap-2.5 mb-3 flex-wrap">
           <div>
-            <div className="text-[11px] text-indigo-500 font-extrabold uppercase tracking-wider mb-1">
+            <div className="text-[11px] text-gov-600 font-extrabold tracking-wider mb-1">
               {title}
             </div>
             <div
@@ -66,9 +64,7 @@ export function AITriagePanel({
       {/* Priority bar */}
       <div className="mb-3">
         <div className="flex justify-between items-center mb-1.5">
-          <span className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">
-            Срочность
-          </span>
+          <span className="text-[11px] text-slate-500 font-bold tracking-wider">Срочность</span>
           <span className="text-xs text-slate-900 font-bold">{dossier.priorityScore}/100</span>
         </div>
         <div className="h-2 rounded-full bg-slate-200/40 overflow-hidden">
@@ -111,10 +107,7 @@ export function AITriagePanel({
               value={dossier.estimatedFixTime || 'Требует уточнения'}
             />
             <MetaCell label="Риск" value={dossier.riskFor || 'Нужна дополнительная проверка'} />
-            <MetaCell
-              label="Ответственный"
-              value={dossier.responsibleDept || 'Определяется при triage'}
-            />
+            <MetaCell label="Ответственный" value={dossier.responsibleDept || 'Определяется'} />
             <MetaCell
               label="План действий"
               value={dossier.recommendedAction || 'Назначить исполнителя и провести осмотр'}
