@@ -10,6 +10,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run format:check && npm run test:all",
+    "seed:demo": "node --env-file=.env.local scripts/seedDemo.mjs",
     "setup:env": "node scripts/setup-env.mjs",
     "reset:next": "node scripts/reset-next.mjs",
     "dev": "next dev",
