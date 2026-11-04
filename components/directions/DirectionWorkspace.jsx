@@ -10,7 +10,18 @@ import {
   resolveDirectionRole,
   resolveDirectionScreen,
 } from '../../lib/directions/modules';
+import { useCityEye } from '../app/CityEyeProvider';
 import { useDirections } from './useDirections';
+
+const MODULE_WORKSPACES = {
+  waste_sites: dynamic(() => import('../waste/WasteWorkspace'), {
+    ssr: false,
+    loading: () => <div className="flex-1 animate-pulse bg-city-surface2" />,
+  }),
+};
+
+// Accounts act by their profile; only the demo picks a role by hand.
+const ACCOUNT_ROLES = { government: 'inspector', business: 'carrier' };
 
 const YandexMap = dynamic(() => import('../YandexMap'), {
   ssr: false,
@@ -21,17 +32,8 @@ function roleStorageKey(slug) {
   return `cityeye_direction_role:${slug}`;
 }
 
-function DirectionHeader({ direction, directions, directionModule, screen }) {
+function DirectionHeader({ direction, directions, directionModule, screen, roleId, onRoleChange }) {
   const router = useRouter();
-  const [roleId, setRoleId] = useState(() => {
-    const saved = window.localStorage.getItem(roleStorageKey(direction.slug));
-    return resolveDirectionRole(directionModule, saved).id;
-  });
-
-  function changeRole(nextRoleId) {
-    window.localStorage.setItem(roleStorageKey(direction.slug), nextRoleId);
-    setRoleId(nextRoleId);
-  }
 
   return (
     <header className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-city-border bg-white px-3 py-2.5 sm:px-5">
@@ -80,7 +82,7 @@ function DirectionHeader({ direction, directions, directionModule, screen }) {
           Демо, роль:
           <select
             value={roleId}
-            onChange={(event) => changeRole(event.target.value)}
+            onChange={(event) => onRoleChange(event.target.value)}
             className="!w-auto rounded-lg border border-city-border bg-white px-2 py-1.5 text-[13px] text-city-text"
           >
             {directionModule.roles.map((role) => (
@@ -169,18 +171,47 @@ export default function DirectionWorkspace() {
     );
   }
 
+  return (
+    <DirectionBody
+      key={direction.slug}
+      direction={direction}
+      directions={items}
+      screenId={screenId}
+    />
+  );
+}
+
+function DirectionBody({ direction, directions, screenId }) {
+  const { user } = useCityEye();
   const directionModule = getDirectionModule(direction.module);
   const screen = resolveDirectionScreen(directionModule, screenId);
+  const ModuleWorkspace = MODULE_WORKSPACES[direction.module];
+
+  const [demoRoleId, setDemoRoleId] = useState(
+    () =>
+      resolveDirectionRole(
+        directionModule,
+        window.localStorage.getItem(roleStorageKey(direction.slug)),
+      ).id,
+  );
+
+  function changeRole(nextRoleId) {
+    window.localStorage.setItem(roleStorageKey(direction.slug), nextRoleId);
+    setDemoRoleId(nextRoleId);
+  }
+
+  const accountRole = user && !user.demo ? (ACCOUNT_ROLES[user.role] ?? 'resident') : 'resident';
+  const roleId = DEMO_AUTH_ENABLED ? demoRoleId : accountRole;
 
   return (
     <div className="flex min-h-screen flex-col bg-city-bg">
-      {/* key: role, map position and screen state belong to one direction. */}
       <DirectionHeader
-        key={direction.slug}
         direction={direction}
-        directions={items}
+        directions={directions}
         directionModule={directionModule}
         screen={screen}
+        roleId={demoRoleId}
+        onRoleChange={changeRole}
       />
       <main className="flex flex-1 flex-col">
         {!screen && (
@@ -188,10 +219,13 @@ export default function DirectionWorkspace() {
             <BackToDirections />
           </CenteredMessage>
         )}
-        {screen?.id === 'map' && (
-          <MapScreen key={direction.slug} direction={direction} directionModule={directionModule} />
+        {screen?.ready && ModuleWorkspace && (
+          <ModuleWorkspace direction={direction} screenId={screen.id} roleId={roleId} />
         )}
-        {screen && screen.id !== 'map' && (
+        {screen?.id === 'map' && !screen.ready && (
+          <MapScreen direction={direction} directionModule={directionModule} />
+        )}
+        {screen && !screen.ready && screen.id !== 'map' && (
           <CenteredMessage
             title={screen.label}
             text="Этот экран в подготовке и появится на следующих шагах."

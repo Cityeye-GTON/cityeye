@@ -24,7 +24,8 @@
     "eval:classifier:grid": "node scripts/classifierEval.mjs --threshold-grid",
     "test:photo-key": "node scripts/testPhotoKey.mjs",
     "test:direction-modules": "node scripts/testDirectionModules.mjs",
-    "test:all": "node scripts/testDirectionModules.mjs && node scripts/testPhotoKey.mjs && node scripts/testAlmatyKnowledge.mjs && node scripts/testCaseMemory.mjs && node scripts/testConfidence.mjs && node scripts/testLlmClient.mjs && node scripts/testBudget.mjs",
+    "test:waste": "node scripts/testWasteRules.mjs",
+    "test:all": "node scripts/testWasteRules.mjs && node scripts/testDirectionModules.mjs && node scripts/testPhotoKey.mjs && node scripts/testAlmatyKnowledge.mjs && node scripts/testCaseMemory.mjs && node scripts/testConfidence.mjs && node scripts/testLlmClient.mjs && node scripts/testBudget.mjs",
     "export:training": "node scripts/exportTrainingData.mjs",
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "node scripts/buildVinext.mjs",
@@ -45,6 +46,7 @@
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-server-dom-webpack": "^19.3.0",
+    "read-excel-file": "^9.3.14",
     "recharts": "^3.8.1",
     "vinext": "^1.1.0"
   },

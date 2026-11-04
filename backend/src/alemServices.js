@@ -29,6 +29,8 @@ const MODEL_EMBEDDER = () => process.env.ALEM_EMBEDDER_MODEL || 'text-1024';
 const MODEL_RERANKER = () => process.env.ALEM_RERANKER_MODEL || 'reranker';
 const MODEL_STT = () => process.env.ALEM_STT_MODEL || 'speech-to-text-kk';
 
+const PHOTO_CHECK_MAX_TOKENS = 1500;
+const PHOTO_CHECK_TIMEOUT_MS = 30000;
 const CHAT_MAX_TOKENS = 3000;
 const CHAT_MAX_TOKENS_RETRY = 6000;
 
@@ -682,6 +684,46 @@ ${context.description ? `Описание: ${context.description}` : ''}
       reasoning: 'Фото не удалось сравнить, нужна ручная проверка',
       changes_detected: '',
     };
+  }
+}
+
+/**
+ * Compare "before" and "after" photos of a waste site, given as one image with
+ * both side by side. Returns the parsed answer, or null if there isn't one.
+ * Only a hint: the caller decides what to do with it.
+ */
+export async function comparePhotoComposite(dataUrl) {
+  const data = await alemFetch(
+    '/chat/completions',
+    KEY_LLM(),
+    {
+      model: MODEL_LLM(),
+      temperature: 0,
+      max_tokens: PHOTO_CHECK_MAX_TOKENS,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'image_url', image_url: { url: dataUrl } },
+            {
+              type: 'text',
+              text: 'На изображении два фото контейнерной площадки рядом: слева ДО вывоза, справа ПОСЛЕ. Это одно и то же место? Мусор убран на правом фото? Ответь только JSON: {"same_place":true|false,"cleaned":true|false,"confidence":0-100,"reasoning":"кратко, одно предложение"}',
+            },
+          ],
+        },
+      ],
+    },
+    PHOTO_CHECK_TIMEOUT_MS,
+    'alem.photo_check',
+  );
+
+  const { text } = readChatContent(data);
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  try {
+    return JSON.parse(match[0]);
+  } catch {
+    return null;
   }
 }
 

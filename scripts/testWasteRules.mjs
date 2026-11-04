@@ -1,0 +1,99 @@
+#!/usr/bin/env node
+/** Unit tests for lib/waste. Run: node scripts/testWasteRules.mjs */
+import {
+  describeSiteStatus,
+  describeTaskDeadline,
+  interpretPhotoCheck,
+  isStatusStale,
+} from '../lib/waste/rules.js';
+import { parseCsv, rowsToSites } from '../lib/waste/importRows.js';
+
+let failed = 0;
+function assert(cond, label) {
+  console.log(`  ${cond ? '✓' : '✗'} ${label}`);
+  if (!cond) failed += 1;
+}
+
+const NOW = Date.parse('2026-11-04T12:00:00Z');
+const hoursAgo = (h) => new Date(NOW - h * 3_600_000).toISOString();
+
+console.log('stale status');
+assert(!isStatusStale({ status_at: hoursAgo(23) }, {}, NOW), '23 h is fresh by default');
+assert(isStatusStale({ status_at: hoursAgo(25) }, {}, NOW), '25 h is stale by default');
+assert(
+  !isStatusStale({ status_at: hoursAgo(25) }, { status_stale_hours: 48 }, NOW),
+  'threshold comes from settings',
+);
+assert(!isStatusStale({ status_at: null }, {}, NOW), 'no status is not stale');
+
+console.log('status display');
+const fresh = describeSiteStatus(
+  { current_status: 'overflowing', status_at: hoursAgo(1) },
+  {},
+  NOW,
+);
+assert(fresh.label === 'Переполнена' && !fresh.stale, 'fresh status keeps its colour');
+const old = describeSiteStatus({ current_status: 'overflowing', status_at: hoursAgo(30) }, {}, NOW);
+assert(
+  old.label === 'Переполнена' && old.stale && old.color !== fresh.color,
+  'stale status is grey',
+);
+assert(describeSiteStatus({}, {}, NOW).label === 'Нет данных', 'no status has its own label');
+
+console.log('deadline');
+assert(
+  describeTaskDeadline({ status: 'open', due_at: hoursAgo(-5) }, NOW).text === 'Осталось 5 ч',
+  'time left',
+);
+const late = describeTaskDeadline({ status: 'needs_review', due_at: hoursAgo(3) }, NOW);
+assert(late.overdue && late.text === 'Просрочено на 3 ч', 'overdue');
+assert(
+  !describeTaskDeadline({ status: 'done', due_at: hoursAgo(3) }, NOW).overdue,
+  'closed is never overdue',
+);
+
+console.log('photo check only routes on confident answers');
+const check = (same_place, cleaned, confidence) =>
+  interpretPhotoCheck({ same_place, cleaned, confidence });
+assert(check(true, true, 90) === 'match', 'same place, cleaned, confident');
+assert(check(true, true, 50) === 'doubt', 'low confidence is a doubt');
+assert(check(false, true, 90) === 'mismatch', 'another place is a mismatch');
+assert(check(true, false, 90) === 'mismatch', 'not cleaned is a mismatch');
+assert(check(true, false, 40) === 'doubt', 'unsure mismatch is a doubt');
+assert(check(undefined, undefined, 90) === 'doubt', 'malformed answer is a doubt');
+assert(interpretPhotoCheck(null) === 'unavailable', 'no answer means the check did not run');
+assert(check('true', 'true', 99) === 'doubt', 'strings are not accepted as true');
+
+console.log('csv');
+assert(parseCsv('a;b\n1;2\n').length === 2, 'semicolon delimiter');
+assert(parseCsv('a,b\r\n"x, y",2').at(-1)[0] === 'x, y', 'quoted comma');
+assert(parseCsv('a\n"say ""hi"""').at(-1)[0] === 'say "hi"', 'escaped quote');
+assert(parseCsv('﻿адрес,lat').at(0)[0] === 'адрес', 'BOM is removed');
+
+console.log('rows to sites');
+const good = rowsToSites([
+  ['Адрес', 'Широта', 'Долгота', 'Контейнеры'],
+  ['ул. Абая 1', '43,86', '77.06', '3'],
+  ['ул. Абая 2', 43.87, 77.07, ''],
+]);
+assert(good.sites.length === 2 && good.errors.length === 0, 'valid rows pass');
+assert(good.sites[0].lat === 43.86, 'decimal comma is read');
+assert(good.sites[0].container_count === 3, 'containers are read');
+assert(!('container_count' in good.sites[1]), 'empty containers stays unset');
+
+const bad = rowsToSites([
+  ['address', 'lat', 'lng'],
+  ['', '43', '77'],
+  ['A', '200', '77'],
+  ['B', '43', '77'],
+  ['b', '43', '77'],
+  ['', '', ''],
+]);
+assert(bad.sites.length === 1, 'only the valid row is kept');
+assert(bad.errors.length === 3, 'each bad row is reported, blank lines are skipped');
+assert(bad.errors[0].startsWith('Строка 2'), 'errors point to the file line');
+assert(rowsToSites([['name', 'x']]).errors.length === 1, 'missing columns are explained');
+assert(rowsToSites([]).sites.length === 0, 'empty table does not crash');
+
+console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);
