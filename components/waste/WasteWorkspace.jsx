@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { Camera, MapPin } from 'lucide-react';
 import {
   closeWasteTask,
+  createTelegramInvite,
+  getTelegramConnections,
   importWasteSites,
   reviewWasteTask,
   submitSiteStatus,
@@ -368,6 +370,101 @@ function StickersPanel({ direction, data }) {
   );
 }
 
+const TELEGRAM_INVITES = [
+  {
+    purpose: 'carrier',
+    label: 'Подключить перевозчика',
+    countKey: 'carriers',
+    countLabel: 'Перевозчиков подключено',
+  },
+  {
+    purpose: 'escalation',
+    label: 'Подключить ответственного',
+    countKey: 'escalation',
+    countLabel: 'Ответственный за эскалации',
+  },
+];
+
+function TelegramPanel({ direction, roleId }) {
+  const [connections, setConnections] = useState(null);
+  const [invite, setInvite] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getTelegramConnections(direction.slug, roleId)
+      .then((result) => {
+        if (!cancelled) setConnections(result);
+      })
+      .catch(() => {
+        if (!cancelled) setConnections({ configured: false });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [direction.slug, roleId]);
+
+  async function createInvite(item) {
+    setBusy(true);
+    setError(null);
+    try {
+      const { link } = await createTelegramInvite(direction.slug, item.purpose, roleId);
+      setInvite({ link, label: item.label });
+    } catch (inviteError) {
+      setError(inviteError.message || 'Не удалось создать приглашение');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!connections?.configured) return null;
+
+  return (
+    <section className="rounded-xl border border-city-border bg-white p-4">
+      <h2 className="text-[14px] font-semibold text-city-text">Сообщения в Telegram</h2>
+      <p className="mt-1 text-[13px] text-city-muted">
+        Перевозчик получает новые задания, ответственный в акимате — просроченные. Ссылка работает
+        один раз и 7 дней.
+      </p>
+      <ul className="mt-2 text-[13px] text-city-text">
+        {TELEGRAM_INVITES.map((item) => (
+          <li key={item.purpose}>
+            {item.countLabel}: {connections[item.countKey]}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {TELEGRAM_INVITES.map((item) => (
+          <button
+            key={item.purpose}
+            type="button"
+            disabled={busy}
+            onClick={() => createInvite(item)}
+            className="min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] font-medium text-city-text hover:border-city-border-hover disabled:opacity-50"
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {invite && (
+        <p role="status" className="mt-3 text-[13px] text-city-text">
+          {invite.label}: отправьте эту ссылку человеку.{' '}
+          <a
+            href={invite.link}
+            target="_blank"
+            rel="noreferrer"
+            className="break-all text-gov-700 underline underline-offset-2"
+          >
+            {invite.link}
+          </a>
+        </p>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </section>
+  );
+}
+
 function SitesScreen({ direction, data, roleId, refresh }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
@@ -376,6 +473,7 @@ function SitesScreen({ direction, data, roleId, refresh }) {
         <ImportPanel slug={direction.slug} roleId={roleId} onDone={refresh} />
       )}
       {STAFF_ROLES.includes(roleId) && <StickersPanel direction={direction} data={data} />}
+      {STAFF_ROLES.includes(roleId) && <TelegramPanel direction={direction} roleId={roleId} />}
       {data.sites.length === 0 ? (
         <p className="text-[14px] text-city-muted">Площадок пока нет.</p>
       ) : (

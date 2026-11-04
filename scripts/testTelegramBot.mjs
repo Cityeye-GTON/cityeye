@@ -144,6 +144,45 @@ console.log('failure');
   assert(b.state.watchers.length === 0, 'no waiting on a failed report');
 }
 
+console.log('invites');
+{
+  const invites = new Map([
+    [
+      'a'.repeat(40),
+      { accepted: true, purpose: 'carrier', direction: 'Площадки', region: 'Қонаев' },
+    ],
+  ]);
+  const connected = new Set();
+  const sent = [];
+  const tg = { sendMessage: async (_c, text) => sent.push(text), answerCallback: async () => {} };
+  const store = {
+    acceptInvite: async (token, chatId) => {
+      const invite = invites.get(token);
+      if (!invite) return { accepted: false };
+      invites.delete(token);
+      connected.add(chatId);
+      return invite;
+    },
+    disconnectChat: async (chatId) => (connected.delete(chatId) ? 1 : 0),
+    getSession: async () => null,
+    getSite: async () => null,
+  };
+  const send = (text) =>
+    handleTelegramUpdate({ message: { chat: { id: 5, type: 'private' }, text } }, { tg, store });
+
+  await send(`/start invite_${'a'.repeat(40)}`);
+  assert(connected.has(5) && sent.at(-1).includes('новые задания'), 'carrier is connected');
+  assert(sent.at(-1).includes('/stop'), 'tells how to leave');
+  await send(`/start invite_${'a'.repeat(40)}`);
+  assert(sent.at(-1).includes('недействительна'), 'a link works once');
+  await send('/start invite_short');
+  assert(!sent.at(-1).includes('Готово'), 'malformed token is not accepted');
+  await send('/stop');
+  assert(!connected.has(5) && sent.at(-1).includes('больше не придут'), '/stop disconnects');
+  await send('/stop');
+  assert(sent.at(-1).includes('не подключён'), '/stop when not connected');
+}
+
 console.log('stickers');
 {
   const sites = Array.from({ length: 9 }, (_, index) => ({
