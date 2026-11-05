@@ -921,7 +921,7 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
   return (
     <>
       <KeepAlive active={screenId === 'today'}>
-        <VoiceToday overview={overview} days={days} />
+        <VoiceToday direction={direction} overview={overview} days={days} />
       </KeepAlive>
       <KeepAlive active={screenId === 'map'}>
         <MapScreen {...props} />

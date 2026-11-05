@@ -1,5 +1,8 @@
 'use client';
 
+import { useCallback } from 'react';
+import { getVoiceForecast } from '../../lib/client/api';
+import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { useI18n } from '../../lib/i18n/useI18n';
 import { describeGrowth } from '../../lib/voice/analytics';
 import { useDirectionNav } from '../directions/DirectionNav';
@@ -14,7 +17,7 @@ function formatDate(value) {
 }
 
 /** What needs doing now in a district: deadlines first, then what's growing. */
-export default function VoiceToday({ overview, days }) {
+export default function VoiceToday({ direction, overview, days }) {
   const { lang, t, localized } = useI18n();
   const { goTo } = useDirectionNav();
 
@@ -26,6 +29,19 @@ export default function VoiceToday({ overview, days }) {
     .filter((topic) => topic.growth > 0 || (topic.previous === 0 && topic.current > 0))
     .sort((a, b) => b.current - a.current)
     .slice(0, TOP_TOPICS);
+
+  const topicName = (id) =>
+    localized(overview.topics.find((topic) => topic.id === id) ?? {}, 'name') ?? '—';
+  const districtName = (id) => {
+    const district = overview.districts.find((item) => item.id === id);
+    return district ? localized(district, 'name') : t('voice.noDistrict');
+  };
+  const fetcher = useCallback(() => getVoiceForecast(direction.slug), [direction.slug]);
+  const forecast = useCachedQuery(`voice-forecast:${direction.slug}`, fetcher, {
+    staleMs: 300_000,
+  }).data;
+  const near = forecast?.nearSystemic ?? [];
+  const trends = forecast?.trends ?? [];
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
@@ -69,6 +85,35 @@ export default function VoiceToday({ overview, days }) {
           />
         ))}
       </TodayList>
+
+      {near.length > 0 && (
+        <TodayList title={t('forecast.near')} note={t('forecast.nearNote')}>
+          {near.map((row) => (
+            <TodayRow
+              key={`${row.topic_id}:${row.district_id}`}
+              title={topicName(row.topic_id)}
+              detail={`${districtName(row.district_id)} · ${t('forecast.nearCount', {
+                n: row.appeals,
+                needed: row.needed,
+              })}`}
+              onClick={() => goTo('appeals')}
+            />
+          ))}
+        </TodayList>
+      )}
+
+      {trends.length > 0 && (
+        <TodayList title={t('forecast.trends')} note={t('forecast.trendsNote')}>
+          {trends.map((row) => (
+            <TodayRow
+              key={row.topic_id}
+              title={topicName(row.topic_id)}
+              detail={`${row.two_weeks_ago} → ${row.last_week} → ${row.this_week}`}
+              onClick={() => goTo('topics')}
+            />
+          ))}
+        </TodayList>
+      )}
 
       {growing.length > 0 && (
         <TodayList title={t('today.growing')} note={t('today.growingNote', { n: days })}>

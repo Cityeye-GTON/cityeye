@@ -1,9 +1,10 @@
 'use client';
 
 import { useCallback } from 'react';
-import { getWasteSummary } from '../../lib/client/api';
+import { getWasteForecast, getWasteSummary } from '../../lib/client/api';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { daysUntil, findPeakWeekday, forecastWhenKey, usualDays } from '../../lib/waste/forecast';
 import { describeTaskDeadline, isStatusStale, sortTasksForWork } from '../../lib/waste/rules';
 import { useDirectionNav } from '../directions/DirectionNav';
 import { TelegramLinkCard } from '../directions/TelegramLinkCard';
@@ -12,6 +13,8 @@ import { TodayList, TodayRow, TodayTile } from '../directions/TodayParts';
 const SUMMARY_DAYS = 30;
 const TOP_TASKS = 5;
 const TOP_SITES = 3;
+const TOP_FORECASTS = 5;
+const FORECAST_DAYS = 2;
 
 /** What needs doing now, worked out from the deadlines and statuses. */
 export default function WasteToday({ direction, data }) {
@@ -24,6 +27,11 @@ export default function WasteToday({ direction, data }) {
   );
   const summary = useCachedQuery(`summary:${direction.slug}:${SUMMARY_DAYS}:${lang}`, fetcher).data;
 
+  const forecastFetcher = useCallback(() => getWasteForecast(direction.slug), [direction.slug]);
+  const forecast = useCachedQuery(`forecast:${direction.slug}`, forecastFetcher, {
+    staleMs: 300_000,
+  }).data;
+
   const sitesById = new Map(data.sites.map((site) => [site.id, site]));
   const active = data.tasks.filter((task) => task.status !== 'done');
   const overdue = active.filter((task) => describeTaskDeadline(task).overdue);
@@ -33,6 +41,15 @@ export default function WasteToday({ direction, data }) {
   const repeating = (summary?.sites ?? []).filter((row) => row.overflows > 0).slice(0, TOP_SITES);
 
   const unassigned = active.filter((task) => !task.assignee_id);
+  const expected = (forecast?.sites ?? []).filter(
+    (row) => daysUntil(row.predicted_at) <= FORECAST_DAYS && sitesById.has(row.site_id),
+  );
+  const risks = (forecast?.risks ?? []).filter((row) => sitesById.has(row.site_id));
+  const noHistory = forecast
+    ? data.sites.filter((site) => site.current_status !== 'overflowing').length -
+      forecast.sites.length
+    : 0;
+  const peak = findPeakWeekday(summary?.weekdays);
   const openTasks = (filter) => goTo('tasks', { search: `?filter=${filter}` });
 
   return (
@@ -88,6 +105,49 @@ export default function WasteToday({ direction, data }) {
           );
         })}
       </TodayList>
+
+      {forecast && (
+        <TodayList
+          title={t('forecast.title')}
+          note={t('forecast.note', { n: Math.max(0, noHistory) })}
+          empty={t('forecast.none')}
+        >
+          {expected.slice(0, TOP_FORECASTS).map((row) => {
+            const site = sitesById.get(row.site_id);
+            return (
+              <TodayRow
+                key={row.site_id}
+                title={site.address}
+                detail={`${t(forecastWhenKey(row.predicted_at))} · ${t('forecast.usual', {
+                  days: usualDays(row.interval_hours),
+                  n: row.samples,
+                })}${row.steady ? '' : ` · ${t('forecast.rough')}`}`}
+                onClick={() => goTo('map', { search: `?site=${row.site_id}` })}
+              />
+            );
+          })}
+        </TodayList>
+      )}
+
+      {risks.length > 0 && (
+        <TodayList title={t('forecast.risks')} note={t('forecast.risksNote')}>
+          {risks.slice(0, TOP_FORECASTS).map((row) => (
+            <TodayRow
+              key={row.task_id}
+              title={sitesById.get(row.site_id).address}
+              detail={t('forecast.usualReaction', { n: Math.round(row.usual_hours) })}
+              urgent
+              onClick={() => openTasks('active')}
+            />
+          ))}
+        </TodayList>
+      )}
+
+      {peak && (
+        <p className="rounded-xl border border-city-border bg-white p-4 text-[14px] text-city-text">
+          {t('forecast.peak', { day: peak.label })}
+        </p>
+      )}
 
       {repeating.length > 0 && (
         <TodayList
