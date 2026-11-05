@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { CircleAlert, CircleCheck, CircleHelp, Download } from 'lucide-react';
 import { getWasteSummary } from '../../lib/client/api';
+import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { useI18n } from '../../lib/i18n/useI18n';
 import {
   buildSummarySheets,
@@ -110,36 +111,29 @@ function SiteTable({ sites }) {
 export default function SummaryScreen({ direction }) {
   const { lang, t, localized } = useI18n();
   const [days, setDays] = useState(DEFAULT_PERIOD_DAYS);
-  const [state, setState] = useState({ summary: null, error: false });
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const summary = await getWasteSummary(direction.slug, days, lang);
-      setState({ summary, error: false });
-    } catch {
-      setState({ summary: null, error: true });
-    }
-  }, [direction.slug, days, lang]);
-
-  useEffect(() => {
-    // Runs when the period changes; `load` updates state after the network call.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
+  const fetcher = useCallback(
+    () => getWasteSummary(direction.slug, days, lang),
+    [direction.slug, days, lang],
+  );
+  const query = useCachedQuery(`summary:${direction.slug}:${days}:${lang}`, fetcher);
+  const summary = query.data ?? null;
+  const error = Boolean(query.error);
+  const load = () => query.refresh().catch(() => {});
 
   async function exportExcel() {
     setExporting(true);
     setExportError(false);
     try {
       const { default: writeExcelFile } = await import('write-excel-file/browser');
-      const sheets = buildSummarySheets(state.summary, {
-        periodDays: state.summary.days,
+      const sheets = buildSummarySheets(summary, {
+        periodDays: summary.days,
         directionName: `${localized(direction, 'name')} · ${localized(direction, 'region')}`,
         lang,
       });
-      await writeExcelFile(sheets).toFile(`svodka-${direction.slug}-${state.summary.days}d.xlsx`);
+      await writeExcelFile(sheets).toFile(`svodka-${direction.slug}-${summary.days}d.xlsx`);
     } catch {
       setExportError(true);
     } finally {
@@ -147,7 +141,6 @@ export default function SummaryScreen({ direction }) {
     }
   }
 
-  const { summary, error } = state;
   const shown = summary?.days === days ? summary : null;
 
   return (

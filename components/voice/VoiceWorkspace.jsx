@@ -12,10 +12,12 @@ import {
 } from '../../lib/client/api';
 import { VoiceInput } from '../VoiceInput';
 import { MapPanel } from '../ui/MapPanel';
+import { KeepAlive } from '../directions/KeepAlive';
 import { RuleSettingsForm } from '../directions/RuleSettingsForm';
 import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { VoiceDirectories } from './VoiceDirectories';
+import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
 import { announceDirectionDataChanged } from '../directions/useOverdueCount';
@@ -711,43 +713,40 @@ function LogScreen({ overview }) {
 
 export default function VoiceWorkspace({ direction, screenId, roleId }) {
   const [days, setDays] = useState(DEFAULT_DAYS);
-  const [state, setState] = useState({ overview: null, error: false });
   const { t, localized } = useI18n();
 
+  const fetcher = useCallback(() => getVoiceOverview(direction.slug, days), [direction.slug, days]);
+  const query = useCachedQuery(`voice:${direction.slug}:${days}`, fetcher, {
+    persist: true,
+    keepPrevious: true,
+  });
+  const { refresh: refreshQuery } = query;
+
+  // After someone changes something: wait for the new data, and update the counter.
   const refresh = useCallback(async () => {
-    try {
-      const overview = await getVoiceOverview(direction.slug, days);
-      setState({ overview, error: false });
-      announceDirectionDataChanged();
-    } catch {
-      setState((current) => ({ ...current, error: !current.overview }));
-    }
-  }, [direction.slug, days]);
+    await refreshQuery().catch(() => {});
+    announceDirectionDataChanged();
+  }, [refreshQuery]);
 
-  useEffect(() => {
-    // Runs when the period changes; `refresh` updates state after the network call.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    refresh();
-  }, [refresh]);
-
+  const raw = query.data ?? null;
   const overview = useMemo(() => {
-    if (!state.overview) return null;
+    if (!raw) return null;
     const names = (rows) => new Map(rows.map((row) => [row.id, localized(row, 'name')]));
-    const topics = names(state.overview.topics);
-    const services = names(state.overview.services);
-    const districts = names(state.overview.districts);
+    const topics = names(raw.topics);
+    const services = names(raw.services);
+    const districts = names(raw.districts);
     return {
-      ...state.overview,
-      problems: state.overview.problems.map((problem) => ({
+      ...raw,
+      problems: raw.problems.map((problem) => ({
         ...problem,
         topicName: topics.get(problem.topic_id),
         serviceName: services.get(problem.service_id),
         districtName: districts.get(problem.district_id),
       })),
     };
-  }, [state.overview, localized]);
+  }, [raw, localized]);
 
-  if (state.error) {
+  if (query.error) {
     return (
       <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
         <p className="text-[14px] text-city-text">{t('common.dataFailed')}</p>
@@ -766,9 +765,23 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
   }
 
   const props = { direction, overview, roleId, refresh };
-  if (screenId === 'appeals') return <AppealsScreen {...props} />;
-  if (screenId === 'topics') return <TopicsScreen {...props} days={days} setDays={setDays} />;
-  if (screenId === 'log') return <LogScreen {...props} />;
-  if (screenId === 'settings') return <SettingsScreen {...props} />;
-  return <MapScreen {...props} />;
+  return (
+    <>
+      <KeepAlive active={screenId === 'map'}>
+        <MapScreen {...props} />
+      </KeepAlive>
+      <KeepAlive active={screenId === 'appeals'}>
+        <AppealsScreen {...props} />
+      </KeepAlive>
+      <KeepAlive active={screenId === 'topics'}>
+        <TopicsScreen {...props} days={days} setDays={setDays} />
+      </KeepAlive>
+      <KeepAlive active={screenId === 'log'}>
+        <LogScreen {...props} />
+      </KeepAlive>
+      <KeepAlive active={screenId === 'settings'}>
+        <SettingsScreen {...props} />
+      </KeepAlive>
+    </>
+  );
 }

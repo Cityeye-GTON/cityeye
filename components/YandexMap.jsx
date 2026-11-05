@@ -306,7 +306,7 @@ export default function YandexMap({
         setMapError('');
         setSelectedAddress('');
 
-        const ymaps = await waitForYmaps();
+        const ymaps = await waitForYmaps({ heatmap: true });
         if (cancelled || mapRef.current) return;
 
         const map = new ymaps.Map(

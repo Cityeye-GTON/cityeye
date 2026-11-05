@@ -12,10 +12,12 @@ export function BottomTabs({ items }) {
       aria-label={t('direction.tabs')}
       className="fixed inset-x-0 bottom-0 z-40 flex border-t border-city-border bg-white pb-[env(safe-area-inset-bottom)] sm:hidden"
     >
-      {items.map(({ href, label, icon: Icon, active, badge }) => (
+      {items.map(({ href, label, icon: Icon, active, badge, onClick }) => (
         <Link
           key={href}
           href={href}
+          prefetch={false}
+          onClick={onClick}
           aria-current={active ? 'page' : undefined}
           className={`relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] leading-tight ${
             active ? 'font-semibold text-gov-600' : 'text-city-muted'

@@ -12,10 +12,12 @@ export function HeaderLogo() {
   );
 }
 
-export function HeaderNavLink({ href, active, children }) {
+export function HeaderNavLink({ href, active, onClick, children }) {
   return (
     <Link
       href={href}
+      prefetch={false}
+      onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] transition ${
         active

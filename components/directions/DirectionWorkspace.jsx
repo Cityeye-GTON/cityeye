@@ -27,6 +27,7 @@ import {
 } from '../../lib/directions/modules';
 import { useCityEye } from '../app/CityEyeProvider';
 import { BottomTabs } from '../ui/BottomTabs';
+import { DirectionNavProvider, useDirectionNav, useDirectionScreenState } from './DirectionNav';
 import { DemoRoleSelect, HeaderLogo, HeaderNavLink } from '../ui/HeaderParts';
 import { LanguageSwitch } from '../ui/LanguageSwitch';
 import { useDirections } from './useDirections';
@@ -85,6 +86,7 @@ function DirectionHeader({
 }) {
   const router = useRouter();
   const { t, localized } = useI18n();
+  const { onLinkClick } = useDirectionNav();
 
   return (
     <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-city-border bg-white px-3 py-2 sm:static sm:flex-wrap sm:gap-x-4 sm:gap-y-2 sm:px-5 sm:py-2.5">
@@ -115,6 +117,7 @@ function DirectionHeader({
               key={item.id}
               href={index === 0 ? `/d/${direction.slug}` : `/d/${direction.slug}/${item.id}`}
               active={active}
+              onClick={(event) => onLinkClick(event, item.id)}
             >
               {localized(item)}
             </HeaderNavLink>
@@ -125,6 +128,8 @@ function DirectionHeader({
       {overdue > 0 && (
         <Link
           href={`/d/${direction.slug}/${directionModule.alerts.screen}`}
+          prefetch={false}
+          onClick={(event) => onLinkClick(event, directionModule.alerts.screen)}
           className="hidden shrink-0 items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-[13px] font-medium text-rose-700 hover:bg-rose-100 sm:flex"
         >
           <AlertTriangle size={14} aria-hidden="true" />
@@ -226,10 +231,16 @@ export default function DirectionWorkspace() {
   );
 }
 
-function DirectionBody({ direction, directions, screenId }) {
+function DirectionBody({ direction, directions, screenId: initialScreenId }) {
   const { user } = useCityEye();
   const { t, localized } = useI18n();
   const directionModule = getDirectionModule(direction.module);
+  const firstScreenId = directionModule.screens[0].id;
+  const {
+    screenId,
+    key: navKey,
+    value: navValue,
+  } = useDirectionScreenState(direction.slug, firstScreenId, initialScreenId);
   const screen = resolveDirectionScreen(directionModule, screenId);
   const ModuleWorkspace = MODULE_WORKSPACES[direction.module];
 
@@ -279,55 +290,66 @@ function DirectionBody({ direction, directions, screenId }) {
       icon: SCREEN_ICONS[item.id] ?? MapIcon,
       active: item.id === screen?.id,
       badge: item.id === directionModule.alerts?.screen ? overdue : 0,
+      onClick: (event) => navValue.onLinkClick(event, item.id),
     }));
   const hasTabs = tabs.length > 1;
 
   return (
-    <div
-      className="flex min-h-dvh flex-col bg-city-bg"
-      style={{ '--tabbar-h': hasTabs ? TABBAR_HEIGHT : '0px' }}
-    >
-      <DirectionHeader
-        direction={direction}
-        directions={directions}
-        directionModule={directionModule}
-        screen={screen}
-        roleId={roleId}
-        demoRoleId={demoRoleId}
-        showDemoRoles={showDemoRoles}
-        overdue={overdue}
-        onRoleChange={changeRole}
-      />
-      <main className="flex flex-1 flex-col pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] sm:pb-0">
-        {!screen && (
-          <CenteredMessage title={t('direction.noScreen')}>
-            <BackToDirections />
-          </CenteredMessage>
-        )}
-        {roleLoading && screen && !allowed && (
-          <div className="flex-1 animate-pulse bg-city-surface2" aria-busy="true" />
-        )}
-        {screen && !allowed && !roleLoading && (
-          <CenteredMessage title={t('direction.denied')} text={t('direction.deniedText')}>
-            <Link
-              href={`/d/${direction.slug}`}
-              className="mt-4 inline-block rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gov-700"
-            >
-              {t('direction.toMap')}
-            </Link>
-          </CenteredMessage>
-        )}
-        {allowed && screen?.ready && ModuleWorkspace && (
-          <ModuleWorkspace direction={direction} screenId={screen.id} roleId={roleId} />
-        )}
-        {allowed && screen?.id === 'map' && !screen.ready && (
-          <MapScreen direction={direction} directionModule={directionModule} />
-        )}
-        {allowed && screen && !screen.ready && screen.id !== 'map' && (
-          <CenteredMessage title={localized(screen)} text={t('direction.soon')} />
-        )}
-      </main>
-      {hasTabs && <BottomTabs items={tabs} />}
-    </div>
+    <DirectionNavProvider value={navValue}>
+      <div
+        className="flex min-h-dvh flex-col bg-city-bg"
+        style={{ '--tabbar-h': hasTabs ? TABBAR_HEIGHT : '0px' }}
+      >
+        <DirectionHeader
+          direction={direction}
+          directions={directions}
+          directionModule={directionModule}
+          screen={screen}
+          roleId={roleId}
+          demoRoleId={demoRoleId}
+          showDemoRoles={showDemoRoles}
+          overdue={overdue}
+          onRoleChange={changeRole}
+        />
+        <main className="flex flex-1 flex-col pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] sm:pb-0">
+          {!screen && (
+            <CenteredMessage title={t('direction.noScreen')}>
+              <BackToDirections />
+            </CenteredMessage>
+          )}
+          {roleLoading && screen && !allowed && (
+            <div className="flex-1 animate-pulse bg-city-surface2" aria-busy="true" />
+          )}
+          {screen && !allowed && !roleLoading && (
+            <CenteredMessage title={t('direction.denied')} text={t('direction.deniedText')}>
+              <Link
+                href={`/d/${direction.slug}`}
+                prefetch={false}
+                onClick={(event) => navValue.onLinkClick(event, firstScreenId)}
+                className="mt-4 inline-block rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gov-700"
+              >
+                {t('direction.toMap')}
+              </Link>
+            </CenteredMessage>
+          )}
+          {ModuleWorkspace && !roleLoading && (
+            <ModuleWorkspace
+              key={roleId}
+              direction={direction}
+              screenId={allowed && screen?.ready ? screen.id : null}
+              navKey={navKey}
+              roleId={roleId}
+            />
+          )}
+          {allowed && screen?.id === 'map' && !screen.ready && (
+            <MapScreen direction={direction} directionModule={directionModule} />
+          )}
+          {allowed && screen && !screen.ready && screen.id !== 'map' && (
+            <CenteredMessage title={localized(screen)} text={t('direction.soon')} />
+          )}
+        </main>
+        {hasTabs && <BottomTabs items={tabs} />}
+      </div>
+    </DirectionNavProvider>
   );
 }

@@ -1,27 +1,21 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { getWasteWorkspace } from '../../lib/client/api';
+import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { announceDirectionDataChanged } from '../directions/useOverdueCount';
 
 export function useWasteWorkspace(slug) {
-  const [state, setState] = useState({ data: null, loading: true, error: false });
+  const fetcher = useCallback(() => getWasteWorkspace(slug), [slug]);
+  const { data, error, loading, refresh } = useCachedQuery(`waste:${slug}`, fetcher, {
+    persist: true,
+  });
 
-  const refresh = useCallback(async () => {
-    try {
-      const data = await getWasteWorkspace(slug);
-      setState({ data, loading: false, error: false });
-      announceDirectionDataChanged();
-    } catch {
-      setState((current) => ({ ...current, loading: false, error: !current.data }));
-    }
-  }, [slug]);
-
-  useEffect(() => {
-    // Runs on mount only; `refresh` updates state after the network call.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    refresh();
+  // After someone changes something: wait for the new data, and update the counter.
+  const refreshAfterChange = useCallback(async () => {
+    await refresh().catch(() => {});
+    announceDirectionDataChanged();
   }, [refresh]);
 
-  return { ...state, refresh };
+  return { data: data ?? null, loading, error: Boolean(error), refresh: refreshAfterChange };
 }

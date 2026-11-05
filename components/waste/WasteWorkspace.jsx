@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { LocateFixed, MapPin } from 'lucide-react';
 import { MapPanel } from '../ui/MapPanel';
 import { PhotoPicker } from '../ui/PhotoPicker';
+import { useDirectionNav } from '../directions/DirectionNav';
+import { KeepAlive } from '../directions/KeepAlive';
 import { RuleSettingsForm } from '../directions/RuleSettingsForm';
 import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
@@ -165,7 +167,7 @@ function SiteStatusForm({ site, roleId, onDone }) {
   );
 }
 
-function MapScreen({ direction, data, roleId, refresh }) {
+function MapScreen({ direction, data, roleId, refresh, active, navKey }) {
   // A link from the sites list can open with a site selected.
   const [selectedId, setSelectedId] = useState(() =>
     new URLSearchParams(window.location.search).get('site'),
@@ -173,6 +175,17 @@ function MapScreen({ direction, data, roleId, refresh }) {
   const [panelOpen, setPanelOpen] = useState(() => Boolean(selectedId));
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState(null);
+
+  useEffect(() => {
+    if (!active) return;
+    const site = new URLSearchParams(window.location.search).get('site');
+    if (!site) return;
+    // The address is the outside system here: a link just opened a site.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedId(site);
+    setPanelOpen(true);
+  }, [active, navKey]);
+
   const { t, localized } = useI18n();
   const selected = data.sites.find((site) => site.id === selectedId) ?? null;
   const selectedStatus = selected ? describeSiteStatus(selected, data.settings) : null;
@@ -418,6 +431,8 @@ function StickersPanel({ direction, data }) {
 }
 
 function SitesScreen({ direction, data, roleId, refresh }) {
+  const { onLinkClick } = useDirectionNav();
+  const openSite = (event, site) => onLinkClick(event, 'map', { search: `?site=${site.id}` });
   const { t, localized } = useI18n();
   const [query, setQuery] = useState('');
   const sites = data.sites.filter((site) => matchesSiteSearch(site, query));
@@ -449,6 +464,8 @@ function SitesScreen({ direction, data, roleId, refresh }) {
                 <li key={site.id}>
                   <Link
                     href={`/d/${direction.slug}?site=${site.id}`}
+                    prefetch={false}
+                    onClick={(event) => openSite(event, site)}
                     className="block min-h-14 rounded-xl border border-city-border bg-white px-4 py-3"
                   >
                     <span className="block text-[15px] font-medium text-city-text">
@@ -496,6 +513,8 @@ function SitesScreen({ direction, data, roleId, refresh }) {
                       <td className="px-3 py-2">
                         <Link
                           href={`/d/${direction.slug}?site=${site.id}`}
+                          prefetch={false}
+                          onClick={(event) => openSite(event, site)}
                           className="text-city-text underline underline-offset-2"
                         >
                           {site.address}
@@ -791,13 +810,12 @@ const SCREENS = {
   tasks: TasksScreen,
   log: LogScreen,
   settings: SettingsScreen,
+  summary: SummaryScreen,
 };
 
-export default function WasteWorkspace({ direction, screenId, roleId }) {
+export default function WasteWorkspace({ direction, screenId, roleId, navKey }) {
   const { data, loading, error, refresh } = useWasteWorkspace(direction.slug);
   const { t } = useI18n();
-  if (screenId === 'summary') return <SummaryScreen direction={direction} />;
-  const Screen = SCREENS[screenId];
 
   if (loading) {
     return <div className="flex-1 animate-pulse bg-city-surface2" aria-busy="true" />;
@@ -817,5 +835,16 @@ export default function WasteWorkspace({ direction, screenId, roleId }) {
     );
   }
 
-  return <Screen direction={direction} data={data} roleId={roleId} refresh={refresh} />;
+  return Object.entries(SCREENS).map(([id, Screen]) => (
+    <KeepAlive key={id} active={id === screenId}>
+      <Screen
+        direction={direction}
+        data={data}
+        roleId={roleId}
+        refresh={refresh}
+        active={id === screenId}
+        navKey={navKey}
+      />
+    </KeepAlive>
+  ));
 }

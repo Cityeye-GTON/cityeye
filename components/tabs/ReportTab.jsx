@@ -7,6 +7,7 @@ import { getAIDossier } from '../../lib/client/aiTriage';
 import { buildCollaborationFields } from '../../lib/client/reportCollaboration';
 import { VoiceInput } from '../VoiceInput';
 import { useOfflineReportQueue } from '../../lib/client/useOfflineReportQueue';
+import { waitForYmaps } from '../../lib/client/yandexMapLoader';
 
 const MIN_CONTEXT_COMMENT = 8;
 const MAX_ANALYZE_IMAGE_BYTES = 1_500_000;
@@ -575,10 +576,10 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     : !saving && hasPhoto && Boolean(selectedType);
 
   useEffect(() => {
-    if (!window.ymaps) return;
+    let active = true;
 
-    window.ymaps.ready(() => {
-      if (mapInstance.current) return;
+    const initMap = () => {
+      if (!active || mapInstance.current) return;
 
       mapInstance.current = new window.ymaps.Map(
         mapRef.current,
@@ -614,9 +615,14 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           setLocation({ lat: coords[0], lng: coords[1] });
         }
       });
-    });
+    };
+
+    waitForYmaps()
+      .then(initMap)
+      .catch(() => {});
 
     return () => {
+      active = false;
       if (mapInstance.current) {
         mapInstance.current.destroy();
         mapInstance.current = null;

@@ -79,12 +79,14 @@ export function CityEyeProvider({ children }) {
     [],
   );
 
+  // Checked again only when this changes, not on every move between screens.
+  const strictGovernment = pathname === '/gov';
+
   useEffect(() => {
     let active = true;
     setAuthLoading(true);
 
     const syncSession = async (session) => {
-      const strictGovernment = pathname === '/gov';
       await hydrateAuthenticatedUser(session?.user ?? null, { strictGovernment });
       if (active) setAuthLoading(false);
     };
@@ -106,7 +108,7 @@ export function CityEyeProvider({ children }) {
       active = false;
       subscription.unsubscribe();
     };
-  }, [hydrateAuthenticatedUser, pathname]);
+  }, [hydrateAuthenticatedUser, strictGovernment]);
 
   useEffect(() => {
     if (authLoading || !user) return;

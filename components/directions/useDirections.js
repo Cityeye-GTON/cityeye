@@ -1,8 +1,11 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import { getDirections } from '../../lib/client/api';
+import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { getDirectionModule } from '../../lib/directions/modules';
+
+const FIVE_MINUTES_MS = 300_000;
 
 /**
  * Active directions the app has a module for. A row whose module isn't in this
@@ -10,31 +13,15 @@ import { getDirectionModule } from '../../lib/directions/modules';
  * breaking the entry screen.
  */
 export function useDirections() {
-  const [state, setState] = useState({ items: [], loading: true, error: false });
+  const { data, error, loading, refresh } = useCachedQuery('directions', getDirections, {
+    persist: true,
+    staleMs: FIVE_MINUTES_MS,
+  });
 
-  const load = useCallback(async () => {
-    try {
-      const items = await getDirections();
-      setState({
-        items: items.filter((direction) => getDirectionModule(direction.module)),
-        loading: false,
-        error: false,
-      });
-    } catch {
-      setState({ items: [], loading: false, error: true });
-    }
-  }, []);
+  const items = useMemo(
+    () => (data ?? []).filter((direction) => getDirectionModule(direction.module)),
+    [data],
+  );
 
-  useEffect(() => {
-    // Runs on mount only; `load` updates state after the network call.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    load();
-  }, [load]);
-
-  const retry = useCallback(() => {
-    setState({ items: [], loading: true, error: false });
-    load();
-  }, [load]);
-
-  return { ...state, retry };
+  return { items, loading, error: Boolean(error), retry: () => refresh().catch(() => {}) };
 }
