@@ -128,7 +128,7 @@ const CHAT = 7;
 const T0 = Date.parse('2026-11-05T10:00:00Z');
 function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
   const sent = [];
-  const state = { session: null, submitted: [], clock: T0 };
+  const state = { session: null, submitted: [], watchers: [], clock: T0 };
   const tg = {
     sendMessage: async (chatId, text, extra) => sent.push({ text, extra }),
     answerCallback: async () => {},
@@ -146,8 +146,9 @@ function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
     },
     submitAppeal: async (session, body) => {
       state.submitted.push({ ...session, body });
-      return { district: 'город Семей' };
+      return { district: 'город Семей', appeal_id: 'appeal-1' };
     },
+    addVoiceWatcher: async (chatId, appealId) => state.watchers.push({ chatId, appealId }),
   };
   return {
     state,
@@ -159,6 +160,26 @@ function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
 const chat = { id: CHAT, type: 'private' };
 const msg = (fields) => ({ message: { chat, ...fields } });
 const press = (data) => ({ callback_query: { id: 'q', data, message: { chat } } });
+console.log('resident hears back');
+{
+  const b = setup();
+  await b.send(msg({ text: '/start voice_voice-abai' }));
+  await b.send(press('vt:tid'));
+  await b.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
+  await b.send(msg({ text: 'нет воды' }));
+  assert(b.state.watchers.length === 1, 'an appeal with a point is remembered');
+  assert(b.state.watchers[0].appealId === 'appeal-1', 'for that appeal');
+  assert(b.last().text.includes('мы сообщим'), 'the person is told what to expect');
+
+  const noPoint = setup();
+  await noPoint.send(msg({ text: '/start voice_voice-abai' }));
+  await noPoint.send(press('vt:tid'));
+  await noPoint.send(msg({ text: 'Семей, Абая 1' }));
+  await noPoint.send(msg({ text: 'нет воды' }));
+  assert(noPoint.state.watchers.length === 0, 'an address alone is not remembered');
+  assert(!noPoint.last().text.includes('мы сообщим'), 'and promises nothing');
+}
+
 const toDetails = async (b) => {
   await b.send(msg({ text: '/start voice_voice-abai' }));
   await b.send(press('vt:tid'));
