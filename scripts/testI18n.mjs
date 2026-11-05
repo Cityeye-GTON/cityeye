@@ -2,7 +2,15 @@
 /** Both languages must say the same things. Run: node scripts/testI18n.mjs */
 import { DIRECTION_MODULES } from '../lib/directions/modules.js';
 import { localized, MESSAGES, translate } from '../lib/i18n/messages.js';
-import { SITE_STATUSES } from '../lib/waste/rules.js';
+import {
+  PHOTO_CHECK_LABELS,
+  PHOTO_CHECK_LABELS_KK,
+  RULE_LABELS,
+  RULE_LABELS_KK,
+  SITE_STATUSES,
+  TASK_STATUS_LABELS,
+  TASK_STATUS_LABELS_KK,
+} from '../lib/waste/rules.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -47,10 +55,27 @@ for (const [id, directionModule] of Object.entries(DIRECTION_MODULES)) {
     directionModule.roles.every((role) => role.label_kk),
     `${id}: roles are named in Kazakh`,
   );
+  assert(
+    directionModule.ruleSettings.every((field) => field.label_kk && field.hint_kk && field.unit_kk),
+    `${id}: rule settings are explained in Kazakh`,
+  );
 }
 assert(
   Object.values(SITE_STATUSES).every((status) => status.label_kk),
   'site statuses are named in Kazakh',
+);
+
+assert(
+  Object.keys(RULE_LABELS).every((rule) => RULE_LABELS_KK[rule]),
+  'log rules are named in Kazakh',
+);
+assert(
+  Object.keys(TASK_STATUS_LABELS).every((status) => TASK_STATUS_LABELS_KK[status]),
+  'task statuses are named in Kazakh',
+);
+assert(
+  Object.keys(PHOTO_CHECK_LABELS).every((check) => PHOTO_CHECK_LABELS_KK[check]),
+  'photo checks are named in Kazakh',
 );
 
 console.log(failed ? `\n${failed} failed` : '\nall passed');

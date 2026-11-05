@@ -2,9 +2,11 @@
 
 import { useState } from 'react';
 import { updateDirectionSettings } from '../../lib/client/api';
+import { useI18n } from '../../lib/i18n/useI18n';
 
 /** Rule parameters of a direction. Sends only what changed; the server checks the limits. */
 export function RuleSettingsForm({ direction, fields, settings, roleId, onSaved }) {
+  const { t, localized, errorText } = useI18n();
   const [draft, setDraft] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -30,7 +32,7 @@ export function RuleSettingsForm({ direction, fields, settings, roleId, onSaved 
       setDraft({});
       setSaved(true);
     } catch (saveError) {
-      setError(saveError.message || 'Не удалось сохранить');
+      setError(errorText(saveError, 'common.saveFailed'));
     } finally {
       setBusy(false);
     }
@@ -38,15 +40,12 @@ export function RuleSettingsForm({ direction, fields, settings, roleId, onSaved 
 
   return (
     <form onSubmit={submit} className="rounded-xl border border-city-border bg-white p-4">
-      <h2 className="text-[14px] font-semibold text-city-text">Правила</h2>
-      <p className="mt-1 text-[13px] text-city-muted">
-        Новые значения действуют на то, что случится дальше. Уже открытые задания и проблемы
-        сохраняют свой срок. Каждое изменение попадает в журнал.
-      </p>
+      <h2 className="text-[14px] font-semibold text-city-text">{t('rules.title')}</h2>
+      <p className="mt-1 text-[13px] text-city-muted">{t('rules.help')}</p>
       <div className="mt-3 flex flex-col gap-4">
         {fields.map((field) => (
           <label key={field.key} className="block text-[13px] font-medium text-city-text">
-            {field.label}
+            {localized(field)}
             <span className="mt-1 flex items-center gap-2">
               <input
                 type="number"
@@ -62,10 +61,10 @@ export function RuleSettingsForm({ direction, fields, settings, roleId, onSaved 
                 }}
                 className="w-28 rounded-lg border border-city-border bg-white p-2 text-[14px] font-normal text-city-text"
               />
-              <span className="font-normal text-city-muted">{field.unit}</span>
+              <span className="font-normal text-city-muted">{localized(field, 'unit')}</span>
             </span>
             <span className="mt-1 block text-[12px] font-normal text-city-muted">
-              {field.hint} От {field.min} до {field.max}.
+              {localized(field, 'hint')} {t('rules.range', { min: field.min, max: field.max })}
             </span>
           </label>
         ))}
@@ -75,11 +74,11 @@ export function RuleSettingsForm({ direction, fields, settings, roleId, onSaved 
         disabled={busy || !dirty}
         className="mt-4 min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
       >
-        {busy ? 'Сохраняем…' : 'Сохранить'}
+        {busy ? t('common.saving') : t('common.save')}
       </button>
       {saved && (
         <p role="status" className="mt-2 text-[13px] text-emerald-700">
-          Сохранено.
+          {t('common.saved')}
         </p>
       )}
       {error && (

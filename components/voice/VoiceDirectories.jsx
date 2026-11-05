@@ -2,12 +2,15 @@
 
 import { useState } from 'react';
 import { saveVoiceService, saveVoiceTopic } from '../../lib/client/api';
+import { useI18n } from '../../lib/i18n/useI18n';
 
 const FIELD = 'rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text';
+const NAME_FIELD = `${FIELD} min-w-0 flex-1 basis-48`;
 const SAVE_BUTTON =
   'min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] font-medium text-city-text hover:border-city-border-hover disabled:opacity-50';
 
 function useSave(onDone) {
+  const { errorText } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -19,7 +22,7 @@ function useSave(onDone) {
       await onDone?.();
       return true;
     } catch (saveError) {
-      setError(saveError.message || 'Не удалось сохранить');
+      setError(errorText(saveError, 'common.saveFailed'));
       return false;
     } finally {
       setBusy(false);
@@ -38,42 +41,63 @@ function RowError({ children }) {
   );
 }
 
-function ServiceFields({ name, days, setName, setDays }) {
+function NameFields({ nameLabel, name, nameKk, setName, setNameKk }) {
+  const { t } = useI18n();
   return (
     <>
       <input
-        aria-label="Название службы"
+        aria-label={nameLabel}
         required
         maxLength={100}
-        placeholder="Название службы"
+        placeholder={nameLabel}
         value={name}
         onChange={(event) => setName(event.target.value)}
-        className={`${FIELD} min-w-0 flex-1 basis-48`}
+        className={NAME_FIELD}
       />
-      <span className="flex items-center gap-2 text-[13px] text-city-muted">
-        <input
-          aria-label={`Срок службы ${name}, дней`}
-          type="number"
-          inputMode="numeric"
-          required
-          min={1}
-          max={365}
-          step={1}
-          value={days}
-          onChange={(event) => setDays(event.target.value)}
-          className={`${FIELD} w-20`}
-        />
-        дн.
-      </span>
+      <input
+        aria-label={t('dir.nameKk')}
+        lang="kk"
+        maxLength={100}
+        placeholder={t('dir.nameKk')}
+        value={nameKk}
+        onChange={(event) => setNameKk(event.target.value)}
+        className={NAME_FIELD}
+      />
     </>
   );
 }
 
+function DaysField({ name, days, setDays }) {
+  const { t } = useI18n();
+  return (
+    <span className="flex items-center gap-2 text-[13px] text-city-muted">
+      <input
+        aria-label={t('dir.serviceDays', { name })}
+        type="number"
+        inputMode="numeric"
+        required
+        min={1}
+        max={365}
+        step={1}
+        value={days}
+        onChange={(event) => setDays(event.target.value)}
+        className={`${FIELD} w-20`}
+      />
+      {t('dir.daysUnit')}
+    </span>
+  );
+}
+
 function ServiceRow({ direction, service, roleId, onDone }) {
+  const { t } = useI18n();
   const [name, setName] = useState(service.name);
+  const [nameKk, setNameKk] = useState(service.name_kk ?? '');
   const [days, setDays] = useState(String(service.deadline_days));
   const { busy, error, run } = useSave(onDone);
-  const dirty = name.trim() !== service.name || Number(days) !== service.deadline_days;
+  const dirty =
+    name.trim() !== service.name ||
+    nameKk.trim() !== (service.name_kk ?? '') ||
+    Number(days) !== service.deadline_days;
 
   return (
     <li className="py-2">
@@ -84,15 +108,22 @@ function ServiceRow({ direction, service, roleId, onDone }) {
           run(() =>
             saveVoiceService(
               direction.slug,
-              { id: service.id, name, deadline_days: Number(days) },
+              { id: service.id, name, name_kk: nameKk, deadline_days: Number(days) },
               roleId,
             ),
           );
         }}
       >
-        <ServiceFields name={name} days={days} setName={setName} setDays={setDays} />
+        <NameFields
+          nameLabel={t('dir.serviceName')}
+          name={name}
+          nameKk={nameKk}
+          setName={setName}
+          setNameKk={setNameKk}
+        />
+        <DaysField name={name} days={days} setDays={setDays} />
         <button type="submit" disabled={busy || !dirty} className={SAVE_BUTTON}>
-          Сохранить
+          {t('common.save')}
         </button>
       </form>
       <RowError>{error}</RowError>
@@ -101,7 +132,9 @@ function ServiceRow({ direction, service, roleId, onDone }) {
 }
 
 function AddService({ direction, roleId, onDone }) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
+  const [nameKk, setNameKk] = useState('');
   const [days, setDays] = useState('14');
   const { busy, error, run } = useSave(onDone);
 
@@ -112,14 +145,28 @@ function AddService({ direction, roleId, onDone }) {
         onSubmit={async (event) => {
           event.preventDefault();
           const done = await run(() =>
-            saveVoiceService(direction.slug, { name, deadline_days: Number(days) }, roleId),
+            saveVoiceService(
+              direction.slug,
+              { name, name_kk: nameKk, deadline_days: Number(days) },
+              roleId,
+            ),
           );
-          if (done) setName('');
+          if (done) {
+            setName('');
+            setNameKk('');
+          }
         }}
       >
-        <ServiceFields name={name} days={days} setName={setName} setDays={setDays} />
+        <NameFields
+          nameLabel={t('dir.serviceName')}
+          name={name}
+          nameKk={nameKk}
+          setName={setName}
+          setNameKk={setNameKk}
+        />
+        <DaysField name={name} days={days} setDays={setDays} />
         <button type="submit" disabled={busy || !name.trim()} className={SAVE_BUTTON}>
-          Добавить
+          {t('common.add')}
         </button>
       </form>
       <RowError>{error}</RowError>
@@ -128,18 +175,19 @@ function AddService({ direction, roleId, onDone }) {
 }
 
 function ServiceSelect({ services, topicName, value, onChange }) {
+  const { t, localized } = useI18n();
   return (
     <select
-      aria-label={topicName ? `Служба для темы ${topicName}` : 'Служба'}
+      aria-label={topicName ? t('dir.serviceFor', { name: topicName }) : t('dir.service')}
       required
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className={`${FIELD} min-w-0 flex-1 basis-48`}
+      className={NAME_FIELD}
     >
-      <option value="">Выберите службу</option>
+      <option value="">{t('dir.chooseService')}</option>
       {services.map((service) => (
         <option key={service.id} value={service.id}>
-          {service.name}
+          {localized(service, 'name')}
         </option>
       ))}
     </select>
@@ -147,16 +195,21 @@ function ServiceSelect({ services, topicName, value, onChange }) {
 }
 
 function TopicRow({ direction, topic, services, roleId, onDone }) {
+  const { t, localized } = useI18n();
   const [name, setName] = useState(topic.name);
+  const [nameKk, setNameKk] = useState(topic.name_kk ?? '');
   const [serviceId, setServiceId] = useState(topic.service_id);
   const { busy, error, run } = useSave(onDone);
-  const dirty = name.trim() !== topic.name || serviceId !== topic.service_id;
+  const dirty =
+    name.trim() !== topic.name ||
+    nameKk.trim() !== (topic.name_kk ?? '') ||
+    serviceId !== topic.service_id;
 
   const save = (isActive) =>
     run(() =>
       saveVoiceTopic(
         direction.slug,
-        { id: topic.id, name, service_id: serviceId, is_active: isActive },
+        { id: topic.id, name, name_kk: nameKk, service_id: serviceId, is_active: isActive },
         roleId,
       ),
     );
@@ -170,22 +223,21 @@ function TopicRow({ direction, topic, services, roleId, onDone }) {
           save(topic.is_active);
         }}
       >
-        <input
-          aria-label="Название темы"
-          required
-          maxLength={100}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className={`${FIELD} min-w-0 flex-1 basis-48 ${topic.is_active ? '' : 'text-city-muted'}`}
+        <NameFields
+          nameLabel={t('dir.topicName')}
+          name={name}
+          nameKk={nameKk}
+          setName={setName}
+          setNameKk={setNameKk}
         />
         <ServiceSelect
           services={services}
-          topicName={topic.name}
+          topicName={localized(topic, 'name')}
           value={serviceId}
           onChange={setServiceId}
         />
         <button type="submit" disabled={busy || !dirty} className={SAVE_BUTTON}>
-          Сохранить
+          {t('common.save')}
         </button>
         <button
           type="button"
@@ -193,13 +245,11 @@ function TopicRow({ direction, topic, services, roleId, onDone }) {
           onClick={() => save(!topic.is_active)}
           className={SAVE_BUTTON}
         >
-          {topic.is_active ? 'Выключить' : 'Включить'}
+          {topic.is_active ? t('dir.disable') : t('dir.enable')}
         </button>
       </form>
       {!topic.is_active && (
-        <p className="mt-1 text-[12px] text-city-muted">
-          Выключена: не предлагается в формах и в боте, история сохраняется.
-        </p>
+        <p className="mt-1 text-[12px] text-city-muted">{t('dir.disabledNote')}</p>
       )}
       <RowError>{error}</RowError>
     </li>
@@ -207,7 +257,9 @@ function TopicRow({ direction, topic, services, roleId, onDone }) {
 }
 
 function AddTopic({ direction, services, roleId, onDone }) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
+  const [nameKk, setNameKk] = useState('');
   const [serviceId, setServiceId] = useState('');
   const { busy, error, run } = useSave(onDone);
 
@@ -218,26 +270,29 @@ function AddTopic({ direction, services, roleId, onDone }) {
         onSubmit={async (event) => {
           event.preventDefault();
           const done = await run(() =>
-            saveVoiceTopic(direction.slug, { name, service_id: serviceId }, roleId),
+            saveVoiceTopic(
+              direction.slug,
+              { name, name_kk: nameKk, service_id: serviceId },
+              roleId,
+            ),
           );
           if (done) {
             setName('');
+            setNameKk('');
             setServiceId('');
           }
         }}
       >
-        <input
-          aria-label="Название новой темы"
-          required
-          maxLength={100}
-          placeholder="Название темы"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className={`${FIELD} min-w-0 flex-1 basis-48`}
+        <NameFields
+          nameLabel={t('dir.newTopic')}
+          name={name}
+          nameKk={nameKk}
+          setName={setName}
+          setNameKk={setNameKk}
         />
         <ServiceSelect services={services} value={serviceId} onChange={setServiceId} />
         <button type="submit" disabled={busy || !name.trim() || !serviceId} className={SAVE_BUTTON}>
-          Добавить
+          {t('common.add')}
         </button>
       </form>
       <RowError>{error}</RowError>
@@ -247,16 +302,14 @@ function AddTopic({ direction, services, roleId, onDone }) {
 
 /** Services with their deadlines, and which service each topic goes to. */
 export function VoiceDirectories({ direction, overview, roleId, refresh }) {
+  const { t } = useI18n();
   const props = { direction, roleId, onDone: refresh };
 
   return (
     <>
       <section className="rounded-xl border border-city-border bg-white p-4">
-        <h2 className="text-[14px] font-semibold text-city-text">Службы и сроки</h2>
-        <p className="mt-1 text-[13px] text-city-muted">
-          Срок считается с момента, когда появилась системная проблема. Уже открытые проблемы
-          сохраняют свой срок.
-        </p>
+        <h2 className="text-[14px] font-semibold text-city-text">{t('dir.services')}</h2>
+        <p className="mt-1 text-[13px] text-city-muted">{t('dir.servicesHelp')}</p>
         <ul className="mt-2 divide-y divide-city-border">
           {overview.services.map((service) => (
             <ServiceRow key={service.id} service={service} {...props} />
@@ -265,11 +318,8 @@ export function VoiceDirectories({ direction, overview, roleId, refresh }) {
         <AddService {...props} />
       </section>
       <section className="rounded-xl border border-city-border bg-white p-4">
-        <h2 className="text-[14px] font-semibold text-city-text">Темы</h2>
-        <p className="mt-1 text-[13px] text-city-muted">
-          Новые системные проблемы по теме получает выбранная служба. Уже открытые остаются у
-          прежней.
-        </p>
+        <h2 className="text-[14px] font-semibold text-city-text">{t('dir.topics')}</h2>
+        <p className="mt-1 text-[13px] text-city-muted">{t('dir.topicsHelp')}</p>
         <ul className="mt-2 divide-y divide-city-border">
           {overview.topics.map((topic) => (
             <TopicRow key={topic.id} topic={topic} services={overview.services} {...props} />

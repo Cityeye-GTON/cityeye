@@ -26,10 +26,13 @@ import {
   findNearestSite,
   matchesSiteSearch,
   PHOTO_CHECK_LABELS,
+  PHOTO_CHECK_LABELS_KK,
   RULE_LABELS,
+  RULE_LABELS_KK,
   sortTasksForWork,
   SITE_STATUSES,
   TASK_STATUS_LABELS,
+  TASK_STATUS_LABELS_KK,
 } from '../../lib/waste/rules';
 import SummaryScreen from './SummaryScreen';
 import { useWasteWorkspace } from './useWasteWorkspace';
@@ -94,7 +97,7 @@ function SiteStatusForm({ site, roleId, onDone }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
-  const { lang, t, localized } = useI18n();
+  const { t, localized, errorText } = useI18n();
 
   async function submit() {
     setSaving(true);
@@ -107,8 +110,7 @@ function SiteStatusForm({ site, roleId, onDone }) {
       setFile(null);
       await onDone();
     } catch (submitError) {
-      // Server messages are in Russian for now.
-      setError(lang === 'ru' && submitError.message ? submitError.message : t('waste.sendFailed'));
+      setError(errorText(submitError, 'waste.sendFailed'));
     } finally {
       setSaving(false);
     }
@@ -284,6 +286,7 @@ function MapScreen({ direction, data, roleId, refresh }) {
 }
 
 function ImportPanel({ slug, roleId, onDone }) {
+  const { lang, t, errorText } = useI18n();
   const inputRef = useRef(null);
   const [parsed, setParsed] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -304,9 +307,9 @@ function ImportPanel({ slug, roleId, onDone }) {
       } else {
         table = parseCsv(await file.text());
       }
-      setParsed(rowsToSites(table));
+      setParsed(rowsToSites(table, lang));
     } catch {
-      setError('Не удалось прочитать файл. Нужен CSV или Excel (.xlsx).');
+      setError(t('import.sitesReadFailed'));
     }
   }
 
@@ -320,7 +323,7 @@ function ImportPanel({ slug, roleId, onDone }) {
       if (inputRef.current) inputRef.current.value = '';
       await onDone();
     } catch (importError) {
-      setError(importError.message || 'Не удалось импортировать');
+      setError(errorText(importError, 'import.failed'));
     } finally {
       setBusy(false);
     }
@@ -328,15 +331,12 @@ function ImportPanel({ slug, roleId, onDone }) {
 
   return (
     <section className="rounded-xl border border-city-border bg-white p-4">
-      <h2 className="text-[14px] font-semibold text-city-text">Импорт списка</h2>
-      <p className="mt-1 text-[13px] text-city-muted">
-        CSV или Excel с колонками: адрес, широта, долгота, контейнеры. Повторный импорт обновит
-        площадки с теми же адресами.
-      </p>
+      <h2 className="text-[14px] font-semibold text-city-text">{t('import.title')}</h2>
+      <p className="mt-1 text-[13px] text-city-muted">{t('import.sitesHelp')}</p>
       <input
         ref={inputRef}
         type="file"
-        aria-label="Файл со списком площадок"
+        aria-label={t('import.sitesFile')}
         accept=".csv,.xlsx"
         onChange={(event) => readFile(event.target.files?.[0])}
         className="mt-3 block w-full max-w-full text-[13px]"
@@ -344,13 +344,15 @@ function ImportPanel({ slug, roleId, onDone }) {
 
       {parsed && (
         <div className="mt-3 text-[13px]">
-          <div className="text-city-text">Готово к импорту: {parsed.sites.length}</div>
+          <div className="text-city-text">{t('import.ready', { n: parsed.sites.length })}</div>
           {parsed.errors.length > 0 && (
             <ul className="mt-1 list-inside list-disc text-rose-700">
               {parsed.errors.slice(0, 10).map((line) => (
                 <li key={line}>{line}</li>
               ))}
-              {parsed.errors.length > 10 && <li>и ещё {parsed.errors.length - 10}</li>}
+              {parsed.errors.length > 10 && (
+                <li>{t('import.more', { n: parsed.errors.length - 10 })}</li>
+              )}
             </ul>
           )}
           {parsed.sites.length > 0 && (
@@ -360,7 +362,7 @@ function ImportPanel({ slug, roleId, onDone }) {
               onClick={runImport}
               className="mt-2 min-h-11 rounded-lg bg-gov-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
             >
-              {busy ? 'Импортируем…' : `Импортировать (${parsed.sites.length})`}
+              {busy ? t('import.importing') : t('import.run', { n: parsed.sites.length })}
             </button>
           )}
         </div>
@@ -369,7 +371,7 @@ function ImportPanel({ slug, roleId, onDone }) {
       <ErrorText>{error}</ErrorText>
       {result && (
         <p role="status" className="mt-2 text-[13px] text-emerald-700">
-          Добавлено: {result.inserted}, обновлено: {result.updated}.
+          {t('import.sitesResult', { inserted: result.inserted, updated: result.updated })}
         </p>
       )}
     </section>
@@ -377,6 +379,7 @@ function ImportPanel({ slug, roleId, onDone }) {
 }
 
 function StickersPanel({ direction, data }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -386,7 +389,7 @@ function StickersPanel({ direction, data }) {
     try {
       await downloadSiteStickers(data.sites, data.telegramBotUsername, `qr-${direction.slug}.pdf`);
     } catch {
-      setError('Не удалось создать PDF');
+      setError(t('stickers.failed'));
     } finally {
       setBusy(false);
     }
@@ -394,10 +397,8 @@ function StickersPanel({ direction, data }) {
 
   return (
     <section className="rounded-xl border border-city-border bg-white p-4">
-      <h2 className="text-[14px] font-semibold text-city-text">Наклейки с QR-кодами</h2>
-      <p className="mt-1 text-[13px] text-city-muted">
-        PDF для печати: по одной наклейке на площадку. Код открывает Telegram-бот с этой площадкой.
-      </p>
+      <h2 className="text-[14px] font-semibold text-city-text">{t('stickers.title')}</h2>
+      <p className="mt-1 text-[13px] text-city-muted">{t('stickers.help')}</p>
       {data.telegramBotUsername ? (
         <button
           type="button"
@@ -405,12 +406,10 @@ function StickersPanel({ direction, data }) {
           onClick={download}
           className="mt-3 min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
         >
-          {busy ? 'Создаём PDF…' : `Скачать PDF (${data.sites.length})`}
+          {busy ? t('stickers.busy') : t('stickers.download', { n: data.sites.length })}
         </button>
       ) : (
-        <p className="mt-3 text-[13px] text-amber-800">
-          Telegram-бот ещё не подключён, поэтому наклейки пока недоступны.
-        </p>
+        <p className="mt-3 text-[13px] text-amber-800">{t('stickers.noBot')}</p>
       )}
       <ErrorText>{error}</ErrorText>
     </section>
@@ -418,25 +417,26 @@ function StickersPanel({ direction, data }) {
 }
 
 function SitesScreen({ direction, data, roleId, refresh }) {
+  const { t, localized } = useI18n();
   const [query, setQuery] = useState('');
   const sites = data.sites.filter((site) => matchesSiteSearch(site, query));
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">Площадки</h1>
+      <h1 className="text-[24px] font-bold text-city-text">{t('sites.title')}</h1>
       {data.sites.length > 0 && (
         <input
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          aria-label="Поиск площадки"
-          placeholder="Поиск по адресу или коду"
+          aria-label={t('sites.search')}
+          placeholder={t('common.searchPlaceholder')}
           className="min-h-12"
         />
       )}
-      {data.sites.length === 0 && <p className="text-[14px] text-city-muted">Площадок пока нет.</p>}
+      {data.sites.length === 0 && <p className="text-[14px] text-city-muted">{t('sites.none')}</p>}
       {data.sites.length > 0 && sites.length === 0 && (
-        <p className="text-[14px] text-city-muted">Ничего не найдено.</p>
+        <p className="text-[14px] text-city-muted">{t('common.notFound')}</p>
       )}
 
       {sites.length > 0 && (
@@ -455,9 +455,9 @@ function SitesScreen({ direction, data, roleId, refresh }) {
                     </span>
                     <span className="mt-1 flex flex-wrap items-center gap-1.5 text-[13px] text-city-muted">
                       <StatusDot color={status.color} />
-                      {status.label}
-                      {status.stale && ' (устарел)'} · {site.code} · контейнеров:{' '}
-                      {site.container_count}
+                      {localized(status)}
+                      {status.stale && ` (${t('waste.staleShort')})`} · {site.code} ·{' '}
+                      {t('waste.containers', { n: site.container_count })}
                     </span>
                   </Link>
                 </li>
@@ -470,19 +470,19 @@ function SitesScreen({ direction, data, roleId, refresh }) {
               <thead className="text-city-muted">
                 <tr>
                   <th scope="col" className="px-3 py-2 font-medium">
-                    Код
+                    {t('sites.colCode')}
                   </th>
                   <th scope="col" className="px-3 py-2 font-medium">
-                    Адрес
+                    {t('sites.colAddress')}
                   </th>
                   <th scope="col" className="px-3 py-2 font-medium">
-                    Контейнеры
+                    {t('sites.colContainers')}
                   </th>
                   <th scope="col" className="px-3 py-2 font-medium">
-                    Статус
+                    {t('sites.colStatus')}
                   </th>
                   <th scope="col" className="px-3 py-2 font-medium">
-                    Обновлено
+                    {t('sites.colUpdated')}
                   </th>
                 </tr>
               </thead>
@@ -504,8 +504,10 @@ function SitesScreen({ direction, data, roleId, refresh }) {
                       <td className="px-3 py-2 text-city-text">
                         <span className="flex items-center gap-1.5">
                           <StatusDot color={status.color} />
-                          {status.label}
-                          {status.stale && <span className="text-city-muted">(устарел)</span>}
+                          {localized(status)}
+                          {status.stale && (
+                            <span className="text-city-muted">({t('waste.staleShort')})</span>
+                          )}
                         </span>
                       </td>
                       <td className="px-3 py-2 text-city-muted">
@@ -529,6 +531,7 @@ function SitesScreen({ direction, data, roleId, refresh }) {
 }
 
 function CloseTaskForm({ task, roleId, onDone }) {
+  const { t, errorText } = useI18n();
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -544,21 +547,21 @@ function CloseTaskForm({ task, roleId, onDone }) {
       await closeWasteTask(task.id, { after_photo_url: afterUrl, composite }, roleId);
       await onDone();
     } catch (closeError) {
-      setError(closeError.message || 'Не удалось закрыть задание');
+      setError(errorText(closeError, 'task.closeFailed'));
       setBusy(false);
     }
   }
 
   return (
     <div className="mt-3 flex flex-col gap-2 sm:max-w-[420px]">
-      <PhotoPicker file={file} onChange={setFile} label="Сделать фото «после»" />
+      <PhotoPicker file={file} onChange={setFile} label={t('task.afterPhoto')} />
       <button
         type="button"
         disabled={!file || busy}
         onClick={close}
         className="min-h-12 w-full rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
       >
-        {busy ? 'Отправляем…' : 'Закрыть задание'}
+        {busy ? t('waste.sending') : t('task.close')}
       </button>
       <ErrorText>{error}</ErrorText>
     </div>
@@ -566,6 +569,7 @@ function CloseTaskForm({ task, roleId, onDone }) {
 }
 
 function ReviewButtons({ task, roleId, onDone }) {
+  const { t, errorText } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -576,7 +580,7 @@ function ReviewButtons({ task, roleId, onDone }) {
       await reviewWasteTask(task.id, { approve }, roleId);
       await onDone();
     } catch (reviewError) {
-      setError(reviewError.message || 'Не удалось сохранить решение');
+      setError(errorText(reviewError, 'task.reviewFailed'));
       setBusy(false);
     }
   }
@@ -590,7 +594,7 @@ function ReviewButtons({ task, roleId, onDone }) {
           onClick={() => decide(true)}
           className="min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
         >
-          Подтвердить вывоз
+          {t('task.confirm')}
         </button>
         <button
           type="button"
@@ -598,7 +602,7 @@ function ReviewButtons({ task, roleId, onDone }) {
           onClick={() => decide(false)}
           className="min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] font-semibold text-city-text disabled:opacity-50"
         >
-          Вернуть в работу
+          {t('task.return')}
         </button>
       </div>
       <ErrorText>{error}</ErrorText>
@@ -607,7 +611,8 @@ function ReviewButtons({ task, roleId, onDone }) {
 }
 
 function TaskCard({ task, site, roleId, onDone }) {
-  const deadline = describeTaskDeadline(task);
+  const { lang, t } = useI18n();
+  const deadline = describeTaskDeadline(task, undefined, lang);
 
   return (
     <article className="rounded-xl border border-city-border bg-white p-4">
@@ -618,38 +623,38 @@ function TaskCard({ task, site, roleId, onDone }) {
         </div>
         <div className="flex flex-wrap gap-1.5 text-[12px] font-medium">
           <span className="rounded-full bg-city-surface2 px-2.5 py-1 text-city-text">
-            {TASK_STATUS_LABELS[task.status]}
+            {(lang === 'kk' ? TASK_STATUS_LABELS_KK : TASK_STATUS_LABELS)[task.status]}
           </span>
           {task.escalated_at && task.status !== 'done' && (
             <span className="rounded-full bg-rose-50 px-2.5 py-1 text-rose-700">
-              Эскалация в акимат
+              {t('task.escalated')}
             </span>
           )}
         </div>
       </div>
 
       <div className="mt-1 text-[13px] text-city-muted">
-        Создано {formatDateTime(task.created_at)} ·{' '}
+        {t('task.created', { time: formatDateTime(task.created_at) })} ·{' '}
         <span className={deadline.overdue ? 'font-semibold text-rose-700' : ''}>
           {deadline.text}
         </span>
-        {task.report_count > 1 && ` · обращений: ${task.report_count}`}
+        {task.report_count > 1 && ` · ${t('task.reports', { n: task.report_count })}`}
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2 sm:max-w-[420px]">
-        <PhotoLink url={task.before_photo_url} label="До" />
-        <PhotoLink url={task.after_photo_url} label="После" />
+        <PhotoLink url={task.before_photo_url} label={t('task.before')} />
+        <PhotoLink url={task.after_photo_url} label={t('task.after')} />
       </div>
 
       {task.photo_check && (
         <div className="mt-3 rounded-lg bg-city-surface2 px-3 py-2 text-[13px] text-city-text">
-          <div className="font-medium">{PHOTO_CHECK_LABELS[task.photo_check]}</div>
+          <div className="font-medium">
+            {(lang === 'kk' ? PHOTO_CHECK_LABELS_KK : PHOTO_CHECK_LABELS)[task.photo_check]}
+          </div>
           {task.photo_check_note && (
             <div className="mt-0.5 text-city-muted">{task.photo_check_note}</div>
           )}
-          <div className="mt-0.5 text-[12px] text-city-muted">
-            Это подсказка. Решение принимает сотрудник.
-          </div>
+          <div className="mt-0.5 text-[12px] text-city-muted">{t('task.hint')}</div>
         </div>
       )}
 
@@ -664,17 +669,18 @@ function TaskCard({ task, site, roleId, onDone }) {
 }
 
 const TASK_FILTERS = [
-  { id: 'active', label: 'Активные', match: (task) => task.status !== 'done' },
+  { id: 'active', labelKey: 'tasks.active', match: (task) => task.status !== 'done' },
   {
     id: 'overdue',
-    label: 'Просроченные',
+    labelKey: 'tasks.overdue',
     match: (task) => describeTaskDeadline(task).overdue,
   },
-  { id: 'review', label: 'На проверке', match: (task) => task.status === 'needs_review' },
-  { id: 'done', label: 'Закрытые', match: (task) => task.status === 'done' },
+  { id: 'review', labelKey: 'tasks.review', match: (task) => task.status === 'needs_review' },
+  { id: 'done', labelKey: 'tasks.closed', match: (task) => task.status === 'done' },
 ];
 
 function TasksScreen({ data, roleId, refresh }) {
+  const { t } = useI18n();
   const [filterId, setFilterId] = useState('active');
   const [query, setQuery] = useState('');
   const sitesById = useMemo(() => new Map(data.sites.map((site) => [site.id, site])), [data.sites]);
@@ -685,19 +691,19 @@ function TasksScreen({ data, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">Задания</h1>
+      <h1 className="text-[24px] font-bold text-city-text">{t('tasks.title')}</h1>
       <input
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        aria-label="Поиск задания"
-        placeholder="Поиск по адресу или коду"
+        aria-label={t('tasks.search')}
+        placeholder={t('common.searchPlaceholder')}
         className="min-h-12"
       />
       <div
         className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
         role="group"
-        aria-label="Фильтр заданий"
+        aria-label={t('tasks.filter')}
       >
         {TASK_FILTERS.map((item) => (
           <button
@@ -711,12 +717,12 @@ function TasksScreen({ data, roleId, refresh }) {
                 : 'border border-city-border bg-white text-city-muted hover:text-city-text'
             }`}
           >
-            {item.label} ({data.tasks.filter(item.match).length})
+            {t(item.labelKey)} ({data.tasks.filter(item.match).length})
           </button>
         ))}
       </div>
       {tasks.length === 0 ? (
-        <p className="text-[14px] text-city-muted">Заданий нет.</p>
+        <p className="text-[14px] text-city-muted">{t('tasks.none')}</p>
       ) : (
         tasks.map((task) => (
           <TaskCard
@@ -733,11 +739,13 @@ function TasksScreen({ data, roleId, refresh }) {
 }
 
 function LogScreen({ data }) {
+  const { lang, t } = useI18n();
+  const ruleLabels = lang === 'kk' ? RULE_LABELS_KK : RULE_LABELS;
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">Журнал</h1>
+      <h1 className="text-[24px] font-bold text-city-text">{t('log.title')}</h1>
       {data.log.length === 0 ? (
-        <p className="text-[14px] text-city-muted">Записей пока нет.</p>
+        <p className="text-[14px] text-city-muted">{t('log.none')}</p>
       ) : (
         <ul className="overflow-hidden rounded-xl border border-city-border bg-white">
           {data.log.map((entry) => (
@@ -745,8 +753,8 @@ function LogScreen({ data }) {
               <div className="text-[14px] text-city-text">{entry.summary}</div>
               <div className="mt-0.5 text-[12px] text-city-muted">
                 {formatDateTime(entry.created_at)} ·{' '}
-                {entry.is_automatic ? 'Автоматически' : 'Сотрудник'} · Правило:{' '}
-                {RULE_LABELS[entry.rule] ?? entry.rule}
+                {entry.is_automatic ? t('log.auto') : t('log.staff')} ·{' '}
+                {t('log.rule', { rule: ruleLabels[entry.rule] ?? entry.rule })}
               </div>
             </li>
           ))}
@@ -757,11 +765,12 @@ function LogScreen({ data }) {
 }
 
 function SettingsScreen({ direction, data, roleId, refresh }) {
+  const { t } = useI18n();
   const { ruleSettings, telegramInvites } = getDirectionModule(direction.module);
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">Настройки</h1>
+      <h1 className="text-[24px] font-bold text-city-text">{t('common.settings')}</h1>
       <RuleSettingsForm
         direction={direction}
         fields={ruleSettings}

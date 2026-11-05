@@ -25,6 +25,7 @@ export async function POST(request, { params }) {
       p_direction_slug: slug,
       p_service_id: body?.id ?? null,
       p_name: body?.name ?? null,
+      p_name_kk: typeof body?.name_kk === 'string' ? body.name_kk : null,
       p_deadline_days: Number.isInteger(body?.deadline_days) ? body.deadline_days : null,
       p_actor_role: actor.role,
       p_via_demo: actor.viaDemo,

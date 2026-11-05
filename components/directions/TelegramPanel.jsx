@@ -2,29 +2,27 @@
 
 import { useEffect, useState } from 'react';
 import { createTelegramInvite, getTelegramConnections } from '../../lib/client/api';
+import { useI18n } from '../../lib/i18n/useI18n';
 
 const INVITES = {
-  carrier: {
-    label: 'Подключить перевозчика',
-    countKey: 'carriers',
-    countLabel: 'Перевозчиков подключено',
-    what: 'Перевозчик получает новые задания.',
-  },
-  escalation: {
-    label: 'Подключить ответственного',
-    countKey: 'escalation',
-    countLabel: 'Ответственный за эскалации',
-    what: 'Ответственный в акимате получает сообщения о просроченных сроках.',
-  },
+  carrier: { prefix: 'tg.carrier', countKey: 'carriers' },
+  escalation: { prefix: 'tg.escalation', countKey: 'escalation' },
 };
 
 /** One-time links that connect people to the bot, so nobody has to type a chat id. */
 export function TelegramPanel({ direction, purposes, roleId }) {
+  const { t, errorText } = useI18n();
   const [connections, setConnections] = useState(null);
   const [invite, setInvite] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const invites = purposes.map((purpose) => ({ purpose, ...INVITES[purpose] }));
+  const invites = purposes.map((purpose) => ({
+    purpose,
+    countKey: INVITES[purpose].countKey,
+    label: t(`${INVITES[purpose].prefix}Label`),
+    countLabel: t(`${INVITES[purpose].prefix}Count`),
+    what: t(`${INVITES[purpose].prefix}What`),
+  }));
 
   useEffect(() => {
     let cancelled = false;
@@ -45,9 +43,9 @@ export function TelegramPanel({ direction, purposes, roleId }) {
     setError(null);
     try {
       const { link } = await createTelegramInvite(direction.slug, item.purpose, roleId);
-      setInvite({ link, label: item.label });
+      setInvite({ link, purpose: item.purpose });
     } catch (inviteError) {
-      setError(inviteError.message || 'Не удалось создать приглашение');
+      setError(errorText(inviteError, 'tg.failed'));
     } finally {
       setBusy(false);
     }
@@ -57,9 +55,9 @@ export function TelegramPanel({ direction, purposes, roleId }) {
 
   return (
     <section className="rounded-xl border border-city-border bg-white p-4">
-      <h2 className="text-[14px] font-semibold text-city-text">Сообщения в Telegram</h2>
+      <h2 className="text-[14px] font-semibold text-city-text">{t('tg.title')}</h2>
       <p className="mt-1 text-[13px] text-city-muted">
-        {invites.map((item) => item.what).join(' ')} Ссылка работает один раз и 7 дней.
+        {invites.map((item) => item.what).join(' ')} {t('tg.oneTime')}
       </p>
       <ul className="mt-2 text-[13px] text-city-text">
         {invites.map((item) => (
@@ -83,7 +81,7 @@ export function TelegramPanel({ direction, purposes, roleId }) {
       </div>
       {invite && (
         <p role="status" className="mt-3 text-[13px] text-city-text">
-          {invite.label}: отправьте эту ссылку человеку.{' '}
+          {t('tg.share', { label: t(`${INVITES[invite.purpose].prefix}Label`) })}{' '}
           <a
             href={invite.link}
             target="_blank"

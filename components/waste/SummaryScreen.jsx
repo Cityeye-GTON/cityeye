@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { CircleAlert, CircleCheck, CircleHelp, Download } from 'lucide-react';
 import { getWasteSummary } from '../../lib/client/api';
+import { useI18n } from '../../lib/i18n/useI18n';
 import {
   buildSummarySheets,
   DEFAULT_PERIOD_DAYS,
@@ -20,15 +21,16 @@ function verdictStyle(met) {
 
 function KpiTile({ kpi }) {
   const { Icon, className } = verdictStyle(kpi.met);
+  const { lang } = useI18n();
   return (
     <div className="rounded-xl border border-city-border bg-white p-4">
       <div className="text-[13px] text-city-muted">{kpi.label}</div>
       <div className="mt-1 text-[28px] font-bold leading-tight tracking-[-0.02em] text-city-text">
-        {formatKpiValue(kpi)}
+        {formatKpiValue(kpi, lang)}
       </div>
       <div className={`mt-1 flex items-center gap-1 text-[13px] font-medium ${className}`}>
         <Icon size={15} aria-hidden="true" />
-        {kpiVerdict(kpi)}
+        {kpiVerdict(kpi, lang)}
         <span className="font-normal text-city-muted">· {kpi.target}</span>
       </div>
       <div className="mt-1 text-[12px] text-city-muted">{kpi.detail}</div>
@@ -37,9 +39,10 @@ function KpiTile({ kpi }) {
 }
 
 function WeekdayBars({ weekdays }) {
+  const { t } = useI18n();
   const max = Math.max(...weekdays.map((day) => day.count));
   if (max === 0) {
-    return <p className="mt-2 text-[14px] text-city-muted">За этот период переполнений не было.</p>;
+    return <p className="mt-2 text-[14px] text-city-muted">{t('summary.noOverflows')}</p>;
   }
 
   return (
@@ -63,8 +66,9 @@ function WeekdayBars({ weekdays }) {
 }
 
 function SiteTable({ sites }) {
+  const { t } = useI18n();
   if (sites.length === 0) {
-    return <p className="mt-2 text-[14px] text-city-muted">За этот период обращений не было.</p>;
+    return <p className="mt-2 text-[14px] text-city-muted">{t('summary.noReports')}</p>;
   }
 
   return (
@@ -73,16 +77,16 @@ function SiteTable({ sites }) {
         <thead className="text-city-muted">
           <tr>
             <th scope="col" className="py-1.5 pr-3 font-medium">
-              Площадка
+              {t('summary.colSite')}
             </th>
             <th scope="col" className="px-3 py-1.5 text-right font-medium">
-              Перепол.
+              {t('summary.colOverflows')}
             </th>
             <th scope="col" className="px-3 py-1.5 text-right font-medium">
-              Повторных
+              {t('summary.colRepeats')}
             </th>
             <th scope="col" className="py-1.5 pl-3 text-right font-medium">
-              Заданий
+              {t('summary.colTasks')}
             </th>
           </tr>
         </thead>
@@ -104,6 +108,7 @@ function SiteTable({ sites }) {
 }
 
 export default function SummaryScreen({ direction }) {
+  const { lang, t, localized } = useI18n();
   const [days, setDays] = useState(DEFAULT_PERIOD_DAYS);
   const [state, setState] = useState({ summary: null, error: false });
   const [exporting, setExporting] = useState(false);
@@ -111,12 +116,12 @@ export default function SummaryScreen({ direction }) {
 
   const load = useCallback(async () => {
     try {
-      const summary = await getWasteSummary(direction.slug, days);
+      const summary = await getWasteSummary(direction.slug, days, lang);
       setState({ summary, error: false });
     } catch {
       setState({ summary: null, error: true });
     }
-  }, [direction.slug, days]);
+  }, [direction.slug, days, lang]);
 
   useEffect(() => {
     // Runs when the period changes; `load` updates state after the network call.
@@ -131,7 +136,8 @@ export default function SummaryScreen({ direction }) {
       const { default: writeExcelFile } = await import('write-excel-file/browser');
       const sheets = buildSummarySheets(state.summary, {
         periodDays: state.summary.days,
-        directionName: `${direction.name} · ${direction.region}`,
+        directionName: `${localized(direction, 'name')} · ${localized(direction, 'region')}`,
+        lang,
       });
       await writeExcelFile(sheets).toFile(`svodka-${direction.slug}-${state.summary.days}d.xlsx`);
     } catch {
@@ -147,9 +153,9 @@ export default function SummaryScreen({ direction }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-[24px] font-bold text-city-text">Сводка для ЖКХ</h1>
+        <h1 className="text-[24px] font-bold text-city-text">{t('summary.title')}</h1>
         <div className="flex flex-wrap items-center gap-1.5">
-          <div role="group" aria-label="Период" className="flex gap-1">
+          <div role="group" aria-label={t('voice.period')} className="flex gap-1">
             {PERIOD_OPTIONS.map((option) => (
               <button
                 key={option}
@@ -162,7 +168,7 @@ export default function SummaryScreen({ direction }) {
                     : 'border border-city-border bg-white text-city-muted hover:text-city-text'
                 }`}
               >
-                {option} дней
+                {t('voice.days', { n: option })}
               </button>
             ))}
           </div>
@@ -173,22 +179,22 @@ export default function SummaryScreen({ direction }) {
             className="flex min-h-11 items-center gap-1.5 rounded-full border border-city-border bg-white px-3 py-1.5 text-[13px] font-medium text-city-text disabled:opacity-50"
           >
             <Download size={14} aria-hidden="true" />
-            {exporting ? 'Готовим…' : 'Excel'}
+            {exporting ? t('summary.preparing') : 'Excel'}
           </button>
         </div>
       </div>
 
       {exportError && (
         <p role="alert" className="text-[13px] text-rose-700">
-          Не удалось создать файл.
+          {t('summary.exportFailed')}
         </p>
       )}
 
       {error && (
         <div role="alert" className="rounded-xl border border-city-border bg-white p-4 text-[14px]">
-          Не удалось построить сводку.{' '}
+          {t('summary.failed')}{' '}
           <button type="button" onClick={load} className="underline underline-offset-2">
-            Повторить
+            {t('common.retry')}
           </button>
         </div>
       )}
@@ -213,16 +219,13 @@ export default function SummaryScreen({ direction }) {
           </div>
           <section className="rounded-xl border border-city-border bg-white p-4">
             <h2 className="text-[14px] font-semibold text-city-text">
-              Переполнения по дням недели
+              {t('summary.weekdaysTitle')}
             </h2>
             <WeekdayBars weekdays={shown.weekdays} />
           </section>
           <section className="rounded-xl border border-city-border bg-white p-4">
-            <h2 className="text-[14px] font-semibold text-city-text">Площадки с обращениями</h2>
-            <p className="mt-0.5 text-[12px] text-city-muted">
-              Самые частые переполнения сверху. Повторное — каждое обращение о заполненной или
-              переполненной площадке после первого за период.
-            </p>
+            <h2 className="text-[14px] font-semibold text-city-text">{t('summary.sitesTitle')}</h2>
+            <p className="mt-0.5 text-[12px] text-city-muted">{t('summary.sitesNote')}</p>
             <SiteTable sites={shown.sites} />
           </section>
         </>

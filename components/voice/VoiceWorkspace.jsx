@@ -32,7 +32,6 @@ const STAFF_ROLES = ['operator', 'service', 'akimat'];
 const RESOLVING_ROLES = ['service', 'akimat'];
 const PERIOD_OPTIONS = [7, 30, 90];
 const DEFAULT_DAYS = 30;
-const SOURCE_LABELS = { manual: 'Вручную', voice: 'Голос', csv: 'Импорт', telegram: 'Telegram' };
 
 function formatDate(value) {
   return new Date(value).toLocaleDateString('ru-RU', {
@@ -82,6 +81,7 @@ function ProblemStatus({ problem }) {
 }
 
 function ResolveForm({ problem, roleId, onDone }) {
+  const { t, errorText } = useI18n();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -93,7 +93,7 @@ function ResolveForm({ problem, roleId, onDone }) {
       await resolveVoiceProblem(problem.id, note, roleId);
       await onDone();
     } catch (resolveError) {
-      setError(resolveError.message || 'Не удалось закрыть');
+      setError(errorText(resolveError, 'resolve.failed'));
       setBusy(false);
     }
   }
@@ -101,7 +101,7 @@ function ResolveForm({ problem, roleId, onDone }) {
   return (
     <div className="mt-3">
       <label className="block text-[13px] text-city-muted">
-        Что сделано (будет видно публично, без имён и адресов)
+        {t('resolve.note')}
         <textarea
           rows={2}
           value={note}
@@ -115,7 +115,7 @@ function ResolveForm({ problem, roleId, onDone }) {
         onClick={resolve}
         className="mt-1 min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
       >
-        Закрыть проблему
+        {t('resolve.close')}
       </button>
       <ErrorText>{error}</ErrorText>
     </div>
@@ -229,6 +229,8 @@ function AppealForm({ direction, overview, roleId, onDone }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
+  const { t, localized, errorText } = useI18n();
+  const savedDistrict = overview.districts.find((item) => item.name === result?.district);
 
   async function submit(event) {
     event.preventDefault();
@@ -250,7 +252,7 @@ function AppealForm({ direction, overview, roleId, onDone }) {
       setPoint(null);
       setUsedVoice(false);
     } catch (submitError) {
-      setError(submitError.message || 'Не удалось сохранить');
+      setError(errorText(submitError, 'common.saveFailed'));
       return;
     } finally {
       setBusy(false);
@@ -261,37 +263,38 @@ function AppealForm({ direction, overview, roleId, onDone }) {
 
   return (
     <form onSubmit={submit} className="rounded-xl border border-city-border bg-white p-4">
-      <h2 className="text-[14px] font-semibold text-city-text">Новое обращение</h2>
+      <h2 className="text-[14px] font-semibold text-city-text">{t('appeal.title')}</h2>
       <label className="mt-3 block text-[13px] text-city-muted">
-        Тема
+        {t('appeal.topic')}
         <select
           required
           value={topicId}
           onChange={(event) => setTopicId(event.target.value)}
           className="mt-1 w-full rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text"
         >
-          <option value="">Выберите тему</option>
+          <option value="">{t('appeal.chooseTopic')}</option>
           {overview.topics
             .filter((topic) => topic.is_active)
             .map((topic) => (
               <option key={topic.id} value={topic.id}>
-                {topic.name}
+                {localized(topic, 'name')}
               </option>
             ))}
         </select>
       </label>
       <label className="mt-3 block text-[13px] text-city-muted">
-        Адрес
+        {t('appeal.address')}
         <input
           value={address}
           onChange={(event) => setAddress(event.target.value)}
-          placeholder="Семей, ул. Абая"
+          placeholder={t('appeal.addressExample')}
           className="mt-1 w-full rounded-lg border border-city-border p-2 text-[14px] text-city-text"
         />
       </label>
       <div className="mt-3 text-[13px] text-city-muted">
-        Точка на карте{' '}
-        {point ? `выбрана: ${point.lat.toFixed(4)}, ${point.lng.toFixed(4)}` : '(нажмите на карту)'}
+        {point
+          ? t('appeal.pointPicked', { lat: point.lat.toFixed(4), lng: point.lng.toFixed(4) })
+          : t('appeal.pointHint')}
       </div>
       <div className="mt-1 h-[280px] overflow-hidden rounded-lg border border-city-border">
         <VoiceMap
@@ -301,13 +304,10 @@ function AppealForm({ direction, overview, roleId, onDone }) {
           onPick={setPoint}
         />
       </div>
-      <p className="mt-1 text-[12px] text-city-muted">
-        По точке определяется район и работает правило системной проблемы. По одному адресу
-        определяется только район.
-      </p>
+      <p className="mt-1 text-[12px] text-city-muted">{t('appeal.pointHelp')}</p>
       <div className="mt-3 flex items-center justify-between gap-2">
         <label htmlFor="appeal-body" className="text-[13px] text-city-muted">
-          Описание
+          {t('appeal.body')}
         </label>
         <VoiceInput
           onTranscript={(text) => {
@@ -323,22 +323,22 @@ function AppealForm({ direction, overview, roleId, onDone }) {
         onChange={(event) => setBody(event.target.value)}
         className="mt-1 w-full rounded-lg border border-city-border p-2 text-[14px] text-city-text"
       />
-      <p className="mt-1 text-[12px] text-city-muted">
-        Имя и телефон не вносите. Номера телефонов, email и ИИН удаляются автоматически.
-      </p>
+      <p className="mt-1 text-[12px] text-city-muted">{t('appeal.privacy')}</p>
       <button
         type="submit"
         disabled={busy || !topicId}
         className="mt-3 min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
       >
-        {busy ? 'Сохраняем…' : 'Сохранить обращение'}
+        {busy ? t('common.saving') : t('appeal.save')}
       </button>
       <ErrorText>{error}</ErrorText>
       {result && (
         <p role="status" className="mt-2 text-[13px] text-emerald-700">
-          Обращение сохранено. Район: {result.district ?? 'не определён'}.
-          {result.problem_created ? ' Появилась новая системная проблема.' : ''}
-          {!result.problem_created && result.problem_id ? ' Добавлено к системной проблеме.' : ''}
+          {t('appeal.saved', {
+            district: savedDistrict ? localized(savedDistrict, 'name') : t('appeal.noDistrict'),
+          })}
+          {result.problem_created ? ` ${t('appeal.newProblem')}` : ''}
+          {!result.problem_created && result.problem_id ? ` ${t('appeal.joined')}` : ''}
         </p>
       )}
     </form>
@@ -346,6 +346,7 @@ function AppealForm({ direction, overview, roleId, onDone }) {
 }
 
 function ImportPanel({ direction, overview, roleId, onDone }) {
+  const { lang, t, errorText } = useI18n();
   const inputRef = useRef(null);
   const [parsed, setParsed] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -358,9 +359,9 @@ function ImportPanel({ direction, overview, roleId, onDone }) {
     setError(null);
     if (!file) return;
     try {
-      setParsed(rowsToAppeals(parseCsv(await file.text()), overview.topics));
+      setParsed(rowsToAppeals(parseCsv(await file.text()), overview.topics, lang));
     } catch {
-      setError('Не удалось прочитать файл.');
+      setError(t('import.csvReadFailed'));
     }
   }
 
@@ -372,7 +373,7 @@ function ImportPanel({ direction, overview, roleId, onDone }) {
       setParsed(null);
       if (inputRef.current) inputRef.current.value = '';
     } catch (importError) {
-      setError(importError.message || 'Не удалось импортировать');
+      setError(errorText(importError, 'import.failed'));
       return;
     } finally {
       setBusy(false);
@@ -382,28 +383,27 @@ function ImportPanel({ direction, overview, roleId, onDone }) {
 
   return (
     <section className="rounded-xl border border-city-border bg-white p-4">
-      <h2 className="text-[14px] font-semibold text-city-text">Импорт CSV</h2>
-      <p className="mt-1 text-[13px] text-city-muted">
-        Колонки: тема, адрес, широта, долгота, текст, дата. Другие колонки, например имя и телефон,
-        не читаются.
-      </p>
+      <h2 className="text-[14px] font-semibold text-city-text">{t('import.csvTitle')}</h2>
+      <p className="mt-1 text-[13px] text-city-muted">{t('import.csvHelp')}</p>
       <input
         ref={inputRef}
         type="file"
-        aria-label="CSV-файл с обращениями"
+        aria-label={t('import.csvFile')}
         accept=".csv"
         onChange={(event) => readFile(event.target.files?.[0])}
         className="mt-3 block w-full max-w-full text-[13px]"
       />
       {parsed && (
         <div className="mt-3 text-[13px]">
-          <div className="text-city-text">Готово к импорту: {parsed.appeals.length}</div>
+          <div className="text-city-text">{t('import.ready', { n: parsed.appeals.length })}</div>
           {parsed.errors.length > 0 && (
             <ul className="mt-1 list-inside list-disc text-rose-700">
               {parsed.errors.slice(0, 10).map((line) => (
                 <li key={line}>{line}</li>
               ))}
-              {parsed.errors.length > 10 && <li>и ещё {parsed.errors.length - 10}</li>}
+              {parsed.errors.length > 10 && (
+                <li>{t('import.more', { n: parsed.errors.length - 10 })}</li>
+              )}
             </ul>
           )}
           {parsed.appeals.length > 0 && (
@@ -413,7 +413,7 @@ function ImportPanel({ direction, overview, roleId, onDone }) {
               onClick={runImport}
               className="mt-2 min-h-11 rounded-lg bg-gov-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
             >
-              {busy ? 'Импортируем…' : `Импортировать (${parsed.appeals.length})`}
+              {busy ? t('import.importing') : t('import.run', { n: parsed.appeals.length })}
             </button>
           )}
         </div>
@@ -421,8 +421,8 @@ function ImportPanel({ direction, overview, roleId, onDone }) {
       <ErrorText>{error}</ErrorText>
       {result && (
         <p role="status" className="mt-2 text-[13px] text-emerald-700">
-          Добавлено: {result.inserted}. Новых системных проблем: {result.problems}.
-          {result.failed > 0 ? ` Не добавлено: ${result.failed}.` : ''}
+          {t('import.csvResult', { inserted: result.inserted, problems: result.problems })}
+          {result.failed > 0 ? ` ${t('import.csvFailedRows', { n: result.failed })}` : ''}
         </p>
       )}
     </section>
@@ -430,6 +430,7 @@ function ImportPanel({ direction, overview, roleId, onDone }) {
 }
 
 function AppealsScreen({ direction, overview, roleId, refresh }) {
+  const { t, localized } = useI18n();
   const [appeals, setAppeals] = useState(null);
   const [denied, setDenied] = useState(false);
   const isStaff = STAFF_ROLES.includes(roleId);
@@ -452,10 +453,10 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
 
   const names = useMemo(
     () => ({
-      topic: new Map(overview.topics.map((item) => [item.id, item.name])),
-      district: new Map(overview.districts.map((item) => [item.id, item.name])),
+      topic: new Map(overview.topics.map((item) => [item.id, localized(item, 'name')])),
+      district: new Map(overview.districts.map((item) => [item.id, localized(item, 'name')])),
     }),
-    [overview.topics, overview.districts],
+    [overview.topics, overview.districts, localized],
   );
 
   async function afterChange() {
@@ -465,22 +466,20 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
   if (!isStaff || denied) {
     return (
       <div className="flex flex-1 items-center justify-center p-8 text-center text-[14px] text-city-muted">
-        Обращения доступны только сотрудникам. Общая картина — на экранах «Карта» и «Темы и районы».
+        {t('appeals.denied')}
       </div>
     );
   }
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">Обращения</h1>
+      <h1 className="text-[24px] font-bold text-city-text">{t('appeals.title')}</h1>
       <AppealForm direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
       <ImportPanel direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
       {overview.telegramBotUsername && (
         <section className="rounded-xl border border-city-border bg-white p-4">
-          <h2 className="text-[14px] font-semibold text-city-text">Ссылка для жителей</h2>
-          <p className="mt-1 text-[13px] text-city-muted">
-            По ней житель отправляет обращение в Telegram, текстом или голосом.
-          </p>
+          <h2 className="text-[14px] font-semibold text-city-text">{t('appeals.link')}</h2>
+          <p className="mt-1 text-[13px] text-city-muted">{t('appeals.linkHelp')}</p>
           <a
             href={buildVoiceDeepLink(overview.telegramBotUsername, direction.slug)}
             target="_blank"
@@ -492,11 +491,11 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
         </section>
       )}
       <section className="rounded-xl border border-city-border bg-white p-4">
-        <h2 className="text-[14px] font-semibold text-city-text">Все обращения</h2>
+        <h2 className="text-[14px] font-semibold text-city-text">{t('appeals.all')}</h2>
         {!appeals ? (
           <div className="mt-3 h-20 animate-pulse rounded-lg bg-city-surface2" aria-busy="true" />
         ) : appeals.length === 0 ? (
-          <p className="mt-2 text-[14px] text-city-muted">Обращений пока нет.</p>
+          <p className="mt-2 text-[14px] text-city-muted">{t('appeals.none')}</p>
         ) : (
           <ul className="mt-2">
             {appeals.map((appeal) => (
@@ -505,9 +504,9 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
                   {names.topic.get(appeal.topic_id) ?? '—'}
                 </div>
                 <div className="text-[12px] text-city-muted">
-                  {formatDateTime(appeal.created_at)} · {SOURCE_LABELS[appeal.source]} ·{' '}
-                  {names.district.get(appeal.district_id) ?? 'район не определён'}
-                  {appeal.problem_id ? ' · в системной проблеме' : ''}
+                  {formatDateTime(appeal.created_at)} · {t(`source.${appeal.source}`)} ·{' '}
+                  {names.district.get(appeal.district_id) ?? t('appeals.noDistrict')}
+                  {appeal.problem_id ? ` · ${t('appeals.inProblem')}` : ''}
                 </div>
                 {appeal.address && (
                   <div className="mt-0.5 text-[13px] text-city-text">{appeal.address}</div>
@@ -660,11 +659,12 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
 }
 
 function SettingsScreen({ direction, overview, roleId, refresh }) {
+  const { t } = useI18n();
   const { ruleSettings, telegramInvites } = getDirectionModule(direction.module);
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">Настройки</h1>
+      <h1 className="text-[24px] font-bold text-city-text">{t('common.settings')}</h1>
       <RuleSettingsForm
         direction={direction}
         fields={ruleSettings}
@@ -684,11 +684,12 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
 }
 
 function LogScreen({ overview }) {
+  const { t } = useI18n();
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">Журнал</h1>
+      <h1 className="text-[24px] font-bold text-city-text">{t('log.title')}</h1>
       {overview.log.length === 0 ? (
-        <p className="text-[14px] text-city-muted">Записей пока нет.</p>
+        <p className="text-[14px] text-city-muted">{t('log.none')}</p>
       ) : (
         <ul className="overflow-hidden rounded-xl border border-city-border bg-white">
           {overview.log.map((entry) => (
@@ -696,7 +697,7 @@ function LogScreen({ overview }) {
               <div className="text-[14px] text-city-text">{entry.summary}</div>
               <div className="mt-0.5 text-[12px] text-city-muted">
                 {formatDateTime(entry.created_at)} ·{' '}
-                {entry.is_automatic ? 'Автоматически, по правилу' : 'Сотрудник'}
+                {entry.is_automatic ? t('log.autoRule') : t('log.staff')}
               </div>
             </li>
           ))}

@@ -13,11 +13,12 @@ export async function GET(request, { params }) {
   const { slug } = await params;
   const requested = Number(request.nextUrl.searchParams.get('days'));
   const days = PERIOD_OPTIONS.includes(requested) ? requested : DEFAULT_PERIOD_DAYS;
+  const lang = request.nextUrl.searchParams.get('lang') === 'kk' ? 'kk' : 'ru';
 
   try {
     const rows = await readWasteSummaryRows(slug, days);
     if (!rows) return NextResponse.json({ error: 'Направление не найдено' }, { status: 404 });
-    return NextResponse.json({ days, ...buildWasteSummary(rows) });
+    return NextResponse.json({ days, ...buildWasteSummary({ ...rows, lang }) });
   } catch (error) {
     console.error('[waste] summary failed:', error.message);
     return NextResponse.json({ error: 'Не удалось построить сводку' }, { status: 500 });

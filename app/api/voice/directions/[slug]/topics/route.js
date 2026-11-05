@@ -25,6 +25,7 @@ export async function POST(request, { params }) {
       p_direction_slug: slug,
       p_topic_id: body?.id ?? null,
       p_name: body?.name ?? null,
+      p_name_kk: typeof body?.name_kk === 'string' ? body.name_kk : null,
       p_service_id: body?.service_id ?? null,
       p_is_active: typeof body?.is_active === 'boolean' ? body.is_active : null,
       p_actor_role: actor.role,
