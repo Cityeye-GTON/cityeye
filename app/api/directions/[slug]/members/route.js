@@ -29,6 +29,7 @@ export async function GET(request, { params }) {
     .from('direction_invites')
     .select('id,email,role,expires_at,directions!inner(slug)')
     .eq('directions.slug', slug)
+    .eq('purpose', 'join')
     .is('used_at', null)
     .is('revoked_at', null)
     .gt('expires_at', new Date().toISOString())

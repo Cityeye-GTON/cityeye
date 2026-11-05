@@ -40,6 +40,8 @@ export default function InvitePage() {
   }, [token]);
 
   const { invite, invalid } = state;
+  const isReset = invite?.purpose === 'reset';
+  const needsNewPassword = isReset || !invite?.has_account;
   const role = invite
     ? getDirectionModule(invite.direction.module)?.roles.find((item) => item.id === invite.role)
     : null;
@@ -95,7 +97,7 @@ export default function InvitePage() {
         {invite && (
           <>
             <h1 className="mt-6 text-[24px] font-bold tracking-[-0.02em] text-city-text">
-              {t('invite.title')}
+              {isReset ? t('invite.resetTitle') : t('invite.title')}
             </h1>
             <p className="mt-2 text-[14px] leading-6 text-city-muted">
               {t('invite.intro', {
@@ -118,7 +120,7 @@ export default function InvitePage() {
                   className={`${FIELD} bg-city-surface2 text-city-muted`}
                 />
               </label>
-              {!invite.has_account && (
+              {needsNewPassword && !isReset && (
                 <label className="mt-3 block text-[13px] font-medium text-city-text">
                   {t('invite.name')}
                   <input
@@ -132,18 +134,18 @@ export default function InvitePage() {
                 </label>
               )}
               <label className="mt-3 block text-[13px] font-medium text-city-text">
-                {invite.has_account ? t('invite.existingPassword') : t('invite.newPassword')}
+                {needsNewPassword ? t('invite.newPassword') : t('invite.existingPassword')}
                 <input
                   type="password"
                   required
-                  minLength={invite.has_account ? undefined : MIN_PASSWORD_LENGTH}
-                  autoComplete={invite.has_account ? 'current-password' : 'new-password'}
+                  minLength={needsNewPassword ? MIN_PASSWORD_LENGTH : undefined}
+                  autoComplete={needsNewPassword ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                   className={FIELD}
                 />
               </label>
-              {!invite.has_account && (
+              {needsNewPassword && (
                 <p className="mt-1 text-[12px] text-city-muted">
                   {t('invite.passwordHint', { n: MIN_PASSWORD_LENGTH })}
                 </p>
@@ -153,7 +155,7 @@ export default function InvitePage() {
                 disabled={busy}
                 className="mt-4 min-h-12 w-full rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
               >
-                {busy ? t('common.saving') : t('invite.accept')}
+                {busy ? t('common.saving') : isReset ? t('invite.resetAccept') : t('invite.accept')}
               </button>
               {error && (
                 <p role="alert" className="mt-3 text-[13px] text-rose-700">

@@ -31,6 +31,7 @@ export async function GET(request, { params }) {
     return NextResponse.json({
       email: invite.email,
       role: invite.role,
+      purpose: invite.purpose,
       direction: invite.direction,
       // Someone who already has an account proves it with their password.
       has_account: Boolean(invite.user_id && invite.confirmed),
@@ -66,7 +67,17 @@ export async function POST(request, { params }) {
     if (!invite) return NextResponse.json(INVALID, { status: 410 });
 
     let userId = invite.user_id;
-    if (userId && invite.confirmed) {
+    if (invite.purpose === 'reset') {
+      if (!userId) return NextResponse.json(INVALID, { status: 410 });
+      if (password.length < MIN_PASSWORD_LENGTH) {
+        return NextResponse.json(
+          { error: `Пароль должен быть не короче ${MIN_PASSWORD_LENGTH} знаков` },
+          { status: 400 },
+        );
+      }
+      const { error } = await admin.auth.admin.updateUserById(userId, { password });
+      if (error) throw new Error(error.message);
+    } else if (userId && invite.confirmed) {
       const { error } = await createServerSupabaseClient().auth.signInWithPassword({
         email: invite.email,
         password,

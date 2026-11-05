@@ -5,6 +5,7 @@ import {
   createDirectionInvite,
   getDirectionMembers,
   removeDirectionMember,
+  resetDirectionMemberPassword,
   revokeDirectionInvite,
   setDirectionMember,
 } from '../../lib/client/api';
@@ -91,6 +92,15 @@ export function MembersPanel({ direction }) {
     if (done) setEmail('');
   }
 
+  async function resetPassword(member) {
+    setCreated(null);
+    setCopied(false);
+    await run(async () => {
+      const reset = await resetDirectionMemberPassword(direction.slug, member.user_id);
+      setCreated({ link: reset.link, email: member.email, isReset: true });
+    });
+  }
+
   async function copyLink() {
     await navigator.clipboard?.writeText(created.link);
     setCopied(true);
@@ -136,6 +146,14 @@ export function MembersPanel({ direction }) {
                   <button
                     type="button"
                     disabled={busy}
+                    onClick={() => resetPassword(member)}
+                    className={BUTTON}
+                  >
+                    {t('members.resetPassword')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
                     onClick={() => run(() => removeDirectionMember(direction.slug, member.user_id))}
                     className={BUTTON}
                   >
@@ -171,7 +189,11 @@ export function MembersPanel({ direction }) {
           </form>
           {created && (
             <div role="status" className="mt-3 rounded-lg bg-city-surface2 p-3 text-[13px]">
-              <p className="text-city-text">{t('members.linkReady', { email: created.email })}</p>
+              <p className="text-city-text">
+                {t(created.isReset ? 'members.resetReady' : 'members.linkReady', {
+                  email: created.email,
+                })}
+              </p>
               <a href={created.link} className="mt-1 block break-all text-gov-700 underline">
                 {created.link}
               </a>
