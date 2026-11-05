@@ -9,6 +9,7 @@ import { PhotoPicker } from '../ui/PhotoPicker';
 import { RuleSettingsForm } from '../directions/RuleSettingsForm';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { getDirectionModule } from '../../lib/directions/modules';
+import { useI18n } from '../../lib/i18n/useI18n';
 import {
   closeWasteTask,
   importWasteSites,
@@ -93,6 +94,7 @@ function SiteStatusForm({ site, roleId, onDone }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
+  const { lang, t, localized } = useI18n();
 
   async function submit() {
     setSaving(true);
@@ -105,7 +107,8 @@ function SiteStatusForm({ site, roleId, onDone }) {
       setFile(null);
       await onDone();
     } catch (submitError) {
-      setError(submitError.message || 'Не удалось отправить');
+      // Server messages are in Russian for now.
+      setError(lang === 'ru' && submitError.message ? submitError.message : t('waste.sendFailed'));
     } finally {
       setSaving(false);
     }
@@ -113,8 +116,8 @@ function SiteStatusForm({ site, roleId, onDone }) {
 
   return (
     <div className="mt-4 border-t border-city-border pt-4">
-      <div className="text-[13px] font-semibold text-city-text">Сообщить статус</div>
-      <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="Статус площадки">
+      <div className="text-[13px] font-semibold text-city-text">{t('waste.report')}</div>
+      <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label={t('waste.statusGroup')}>
         {Object.entries(SITE_STATUSES).map(([id, meta]) => (
           <button
             key={id}
@@ -128,13 +131,13 @@ function SiteStatusForm({ site, roleId, onDone }) {
             }`}
           >
             <StatusDot color={meta.color} />
-            {meta.label}
+            {localized(meta)}
           </button>
         ))}
       </div>
 
       <div className="mt-2">
-        <PhotoPicker file={file} onChange={setFile} label="Сделать фото (обязательно)" />
+        <PhotoPicker file={file} onChange={setFile} label={t('waste.takePhoto')} />
       </div>
 
       <div className="sticky -bottom-4 -mx-4 mt-2 bg-white px-4 py-2 lg:static lg:mx-0 lg:px-0 lg:py-0">
@@ -144,14 +147,15 @@ function SiteStatusForm({ site, roleId, onDone }) {
           onClick={submit}
           className="min-h-12 w-full rounded-lg bg-gov-600 px-3 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
         >
-          {saving ? 'Отправляем…' : 'Отправить'}
+          {saving ? t('waste.sending') : t('waste.send')}
         </button>
       </div>
 
       <ErrorText>{error}</ErrorText>
       {result && !error && (
         <p role="status" className="mt-2 text-[13px] text-emerald-700">
-          Статус обновлён.{result.task_created ? ' Перевозчику создано задание.' : ''}
+          {t('waste.updated')}
+          {result.task_created ? ` ${t('waste.taskCreated')}` : ''}
         </p>
       )}
     </div>
@@ -166,6 +170,7 @@ function MapScreen({ direction, data, roleId, refresh }) {
   const [panelOpen, setPanelOpen] = useState(() => Boolean(selectedId));
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState(null);
+  const { t, localized } = useI18n();
   const selected = data.sites.find((site) => site.id === selectedId) ?? null;
   const selectedStatus = selected ? describeSiteStatus(selected, data.settings) : null;
 
@@ -184,7 +189,7 @@ function MapScreen({ direction, data, roleId, refresh }) {
         setLocating(false);
       },
       () => {
-        setLocateError('Не удалось определить место. Разрешите геолокацию или выберите на карте.');
+        setLocateError(t('waste.locateFailed'));
         setLocating(false);
       },
       { enableHighAccuracy: true, timeout: GEOLOCATION_TIMEOUT_MS },
@@ -208,12 +213,12 @@ function MapScreen({ direction, data, roleId, refresh }) {
           {Object.entries(SITE_STATUSES).map(([id, meta]) => (
             <li key={id} className="flex items-center gap-1.5">
               <StatusDot color={meta.color} />
-              {meta.label}
+              {localized(meta)}
             </li>
           ))}
           <li className="flex items-center gap-1.5 text-city-muted">
             <StatusDot color="#94a3b8" />
-            Нет свежих данных
+            {t('waste.noFresh')}
           </li>
         </ul>
         {data.sites.length > 0 && (
@@ -224,22 +229,20 @@ function MapScreen({ direction, data, roleId, refresh }) {
             className="absolute bottom-[68px] right-2 flex min-h-12 items-center gap-1.5 rounded-full bg-gov-600 px-4 text-[13px] font-semibold text-white shadow-matte-lg disabled:opacity-70 sm:bottom-14 lg:bottom-12"
           >
             <LocateFixed size={18} aria-hidden="true" />
-            {locating ? 'Ищем…' : 'Ближайшая площадка'}
+            {locating ? t('waste.searching') : t('waste.nearest')}
           </button>
         )}
         {data.sites.length === 0 && (
           <div className="pointer-events-none absolute inset-x-3 bottom-20 flex justify-center">
             <div className="rounded-full border border-city-border bg-white/95 px-4 py-2 text-[13px] text-city-muted shadow-sm">
-              Площадки появятся здесь после импорта списка.
+              {t('waste.empty')}
             </div>
           </div>
         )}
       </div>
 
       <MapPanel
-        title={
-          selected ? `${selected.code} · ${selectedStatus.label}` : 'Выберите площадку на карте'
-        }
+        title={selected ? `${selected.code} · ${localized(selectedStatus)}` : t('waste.choose')}
         open={panelOpen}
         onToggle={() => setPanelOpen((value) => !value)}
       >
@@ -247,27 +250,29 @@ function MapScreen({ direction, data, roleId, refresh }) {
         {!selected ? (
           <div className="flex items-start gap-2 text-[14px] text-city-muted">
             <MapPin size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
-            Нажмите на метку или кнопку «Ближайшая площадка», чтобы увидеть статус и сообщить новый.
+            {t('waste.hint')}
           </div>
         ) : (
           <>
             <div className="text-[12px] text-city-muted">
-              {selected.code} · контейнеров: {selected.container_count}
+              {selected.code} · {t('waste.containers', { n: selected.container_count })}
             </div>
             <div className="mt-0.5 text-[16px] font-semibold text-city-text">
               {selected.address}
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[14px] text-city-text">
               <StatusDot color={selectedStatus.color} />
-              {selectedStatus.label}
-              {selectedStatus.stale && <span className="text-city-muted">· статус устарел</span>}
+              {localized(selectedStatus)}
+              {selectedStatus.stale && (
+                <span className="text-city-muted">· {t('waste.stale')}</span>
+              )}
             </div>
             <div className="mt-1 text-[12px] text-city-muted">
-              Обновлено: {formatDateTime(selected.status_at)}
+              {t('waste.updatedAt', { time: formatDateTime(selected.status_at) })}
             </div>
             {selected.status_photo_url && (
               <div className="mt-3">
-                <PhotoLink url={selected.status_photo_url} label="Последнее фото" />
+                <PhotoLink url={selected.status_photo_url} label={t('waste.lastPhoto')} />
               </div>
             )}
             <SiteStatusForm key={selected.id} site={selected} roleId={roleId} onDone={refresh} />
@@ -779,6 +784,7 @@ const SCREENS = {
 
 export default function WasteWorkspace({ direction, screenId, roleId }) {
   const { data, loading, error, refresh } = useWasteWorkspace(direction.slug);
+  const { t } = useI18n();
   if (screenId === 'summary') return <SummaryScreen direction={direction} />;
   const Screen = SCREENS[screenId];
 
@@ -788,13 +794,13 @@ export default function WasteWorkspace({ direction, screenId, roleId }) {
   if (error || !data) {
     return (
       <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
-        <p className="text-[14px] text-city-text">Не удалось загрузить данные направления.</p>
+        <p className="text-[14px] text-city-text">{t('common.dataFailed')}</p>
         <button
           type="button"
           onClick={refresh}
           className="min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px]"
         >
-          Повторить
+          {t('common.retry')}
         </button>
       </div>
     );

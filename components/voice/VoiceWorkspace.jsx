@@ -16,6 +16,7 @@ import { RuleSettingsForm } from '../directions/RuleSettingsForm';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { VoiceDirectories } from './VoiceDirectories';
 import { getDirectionModule } from '../../lib/directions/modules';
+import { useI18n } from '../../lib/i18n/useI18n';
 import { announceDirectionDataChanged } from '../directions/useOverdueCount';
 import { describeGrowth } from '../../lib/voice/analytics';
 import { rowsToAppeals } from '../../lib/voice/importRows';
@@ -60,11 +61,12 @@ function ErrorText({ children }) {
 }
 
 function ProblemStatus({ problem }) {
+  const { t } = useI18n();
   if (problem.status === 'resolved') {
     return (
       <span className="flex items-center gap-1 text-[13px] font-medium text-emerald-700">
         <CheckCircle2 size={14} aria-hidden="true" />
-        Закрыта {formatDate(problem.resolved_at)}
+        {t('voice.closedOn', { date: formatDate(problem.resolved_at) })}
       </span>
     );
   }
@@ -74,7 +76,7 @@ function ProblemStatus({ problem }) {
       className={`flex items-center gap-1 text-[13px] font-medium ${overdue ? 'text-rose-700' : 'text-city-text'}`}
     >
       {overdue && <AlertTriangle size={14} aria-hidden="true" />}
-      {overdue ? 'Срок прошёл' : 'Срок'}: {formatDate(problem.due_at)}
+      {t(overdue ? 'voice.overdueOn' : 'voice.dueOn', { date: formatDate(problem.due_at) })}
     </span>
   );
 }
@@ -121,13 +123,17 @@ function ResolveForm({ problem, roleId, onDone }) {
 }
 
 function ProblemCard({ problem, roleId, onDone }) {
+  const { t } = useI18n();
   return (
     <article className="rounded-xl border border-city-border bg-white p-4">
       <h3 className="text-[15px] font-semibold text-city-text">{problem.topicName}</h3>
       <div className="mt-0.5 text-[13px] text-city-muted">
-        {problem.districtName ?? 'Район не определён'} · обращений: {problem.appeal_count}
+        {problem.districtName ?? t('voice.noDistrict')} ·{' '}
+        {t('voice.appealsCount', { n: problem.appeal_count })}
       </div>
-      <div className="mt-1 text-[13px] text-city-text">Ответственный: {problem.serviceName}</div>
+      <div className="mt-1 text-[13px] text-city-text">
+        {t('voice.responsible', { name: problem.serviceName })}
+      </div>
       <div className="mt-1">
         <ProblemStatus problem={problem} />
       </div>
@@ -146,6 +152,7 @@ function ProblemCard({ problem, roleId, onDone }) {
 function MapScreen({ direction, overview, roleId, refresh }) {
   const [selectedId, setSelectedId] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
+  const { t } = useI18n();
   const open = overview.problems.filter((problem) => problem.status === 'open');
   const selected = overview.problems.find((problem) => problem.id === selectedId);
   const shown = selected ? [selected] : open;
@@ -168,20 +175,20 @@ function MapScreen({ direction, overview, roleId, refresh }) {
         <ul className="absolute left-2 right-2 top-2 flex flex-wrap gap-x-3 gap-y-0.5 rounded-lg border border-city-border bg-white/95 px-2.5 py-1.5 text-[11px] text-city-text shadow-sm sm:left-14 sm:right-auto sm:flex-col sm:text-[12px]">
           <li className="flex items-center gap-1.5">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-red-600" />
-            Системная проблема
+            {t('voice.legendProblem')}
           </li>
           <li className="flex items-center gap-1.5">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-            Закрытая проблема
+            {t('voice.legendClosed')}
           </li>
           <li className="flex items-center gap-1.5">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-gov-600/40" />
-            Несколько обращений рядом
+            {t('voice.legendCells')}
           </li>
         </ul>
       </div>
       <MapPanel
-        title={selected ? selected.topicName : `Открытые системные проблемы: ${open.length}`}
+        title={selected ? selected.topicName : t('voice.openCount', { n: open.length })}
         open={panelOpen}
         onToggle={() => setPanelOpen((value) => !value)}
       >
@@ -191,15 +198,16 @@ function MapScreen({ direction, overview, roleId, refresh }) {
             onClick={() => setSelectedId(null)}
             className="min-h-11 text-[13px] text-city-muted underline underline-offset-2"
           >
-            Показать все
+            {t('voice.showAll')}
           </button>
         )}
         <div className="mt-1 flex flex-col gap-3">
           {shown.length === 0 ? (
             <p className="text-[14px] text-city-muted">
-              Пока нет. Проблема становится системной, когда рядом накапливается{' '}
-              {overview.settings.systemic_min_reports} обращений по одной теме за{' '}
-              {overview.settings.systemic_window_days} дней.
+              {t('voice.noProblems', {
+                min: overview.settings.systemic_min_reports,
+                days: overview.settings.systemic_window_days,
+              })}
             </p>
           ) : (
             shown.map((problem) => (
@@ -517,6 +525,7 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
 }
 
 function CountBars({ rows, valueKey }) {
+  const { localized } = useI18n();
   const max = Math.max(1, ...rows.map((row) => row[valueKey]));
   return (
     <ul className="mt-3 flex flex-col gap-1.5">
@@ -525,8 +534,8 @@ function CountBars({ rows, valueKey }) {
           key={row.id}
           className="grid grid-cols-[minmax(0,160px)_1fr_32px] items-center gap-2 text-[13px]"
         >
-          <span className="truncate text-city-muted" title={row.name}>
-            {row.name}
+          <span className="truncate text-city-muted" title={localized(row, 'name')}>
+            {localized(row, 'name')}
           </span>
           <span className="h-3 overflow-hidden rounded-sm bg-city-surface2">
             {row[valueKey] > 0 && (
@@ -545,14 +554,15 @@ function CountBars({ rows, valueKey }) {
 
 function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
   const { analytics, problems } = overview;
+  const { lang, t, localized } = useI18n();
   const open = problems.filter((problem) => problem.status === 'open');
   const closed = problems.filter((problem) => problem.status !== 'open');
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[24px] font-bold text-city-text">Темы и районы</h1>
-        <div role="group" aria-label="Период" className="flex gap-1">
+        <h1 className="text-[24px] font-bold text-city-text">{t('voice.topicsTitle')}</h1>
+        <div role="group" aria-label={t('voice.period')} className="flex gap-1">
           {PERIOD_OPTIONS.map((option) => (
             <button
               key={option}
@@ -565,7 +575,7 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
                   : 'border border-city-border bg-white text-city-muted hover:text-city-text'
               }`}
             >
-              {option} дней
+              {t('voice.days', { n: option })}
             </button>
           ))}
         </div>
@@ -573,45 +583,43 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-xl border border-city-border bg-white p-4">
-          <div className="text-[13px] text-city-muted">Обращений за период</div>
+          <div className="text-[13px] text-city-muted">{t('voice.total')}</div>
           <div className="mt-1 text-[28px] font-bold text-city-text">{analytics.total}</div>
         </div>
         <div className="rounded-xl border border-city-border bg-white p-4">
-          <div className="text-[13px] text-city-muted">Открытых системных проблем</div>
+          <div className="text-[13px] text-city-muted">{t('voice.openProblems')}</div>
           <div className="mt-1 text-[28px] font-bold text-city-text">{open.length}</div>
         </div>
       </div>
 
       <section className="rounded-xl border border-city-border bg-white p-4">
-        <h2 className="text-[14px] font-semibold text-city-text">Темы</h2>
-        <p className="mt-0.5 text-[12px] text-city-muted">
-          Рост: сравнение с предыдущими {days} днями.
-        </p>
+        <h2 className="text-[14px] font-semibold text-city-text">{t('voice.topics')}</h2>
+        <p className="mt-0.5 text-[12px] text-city-muted">{t('voice.growthNote', { n: days })}</p>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-[13px]">
             <thead className="text-city-muted">
               <tr>
                 <th scope="col" className="py-1.5 pr-3 font-medium">
-                  Тема
+                  {t('voice.colTopic')}
                 </th>
                 <th scope="col" className="px-2 py-1.5 text-right font-medium">
-                  Сейчас
+                  {t('voice.colNow')}
                 </th>
                 <th scope="col" className="px-3 py-1.5 text-right font-medium">
-                  Раньше
+                  {t('voice.colBefore')}
                 </th>
                 <th scope="col" className="py-1.5 pl-3 text-right font-medium">
-                  Рост
+                  {t('voice.colGrowth')}
                 </th>
               </tr>
             </thead>
             <tbody>
               {analytics.topics.map((topic) => (
                 <tr key={topic.id} className="border-t border-city-border text-city-text">
-                  <td className="py-1.5 pr-3">{topic.name}</td>
+                  <td className="py-1.5 pr-3">{localized(topic, 'name')}</td>
                   <td className="px-3 py-1.5 text-right">{topic.current}</td>
                   <td className="px-3 py-1.5 text-right text-city-muted">{topic.previous}</td>
-                  <td className="py-1.5 pl-3 text-right">{describeGrowth(topic)}</td>
+                  <td className="py-1.5 pl-3 text-right">{describeGrowth(topic, lang)}</td>
                 </tr>
               ))}
             </tbody>
@@ -620,24 +628,27 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
       </section>
 
       <section className="rounded-xl border border-city-border bg-white p-4">
-        <h2 className="text-[14px] font-semibold text-city-text">Районы</h2>
+        <h2 className="text-[14px] font-semibold text-city-text">{t('voice.districts')}</h2>
         <CountBars rows={analytics.districts} valueKey="count" />
         {analytics.unknownDistrict > 0 && (
           <p className="mt-2 text-[12px] text-city-muted">
-            Без района: {analytics.unknownDistrict}
+            {t('voice.noDistrictCount', { n: analytics.unknownDistrict })}
           </p>
         )}
       </section>
 
       <section>
-        <h2 className="text-[14px] font-semibold text-city-text">Системные проблемы</h2>
+        <h2 className="text-[14px] font-semibold text-city-text">{t('voice.problems')}</h2>
         <p className="mt-0.5 text-[12px] text-city-muted">
-          По правилу: от {overview.settings.systemic_min_reports} обращений одной темы в радиусе{' '}
-          {overview.settings.systemic_radius_m} м за {overview.settings.systemic_window_days} дней.
+          {t('voice.rule', {
+            min: overview.settings.systemic_min_reports,
+            radius: overview.settings.systemic_radius_m,
+            days: overview.settings.systemic_window_days,
+          })}
         </p>
         <div className="mt-3 flex flex-col gap-3">
           {open.length + closed.length === 0 && (
-            <p className="text-[14px] text-city-muted">Пока нет.</p>
+            <p className="text-[14px] text-city-muted">{t('common.noneYet')}</p>
           )}
           {[...open, ...closed].map((problem) => (
             <ProblemCard key={problem.id} problem={problem} roleId={roleId} onDone={refresh} />
@@ -698,6 +709,7 @@ function LogScreen({ overview }) {
 export default function VoiceWorkspace({ direction, screenId, roleId }) {
   const [days, setDays] = useState(DEFAULT_DAYS);
   const [state, setState] = useState({ overview: null, error: false });
+  const { t, localized } = useI18n();
 
   const refresh = useCallback(async () => {
     try {
@@ -717,7 +729,7 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
 
   const overview = useMemo(() => {
     if (!state.overview) return null;
-    const names = (rows) => new Map(rows.map((row) => [row.id, row.name]));
+    const names = (rows) => new Map(rows.map((row) => [row.id, localized(row, 'name')]));
     const topics = names(state.overview.topics);
     const services = names(state.overview.services);
     const districts = names(state.overview.districts);
@@ -730,18 +742,18 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
         districtName: districts.get(problem.district_id),
       })),
     };
-  }, [state.overview]);
+  }, [state.overview, localized]);
 
   if (state.error) {
     return (
       <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-8">
-        <p className="text-[14px] text-city-text">Не удалось загрузить данные направления.</p>
+        <p className="text-[14px] text-city-text">{t('common.dataFailed')}</p>
         <button
           type="button"
           onClick={refresh}
           className="min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px]"
         >
-          Повторить
+          {t('common.retry')}
         </button>
       </div>
     );

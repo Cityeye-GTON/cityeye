@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
+import { useI18n } from '../../lib/i18n/useI18n';
 import {
   canSeeAlerts,
   canSeeScreen,
@@ -26,6 +27,7 @@ import {
 import { useCityEye } from '../app/CityEyeProvider';
 import { BottomTabs } from '../ui/BottomTabs';
 import { DemoRoleSelect, HeaderLogo, HeaderNavLink } from '../ui/HeaderParts';
+import { LanguageSwitch } from '../ui/LanguageSwitch';
 import { useDirections } from './useDirections';
 import { useOverdueCount } from './useOverdueCount';
 
@@ -69,10 +71,6 @@ function roleStorageKey(slug) {
   return `cityeye_direction_role:${slug}`;
 }
 
-function overdueLabel(count) {
-  return `Просрочено: ${count}`;
-}
-
 function DirectionHeader({
   direction,
   directions,
@@ -84,26 +82,27 @@ function DirectionHeader({
   onRoleChange,
 }) {
   const router = useRouter();
+  const { t, localized } = useI18n();
 
   return (
     <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-city-border bg-white px-3 py-2 sm:static sm:flex-wrap sm:gap-x-4 sm:gap-y-2 sm:px-5 sm:py-2.5">
       <HeaderLogo />
 
       <select
-        aria-label="Направление"
+        aria-label={t('direction.label')}
         value={direction.slug}
         onChange={(event) => router.push(`/d/${event.target.value}`)}
         className="min-w-0 flex-1 rounded-lg border border-city-border bg-white px-2.5 py-1.5 text-[13px] font-medium text-city-text sm:!w-auto sm:flex-none"
       >
         {directions.map((item) => (
           <option key={item.slug} value={item.slug}>
-            {item.name} · {item.region}
+            {localized(item, 'name')} · {localized(item, 'region')}
           </option>
         ))}
       </select>
 
       <nav
-        aria-label="Экраны направления"
+        aria-label={t('direction.screens')}
         className="hidden items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:flex"
       >
         {directionModule.screens.map((item, index) => {
@@ -115,7 +114,7 @@ function DirectionHeader({
               href={index === 0 ? `/d/${direction.slug}` : `/d/${direction.slug}/${item.id}`}
               active={active}
             >
-              {item.label}
+              {localized(item)}
             </HeaderNavLink>
           );
         })}
@@ -127,13 +126,14 @@ function DirectionHeader({
           className="hidden shrink-0 items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-[13px] font-medium text-rose-700 hover:bg-rose-100 sm:flex"
         >
           <AlertTriangle size={14} aria-hidden="true" />
-          {overdueLabel(overdue)}
+          {t('direction.overdue', { n: overdue })}
         </Link>
       )}
 
       {DEMO_AUTH_ENABLED && (
         <DemoRoleSelect value={demoRoleId} onChange={onRoleChange} roles={directionModule.roles} />
       )}
+      <LanguageSwitch />
     </header>
   );
 }
@@ -151,12 +151,13 @@ function CenteredMessage({ title, text, children }) {
 }
 
 function BackToDirections() {
+  const { t } = useI18n();
   return (
     <Link
       href="/"
       className="glass-button-secondary mt-4 inline-block px-4 py-2 text-[13px] text-city-text"
     >
-      К выбору направления
+      {t('direction.back')}
     </Link>
   );
 }
@@ -183,6 +184,7 @@ function MapScreen({ direction, directionModule }) {
 export default function DirectionWorkspace() {
   const { slug, screen: screenId } = useParams();
   const { items, loading, error, retry } = useDirections();
+  const { t } = useI18n();
 
   if (loading) {
     return <div className="min-h-screen animate-pulse bg-city-bg" aria-busy="true" />;
@@ -194,17 +196,17 @@ export default function DirectionWorkspace() {
     return (
       <main className="flex min-h-screen flex-col bg-city-bg">
         {error ? (
-          <CenteredMessage title="Не удалось загрузить направление">
+          <CenteredMessage title={t('direction.failed')}>
             <button
               type="button"
               onClick={retry}
               className="glass-button-secondary mt-4 px-4 py-2 text-[13px]"
             >
-              Повторить
+              {t('common.retry')}
             </button>
           </CenteredMessage>
         ) : (
-          <CenteredMessage title="Такого направления нет">
+          <CenteredMessage title={t('direction.notFound')}>
             <BackToDirections />
           </CenteredMessage>
         )}
@@ -224,6 +226,7 @@ export default function DirectionWorkspace() {
 
 function DirectionBody({ direction, directions, screenId }) {
   const { user } = useCityEye();
+  const { t, localized } = useI18n();
   const directionModule = getDirectionModule(direction.module);
   const screen = resolveDirectionScreen(directionModule, screenId);
   const ModuleWorkspace = MODULE_WORKSPACES[direction.module];
@@ -251,7 +254,7 @@ function DirectionBody({ direction, directions, screenId }) {
     .filter((item) => canSeeScreen(item, roleId))
     .map((item) => ({
       href: screenHref(direction, directionModule, item),
-      label: item.shortLabel ?? item.label,
+      label: localized(item, 'shortLabel') ?? localized(item),
       icon: SCREEN_ICONS[item.id] ?? MapIcon,
       active: item.id === screen?.id,
       badge: item.id === directionModule.alerts?.screen ? overdue : 0,
@@ -275,20 +278,17 @@ function DirectionBody({ direction, directions, screenId }) {
       />
       <main className="flex flex-1 flex-col pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] sm:pb-0">
         {!screen && (
-          <CenteredMessage title="Такого экрана нет в этом направлении">
+          <CenteredMessage title={t('direction.noScreen')}>
             <BackToDirections />
           </CenteredMessage>
         )}
         {screen && !allowed && (
-          <CenteredMessage
-            title="Экран недоступен"
-            text="Для этой роли он не показывается. Основные данные направления есть на карте."
-          >
+          <CenteredMessage title={t('direction.denied')} text={t('direction.deniedText')}>
             <Link
               href={`/d/${direction.slug}`}
               className="mt-4 inline-block rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gov-700"
             >
-              На карту
+              {t('direction.toMap')}
             </Link>
           </CenteredMessage>
         )}
@@ -299,10 +299,7 @@ function DirectionBody({ direction, directions, screenId }) {
           <MapScreen direction={direction} directionModule={directionModule} />
         )}
         {allowed && screen && !screen.ready && screen.id !== 'map' && (
-          <CenteredMessage
-            title={screen.label}
-            text="Этот экран в подготовке и появится на следующих шагах."
-          />
+          <CenteredMessage title={localized(screen)} text={t('direction.soon')} />
         )}
       </main>
       {hasTabs && <BottomTabs items={tabs} />}

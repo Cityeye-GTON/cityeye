@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useI18n } from '../../lib/i18n/useI18n';
 
 /** The parts every header shares, so all screens read as one product. */
 export function HeaderLogo() {
@@ -26,9 +29,11 @@ export function HeaderNavLink({ href, active, children }) {
 }
 
 export function DemoRoleSelect({ value, onChange, roles }) {
+  const { t, localized } = useI18n();
+
   return (
     <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[13px] text-city-muted sm:ml-auto">
-      <span className="sr-only sm:not-sr-only">Демо, роль:</span>
+      <span className="sr-only sm:not-sr-only">{t('direction.demoRole')}</span>
       <select
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -36,7 +41,7 @@ export function DemoRoleSelect({ value, onChange, roles }) {
       >
         {roles.map((role) => (
           <option key={role.id} value={role.id}>
-            {role.label}
+            {localized(role)}
           </option>
         ))}
       </select>

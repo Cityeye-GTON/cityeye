@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { waitForYmaps } from '../../lib/client/yandexMapLoader';
+import { useI18n } from '../../lib/i18n/useI18n';
 import { describeSiteStatus } from '../../lib/waste/rules';
 
 const PHONE_WIDTH_PX = 640;
@@ -12,6 +13,7 @@ function mapControls() {
 }
 
 export default function SiteMap({ center, zoom, sites, settings, selectedId, onSelect }) {
+  const { t, localized } = useI18n();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const initialViewRef = useRef({ center, zoom });
@@ -56,7 +58,9 @@ export default function SiteMap({ center, zoom, sites, settings, selectedId, onS
       const status = describeSiteStatus(site, settings);
       const placemark = new ymaps.Placemark(
         [site.lat, site.lng],
-        { hintContent: `${site.address}: ${status.label}${status.stale ? ' (устарел)' : ''}` },
+        {
+          hintContent: `${site.address}: ${localized(status)}${status.stale ? ` (${t('waste.staleShort')})` : ''}`,
+        },
         {
           preset: site.id === selectedId ? 'islands#dotIcon' : 'islands#circleIcon',
           iconColor: status.color,
@@ -70,7 +74,7 @@ export default function SiteMap({ center, zoom, sites, settings, selectedId, onS
     return () => {
       placemarks.forEach((placemark) => map.geoObjects.remove(placemark));
     };
-  }, [ready, sites, settings, selectedId]);
+  }, [ready, sites, settings, selectedId, t, localized]);
 
   // Keep the chosen site in view when it's picked from a list or by location.
   useEffect(() => {
@@ -86,7 +90,7 @@ export default function SiteMap({ center, zoom, sites, settings, selectedId, onS
           role="alert"
           className="absolute inset-0 flex items-center justify-center p-6 text-center text-[14px] text-city-muted"
         >
-          Не удалось загрузить карту. Список площадок доступен на экране «Площадки».
+          {t('waste.mapFailed')}
         </div>
       )}
     </div>

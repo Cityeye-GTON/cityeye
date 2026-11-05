@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { waitForYmaps } from '../../lib/client/yandexMapLoader';
+import { useI18n } from '../../lib/i18n/useI18n';
 
 const PHONE_WIDTH_PX = 640;
 
@@ -22,6 +23,7 @@ export default function VoiceMap({
   onPick,
   onSelect,
 }) {
+  const { t } = useI18n();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const initialViewRef = useRef({ center, zoom });
@@ -77,7 +79,7 @@ export default function VoiceMap({
       objects.push(
         new ymaps.Circle(
           [[cell.lat, cell.lng], CELL_RADIUS_M],
-          { hintContent: `Обращений: ${cell.count}` },
+          { hintContent: t('voice.cellHint', { n: cell.count }) },
           {
             fillColor: '#33415555',
             strokeColor: '#334155',
@@ -91,7 +93,12 @@ export default function VoiceMap({
     for (const problem of problems) {
       const placemark = new ymaps.Placemark(
         [problem.lat, problem.lng],
-        { hintContent: `${problem.topicName}: обращений ${problem.appeal_count}` },
+        {
+          hintContent: t('voice.problemHint', {
+            topic: problem.topicName,
+            n: problem.appeal_count,
+          }),
+        },
         {
           preset: 'islands#circleIcon',
           iconColor: problem.status === 'open' ? OPEN_COLOR : RESOLVED_COLOR,
@@ -109,7 +116,7 @@ export default function VoiceMap({
 
     objects.forEach((object) => map.geoObjects.add(object));
     return () => objects.forEach((object) => map.geoObjects.remove(object));
-  }, [ready, problems, cells, picked]);
+  }, [ready, problems, cells, picked, t]);
 
   return (
     <div className="relative h-full w-full bg-city-surface2">
@@ -119,7 +126,7 @@ export default function VoiceMap({
           role="alert"
           className="absolute inset-0 flex items-center justify-center p-6 text-center text-[14px] text-city-muted"
         >
-          Не удалось загрузить карту.
+          {t('voice.mapFailed')}
         </div>
       )}
     </div>

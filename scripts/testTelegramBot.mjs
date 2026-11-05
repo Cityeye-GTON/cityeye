@@ -58,12 +58,70 @@ assert(parseSitePayload(`site_${SITE}`) === SITE, 'parses a site');
 assert(parseSitePayload('site_1; drop') === null, 'rejects junk');
 assert(`site_${SITE}`.length <= 64, 'fits the Telegram start limit');
 
+console.log('language');
+{
+  const b = setup();
+  const pressLanguage = (lang) => ({
+    callback_query: { id: 'q', data: `lang:${lang}`, message: { chat: { id: CHAT } } },
+  });
+  const keys = () => b.last().extra.reply_markup.inline_keyboard.flat();
+
+  await b.send(start(`site_${SITE}`));
+  assert(b.last().text.includes('состояние'), 'starts in Russian');
+  assert(
+    keys().some((k) => k.text === 'Қазақша'),
+    'offers Kazakh',
+  );
+
+  await b.send(pressLanguage('kk'));
+  assert(b.state.sessions.get(CHAT).lang === 'kk', 'remembers the choice');
+  assert(b.last().text.includes('Алаңның қазіргі жағдайы'), 'repeats the question in Kazakh');
+  assert(
+    keys().some((k) => k.text === 'Таза'),
+    'statuses are in Kazakh',
+  );
+  assert(
+    keys().some((k) => k.text === 'Русский'),
+    'offers Russian back',
+  );
+  assert(b.state.submitted.length === 0, 'switching language submits nothing');
+
+  await b.send({
+    callback_query: {
+      id: 'q',
+      data: `st:full:${SITE}`,
+      message: { chat: { id: CHAT } },
+    },
+  });
+  assert(b.last().text === 'Енді алаңның фотосын жіберіңіз.', 'the next step stays in Kazakh');
+
+  await b.send(pressLanguage('xx'));
+  assert(b.state.sessions.get(CHAT).lang === 'kk', 'an unknown language changes nothing');
+}
+{
+  const b = setup();
+  await b.send({
+    message: {
+      chat: { id: CHAT, type: 'private' },
+      from: { language_code: 'kk' },
+      text: `/start site_${SITE}`,
+    },
+  });
+  assert(b.last().text.includes('Алаңның қазіргі жағдайы'), 'follows the Telegram language');
+}
+
 console.log('full conversation');
 {
   const b = setup();
   await b.send(start(`site_${SITE}`));
   assert(b.last().text.includes('ул. Абая 1'), 'shows the address');
-  assert(b.last().extra.reply_markup.inline_keyboard.length === 3, 'offers three statuses');
+  assert(
+    b
+      .last()
+      .extra.reply_markup.inline_keyboard.flat()
+      .filter((k) => k.callback_data.startsWith('st:')).length === 3,
+    'offers three statuses',
+  );
   assert(
     b
       .last()

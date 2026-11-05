@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Camera, X } from 'lucide-react';
+import { useI18n } from '../../lib/i18n/useI18n';
 
 /**
  * Take a photo. Shows what was captured, because on a phone it's the only way
@@ -9,6 +10,7 @@ import { Camera, X } from 'lucide-react';
  */
 export function PhotoPicker({ file, onChange, label }) {
   const [previewUrl, setPreviewUrl] = useState(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     if (!file) return undefined;
@@ -25,13 +27,13 @@ export function PhotoPicker({ file, onChange, label }) {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={previewUrl}
-          alt="Выбранное фото"
+          alt={t('photo.selected')}
           className="h-32 w-full rounded-lg sm:h-40 border border-city-border object-cover"
         />
         <button
           type="button"
           onClick={() => onChange(null)}
-          aria-label="Убрать фото"
+          aria-label={t('photo.remove')}
           className="absolute right-1.5 top-1.5 flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-city-text shadow-matte"
         >
           <X size={18} aria-hidden="true" />

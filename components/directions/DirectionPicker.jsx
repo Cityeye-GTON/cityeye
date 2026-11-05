@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { ArrowRight, MapPin, MessagesSquare, Trash2, Layers } from 'lucide-react';
+import { useI18n } from '../../lib/i18n/useI18n';
+import { LanguageSwitch } from '../ui/LanguageSwitch';
 import { useDirections } from './useDirections';
 
 const MODULE_ICONS = {
@@ -11,6 +13,7 @@ const MODULE_ICONS = {
 
 function DirectionCard({ direction }) {
   const Icon = MODULE_ICONS[direction.module] ?? Layers;
+  const { localized } = useI18n();
 
   return (
     <Link
@@ -21,10 +24,12 @@ function DirectionCard({ direction }) {
         <Icon size={22} aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[16px] font-semibold text-city-text">{direction.name}</span>
+        <span className="block text-[16px] font-semibold text-city-text">
+          {localized(direction, 'name')}
+        </span>
         <span className="mt-1 flex items-center gap-1 text-[13px] text-city-muted">
           <MapPin size={13} aria-hidden="true" />
-          {direction.region}
+          {localized(direction, 'region')}
         </span>
       </span>
       <ArrowRight
@@ -38,18 +43,19 @@ function DirectionCard({ direction }) {
 
 export default function DirectionPicker() {
   const { items, loading, error, retry } = useDirections();
+  const { t } = useI18n();
 
   return (
     <main className="flex min-h-screen flex-col items-center bg-city-bg px-5 py-12 sm:py-20">
       <div className="w-full max-w-[560px]">
-        <div className="text-[15px] font-bold tracking-[-0.3px] text-city-text">CityEye</div>
+        <div className="flex items-center justify-between">
+          <div className="text-[15px] font-bold tracking-[-0.3px] text-city-text">CityEye</div>
+          <LanguageSwitch />
+        </div>
         <h1 className="mt-6 text-[24px] font-bold tracking-[-0.02em] text-city-text">
-          Выберите направление
+          {t('picker.title')}
         </h1>
-        <p className="mt-2 text-[14px] leading-6 text-city-muted">
-          У каждого направления своя карта, свои данные и свои роли. Переключиться можно в любой
-          момент в шапке.
-        </p>
+        <p className="mt-2 text-[14px] leading-6 text-city-muted">{t('picker.intro')}</p>
 
         <div className="mt-8 flex flex-col gap-3">
           {loading &&
@@ -62,22 +68,20 @@ export default function DirectionPicker() {
 
           {error && (
             <div role="alert" className="rounded-2xl border border-city-border bg-white p-5">
-              <div className="text-[14px] font-semibold text-city-text">
-                Не удалось загрузить направления
-              </div>
+              <div className="text-[14px] font-semibold text-city-text">{t('picker.failed')}</div>
               <button
                 type="button"
                 onClick={retry}
                 className="glass-button-secondary mt-3 px-4 py-2 text-[13px]"
               >
-                Повторить
+                {t('common.retry')}
               </button>
             </div>
           )}
 
           {!loading && !error && items.length === 0 && (
             <div className="rounded-2xl border border-city-border bg-white p-5 text-[14px] text-city-muted">
-              Направления пока не настроены.
+              {t('picker.empty')}
             </div>
           )}
 
@@ -90,7 +94,7 @@ export default function DirectionPicker() {
           href="/map"
           className="mt-8 inline-block text-[13px] text-city-muted underline underline-offset-4 hover:text-city-text"
         >
-          Прежняя версия: городские обращения, Алматы
+          {t('picker.legacy')}
         </Link>
       </div>
     </main>
