@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { enforceRateLimit, rateLimitResponse } from '../../../../../../lib/server/rateLimit.js';
-import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
-import { resolveWasteActor, respondToRule } from '../../../../../../lib/server/wasteActions.js';
+import { enforceRateLimit, rateLimitResponse } from '../../../../../lib/server/rateLimit.js';
+import { createServiceSupabaseClient } from '../../../../../lib/server/supabaseServer.js';
+import { resolveWasteActor, respondToRule } from '../../../../../lib/server/wasteActions.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

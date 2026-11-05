@@ -19,7 +19,7 @@ export function BottomTabs({ items }) {
           }`}
         >
           <Icon size={21} aria-hidden="true" />
-          <span className="max-w-full truncate px-0.5">{label}</span>
+          <span className="max-w-full truncate">{label}</span>
           {badge > 0 && (
             <span className="absolute left-1/2 top-1 ml-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-semibold text-white">
               {badge}

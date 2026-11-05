@@ -12,6 +12,7 @@ import {
   MessagesSquare,
   PieChart,
   ScrollText,
+  Settings,
 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
 import { DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
@@ -52,6 +53,7 @@ const SCREEN_ICONS = {
   log: ScrollText,
   appeals: MessagesSquare,
   topics: PieChart,
+  settings: Settings,
 };
 
 // Height of the phone's bottom menu, shared with what sits above it.

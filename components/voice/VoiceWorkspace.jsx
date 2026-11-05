@@ -12,6 +12,10 @@ import {
 } from '../../lib/client/api';
 import { VoiceInput } from '../VoiceInput';
 import { MapPanel } from '../ui/MapPanel';
+import { RuleSettingsForm } from '../directions/RuleSettingsForm';
+import { TelegramPanel } from '../directions/TelegramPanel';
+import { VoiceDirectories } from './VoiceDirectories';
+import { getDirectionModule } from '../../lib/directions/modules';
 import { announceDirectionDataChanged } from '../directions/useOverdueCount';
 import { describeGrowth } from '../../lib/voice/analytics';
 import { rowsToAppeals } from '../../lib/voice/importRows';
@@ -259,11 +263,13 @@ function AppealForm({ direction, overview, roleId, onDone }) {
           className="mt-1 w-full rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text"
         >
           <option value="">Выберите тему</option>
-          {overview.topics.map((topic) => (
-            <option key={topic.id} value={topic.id}>
-              {topic.name}
-            </option>
-          ))}
+          {overview.topics
+            .filter((topic) => topic.is_active)
+            .map((topic) => (
+              <option key={topic.id} value={topic.id}>
+                {topic.name}
+              </option>
+            ))}
         </select>
       </label>
       <label className="mt-3 block text-[13px] text-city-muted">
@@ -642,6 +648,30 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
   );
 }
 
+function SettingsScreen({ direction, overview, roleId, refresh }) {
+  const { ruleSettings, telegramInvites } = getDirectionModule(direction.module);
+
+  return (
+    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+      <h1 className="text-[24px] font-bold text-city-text">Настройки</h1>
+      <RuleSettingsForm
+        direction={direction}
+        fields={ruleSettings}
+        settings={overview.settings}
+        roleId={roleId}
+        onSaved={refresh}
+      />
+      <VoiceDirectories
+        direction={direction}
+        overview={overview}
+        roleId={roleId}
+        refresh={refresh}
+      />
+      <TelegramPanel direction={direction} purposes={telegramInvites} roleId={roleId} />
+    </div>
+  );
+}
+
 function LogScreen({ overview }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
@@ -724,5 +754,6 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
   if (screenId === 'appeals') return <AppealsScreen {...props} />;
   if (screenId === 'topics') return <TopicsScreen {...props} days={days} setDays={setDays} />;
   if (screenId === 'log') return <LogScreen {...props} />;
+  if (screenId === 'settings') return <SettingsScreen {...props} />;
   return <MapScreen {...props} />;
 }
