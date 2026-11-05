@@ -24,10 +24,12 @@ import { uploadPhoto } from '../../lib/client/photoUpload';
 import { downloadSiteStickers } from '../../lib/client/siteStickers';
 import { parseCsv, rowsToSites } from '../../lib/waste/importRows';
 import {
+  buildRouteUrl,
   describeSiteStatus,
   describeTaskDeadline,
   findNearestSite,
   matchesSiteSearch,
+  siteLegendKey,
   PHOTO_CHECK_LABELS,
   PHOTO_CHECK_LABELS_KK,
   RULE_LABELS,
@@ -38,6 +40,7 @@ import {
   TASK_STATUS_LABELS_KK,
 } from '../../lib/waste/rules';
 import SummaryScreen from './SummaryScreen';
+import WasteToday from './WasteToday';
 import { useWasteWorkspace } from './useWasteWorkspace';
 
 const SiteMap = dynamic(() => import('./SiteMap'), {
@@ -175,10 +178,15 @@ function MapScreen({ direction, data, roleId, refresh, active, navKey }) {
   const [panelOpen, setPanelOpen] = useState(() => Boolean(selectedId));
   const [locating, setLocating] = useState(false);
   const [locateError, setLocateError] = useState(null);
+  const [legendFilter, setLegendFilter] = useState(null);
 
   useEffect(() => {
     if (!active) return;
-    const site = new URLSearchParams(window.location.search).get('site');
+    const params = new URLSearchParams(window.location.search);
+    // The address is the outside system here: a link asked for these sites.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (params.get('status')) setLegendFilter(params.get('status'));
+    const site = params.get('site');
     if (!site) return;
     // The address is the outside system here: a link just opened a site.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -189,6 +197,14 @@ function MapScreen({ direction, data, roleId, refresh, active, navKey }) {
   const { t, localized } = useI18n();
   const selected = data.sites.find((site) => site.id === selectedId) ?? null;
   const selectedStatus = selected ? describeSiteStatus(selected, data.settings) : null;
+  const legendCounts = {};
+  for (const site of data.sites) {
+    const key = siteLegendKey(site, data.settings);
+    legendCounts[key] = (legendCounts[key] ?? 0) + 1;
+  }
+  const shownSites = legendFilter
+    ? data.sites.filter((site) => siteLegendKey(site, data.settings) === legendFilter)
+    : data.sites;
 
   function selectSite(siteId) {
     setSelectedId(siteId);
@@ -219,23 +235,37 @@ function MapScreen({ direction, data, roleId, refresh, active, navKey }) {
           <SiteMap
             center={[direction.map_lat, direction.map_lng]}
             zoom={direction.map_zoom}
-            sites={data.sites}
+            sites={shownSites}
             settings={data.settings}
             selectedId={selectedId}
             onSelect={selectSite}
           />
         </div>
         <ul className="absolute left-2 right-2 top-2 flex flex-wrap gap-x-3 gap-y-0.5 rounded-lg border border-city-border bg-white/95 px-2.5 py-1.5 text-[11px] text-city-text shadow-sm sm:left-14 sm:right-auto sm:flex-col sm:text-[12px]">
-          {Object.entries(SITE_STATUSES).map(([id, meta]) => (
-            <li key={id} className="flex items-center gap-1.5">
-              <StatusDot color={meta.color} />
-              {localized(meta)}
+          {[
+            ...Object.entries(SITE_STATUSES).map(([id, meta]) => ({
+              id,
+              color: meta.color,
+              label: localized(meta),
+            })),
+            { id: 'stale', color: '#94a3b8', label: t('waste.noFresh') },
+          ].map((entry) => (
+            <li key={entry.id}>
+              <button
+                type="button"
+                aria-pressed={legendFilter === entry.id}
+                onClick={() =>
+                  setLegendFilter((current) => (current === entry.id ? null : entry.id))
+                }
+                className={`flex min-h-7 items-center gap-1.5 rounded-full px-1.5 ${
+                  legendFilter === entry.id ? 'bg-gov-600 font-semibold text-white' : ''
+                }`}
+              >
+                <StatusDot color={entry.color} />
+                {entry.label} ({legendCounts[entry.id] ?? 0})
+              </button>
             </li>
           ))}
-          <li className="flex items-center gap-1.5 text-city-muted">
-            <StatusDot color="#94a3b8" />
-            {t('waste.noFresh')}
-          </li>
         </ul>
         {data.sites.length > 0 && (
           <button
@@ -286,6 +316,14 @@ function MapScreen({ direction, data, roleId, refresh, active, navKey }) {
             <div className="mt-1 text-[12px] text-city-muted">
               {t('waste.updatedAt', { time: formatDateTime(selected.status_at) })}
             </div>
+            <a
+              href={buildRouteUrl(selected)}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-2 inline-flex min-h-11 items-center text-[13px] font-medium text-gov-700 underline underline-offset-2"
+            >
+              {t('task.route')}
+            </a>
             {selected.status_photo_url && (
               <div className="mt-3">
                 <PhotoLink url={selected.status_photo_url} label={t('waste.lastPhoto')} />
@@ -463,7 +501,7 @@ function SitesScreen({ direction, data, roleId, refresh }) {
               return (
                 <li key={site.id}>
                   <Link
-                    href={`/d/${direction.slug}?site=${site.id}`}
+                    href={`/d/${direction.slug}/map?site=${site.id}`}
                     prefetch={false}
                     onClick={(event) => openSite(event, site)}
                     className="block min-h-14 rounded-xl border border-city-border bg-white px-4 py-3"
@@ -512,7 +550,7 @@ function SitesScreen({ direction, data, roleId, refresh }) {
                       <td className="px-3 py-2 text-city-muted">{site.code}</td>
                       <td className="px-3 py-2">
                         <Link
-                          href={`/d/${direction.slug}?site=${site.id}`}
+                          href={`/d/${direction.slug}/map?site=${site.id}`}
                           prefetch={false}
                           onClick={(event) => openSite(event, site)}
                           className="text-city-text underline underline-offset-2"
@@ -630,7 +668,8 @@ function ReviewButtons({ task, roleId, onDone }) {
   );
 }
 
-function TaskCard({ task, site, roleId, onDone }) {
+function TaskCard({ direction, task, site, roleId, onDone }) {
+  const { onLinkClick } = useDirectionNav();
   const { lang, t } = useI18n();
   const deadline = describeTaskDeadline(task, undefined, lang);
 
@@ -660,6 +699,26 @@ function TaskCard({ task, site, roleId, onDone }) {
         </span>
         {task.report_count > 1 && ` · ${t('task.reports', { n: task.report_count })}`}
       </div>
+
+      {site && (
+        <div className="mt-1 flex flex-wrap gap-x-4">
+          <a
+            href={buildRouteUrl(site)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-11 items-center text-[13px] font-medium text-gov-700 underline underline-offset-2"
+          >
+            {t('task.route')}
+          </a>
+          <a
+            href={`/d/${direction.slug}/map?site=${site.id}`}
+            onClick={(event) => onLinkClick(event, 'map', { search: `?site=${site.id}` })}
+            className="inline-flex min-h-11 items-center text-[13px] font-medium text-gov-700 underline underline-offset-2"
+          >
+            {t('task.onMap')}
+          </a>
+        </div>
+      )}
 
       <div className="mt-3 grid grid-cols-2 gap-2 sm:max-w-[420px]">
         <PhotoLink url={task.before_photo_url} label={t('task.before')} />
@@ -699,10 +758,20 @@ const TASK_FILTERS = [
   { id: 'done', labelKey: 'tasks.closed', match: (task) => task.status === 'done' },
 ];
 
-function TasksScreen({ data, roleId, refresh }) {
+function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
   const { t } = useI18n();
   const [filterId, setFilterId] = useState('active');
   const [query, setQuery] = useState('');
+
+  useEffect(() => {
+    if (!active) return;
+    const wanted = new URLSearchParams(window.location.search).get('filter');
+    if (!TASK_FILTERS.some((item) => item.id === wanted)) return;
+    // The address is the outside system here: a link asked for this list.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFilterId(wanted);
+  }, [active, navKey]);
+
   const sitesById = useMemo(() => new Map(data.sites.map((site) => [site.id, site])), [data.sites]);
   const filter = TASK_FILTERS.find((item) => item.id === filterId);
   const tasks = sortTasksForWork(data.tasks.filter(filter.match)).filter((task) =>
@@ -747,6 +816,7 @@ function TasksScreen({ data, roleId, refresh }) {
         tasks.map((task) => (
           <TaskCard
             key={task.id}
+            direction={direction}
             task={task}
             site={sitesById.get(task.site_id)}
             roleId={roleId}
@@ -805,6 +875,7 @@ function SettingsScreen({ direction, data, roleId, refresh }) {
 }
 
 const SCREENS = {
+  today: WasteToday,
   map: MapScreen,
   sites: SitesScreen,
   tasks: TasksScreen,

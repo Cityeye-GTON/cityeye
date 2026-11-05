@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
   AlertTriangle,
   BarChart3,
   ClipboardList,
+  LayoutDashboard,
   Map as MapIcon,
   MapPin,
   MessagesSquare,
@@ -50,6 +51,7 @@ const YandexMap = dynamic(() => import('../YandexMap'), {
 });
 
 const SCREEN_ICONS = {
+  today: LayoutDashboard,
   map: MapIcon,
   sites: MapPin,
   tasks: ClipboardList,
@@ -63,10 +65,8 @@ const SCREEN_ICONS = {
 // Height of the phone's bottom menu, shared with what sits above it.
 const TABBAR_HEIGHT = '56px';
 
-function screenHref(direction, directionModule, screen) {
-  return screen.id === directionModule.screens[0].id
-    ? `/d/${direction.slug}`
-    : `/d/${direction.slug}/${screen.id}`;
+function screenHref(direction, screen) {
+  return `/d/${direction.slug}/${screen.id}`;
 }
 
 function roleStorageKey(slug) {
@@ -77,8 +77,8 @@ function DirectionHeader({
   direction,
   directions,
   directionModule,
+  screens,
   screen,
-  roleId,
   demoRoleId,
   showDemoRoles,
   overdue,
@@ -109,13 +109,12 @@ function DirectionHeader({
         aria-label={t('direction.screens')}
         className="hidden items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:flex"
       >
-        {directionModule.screens.map((item, index) => {
-          if (!canSeeScreen(item, roleId)) return null;
+        {screens.map((item) => {
           const active = item.id === screen?.id;
           return (
             <HeaderNavLink
               key={item.id}
-              href={index === 0 ? `/d/${direction.slug}` : `/d/${direction.slug}/${item.id}`}
+              href={screenHref(direction, item)}
               active={active}
               onClick={(event) => onLinkClick(event, item.id)}
             >
@@ -235,12 +234,11 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
   const { user } = useCityEye();
   const { t, localized } = useI18n();
   const directionModule = getDirectionModule(direction.module);
-  const firstScreenId = directionModule.screens[0].id;
   const {
     screenId,
     key: navKey,
     value: navValue,
-  } = useDirectionScreenState(direction.slug, firstScreenId, initialScreenId);
+  } = useDirectionScreenState(direction.slug, initialScreenId);
   const screen = resolveDirectionScreen(directionModule, screenId);
   const ModuleWorkspace = MODULE_WORKSPACES[direction.module];
 
@@ -280,18 +278,31 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
   const roleId = signedIn ? (accountRole ?? 'resident') : showDemoRoles ? demoRoleId : 'resident';
   const roleLoading = signedIn && !accountRole;
   const allowed = canSeeScreen(screen, roleId);
+  const homeScreen = directionModule.homeScreens?.[roleId];
+
+  // Someone at work starts where the work is. A link to a screen is left alone.
+  const landed = useRef(false);
+  useEffect(() => {
+    if (landed.current || roleLoading) return;
+    landed.current = true;
+    if (homeScreen && !initialScreenId && !window.location.search) {
+      navValue.goTo(homeScreen, { replace: true });
+    }
+  }, [roleLoading, homeScreen, initialScreenId, navValue]);
 
   const overdue = useOverdueCount(direction.slug, canSeeAlerts(directionModule, roleId));
-  const tabs = directionModule.screens
+  const screens = directionModule.screens
     .filter((item) => canSeeScreen(item, roleId))
-    .map((item) => ({
-      href: screenHref(direction, directionModule, item),
-      label: localized(item, 'shortLabel') ?? localized(item),
-      icon: SCREEN_ICONS[item.id] ?? MapIcon,
-      active: item.id === screen?.id,
-      badge: item.id === directionModule.alerts?.screen ? overdue : 0,
-      onClick: (event) => navValue.onLinkClick(event, item.id),
-    }));
+    .sort((a, b) => Number(b.id === homeScreen) - Number(a.id === homeScreen));
+  const tabs = screens.map((item) => ({
+    href: screenHref(direction, item),
+    label: localized(item, 'shortLabel') ?? localized(item),
+    fullLabel: localized(item),
+    icon: SCREEN_ICONS[item.id] ?? MapIcon,
+    active: item.id === screen?.id,
+    badge: item.id === directionModule.alerts?.screen ? overdue : 0,
+    onClick: (event) => navValue.onLinkClick(event, item.id),
+  }));
   const hasTabs = tabs.length > 1;
 
   return (
@@ -304,8 +315,8 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
           direction={direction}
           directions={directions}
           directionModule={directionModule}
+          screens={screens}
           screen={screen}
-          roleId={roleId}
           demoRoleId={demoRoleId}
           showDemoRoles={showDemoRoles}
           overdue={overdue}
@@ -325,7 +336,7 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
               <Link
                 href={`/d/${direction.slug}`}
                 prefetch={false}
-                onClick={(event) => navValue.onLinkClick(event, firstScreenId)}
+                onClick={(event) => navValue.onLinkClick(event, directionModule.screens[0].id)}
                 className="mt-4 inline-block rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gov-700"
               >
                 {t('direction.toMap')}

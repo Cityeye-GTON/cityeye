@@ -2,7 +2,9 @@
 /** Unit tests for lib/waste. Run: node scripts/testWasteRules.mjs */
 import {
   describeSiteStatus,
+  buildRouteUrl,
   describeTaskDeadline,
+  siteLegendKey,
   findNearestSite,
   interpretPhotoCheck,
   matchesSiteSearch,
@@ -47,6 +49,24 @@ console.log('deadline');
 assert(
   describeTaskDeadline({ status: 'open', due_at: hoursAgo(-5) }, NOW).text === 'Осталось 5 ч',
   'time left',
+);
+assert(
+  buildRouteUrl({ lat: 43.1, lng: 77.2 }).includes('rtext=~43.1,77.2'),
+  'route leads to the site',
+);
+assert(siteLegendKey({}, {}, NOW) === 'stale', 'no status goes under no fresh data');
+assert(
+  siteLegendKey({ current_status: 'full', status_at: new Date(NOW).toISOString() }, {}, NOW) ===
+    'full',
+  'a fresh status keeps its own entry',
+);
+assert(
+  siteLegendKey(
+    { current_status: 'full', status_at: new Date(NOW - 1e9).toISOString() },
+    {},
+    NOW,
+  ) === 'stale',
+  'an old status goes under no fresh data',
 );
 const late = describeTaskDeadline({ status: 'needs_review', due_at: hoursAgo(3) }, NOW);
 assert(late.overdue && late.text === 'Просрочено на 3 ч', 'overdue');

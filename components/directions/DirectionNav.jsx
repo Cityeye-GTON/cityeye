@@ -17,7 +17,7 @@ function wantsNewWindow(event) {
  * Switching screens without asking the server for a page. The address still
  * changes, so a link, a reload and the back button all keep working.
  */
-export function useDirectionScreenState(slug, firstScreenId, initialScreenId) {
+export function useDirectionScreenState(slug, initialScreenId) {
   const [nav, setNav] = useState({ screenId: initialScreenId, key: 0 });
 
   useEffect(() => {
@@ -28,13 +28,14 @@ export function useDirectionScreenState(slug, firstScreenId, initialScreenId) {
   }, []);
 
   const goTo = useCallback(
-    (screenId, { search = '' } = {}) => {
-      const path = screenId === firstScreenId ? `/d/${slug}` : `/d/${slug}/${screenId}`;
-      window.history.pushState(window.history.state, '', `${path}${search}`);
+    (screenId, { search = '', replace = false } = {}) => {
+      const url = `/d/${slug}/${screenId}${search}`;
+      if (replace) window.history.replaceState(window.history.state, '', url);
+      else window.history.pushState(window.history.state, '', url);
       setNav((current) => ({ screenId, key: current.key + 1 }));
       window.scrollTo(0, 0);
     },
-    [slug, firstScreenId],
+    [slug],
   );
 
   const onLinkClick = useCallback(

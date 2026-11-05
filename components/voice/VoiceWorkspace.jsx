@@ -17,6 +17,7 @@ import { RuleSettingsForm } from '../directions/RuleSettingsForm';
 import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { VoiceDirectories } from './VoiceDirectories';
+import VoiceToday from './VoiceToday';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
@@ -436,6 +437,9 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
   const { t, localized } = useI18n();
   const [appeals, setAppeals] = useState(null);
   const [denied, setDenied] = useState(false);
+  const [topicFilter, setTopicFilter] = useState('');
+  const [districtFilter, setDistrictFilter] = useState('');
+  const [search, setSearch] = useState('');
   const isStaff = STAFF_ROLES.includes(roleId);
 
   const load = useCallback(async () => {
@@ -461,6 +465,16 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
     }),
     [overview.topics, overview.districts, localized],
   );
+
+  const shownAppeals = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return (appeals ?? []).filter(
+      (appeal) =>
+        (!topicFilter || appeal.topic_id === topicFilter) &&
+        (!districtFilter || appeal.district_id === districtFilter) &&
+        (!needle || `${appeal.address ?? ''} ${appeal.body ?? ''}`.toLowerCase().includes(needle)),
+    );
+  }, [appeals, topicFilter, districtFilter, search]);
 
   async function afterChange() {
     await Promise.all([load(), refresh()]);
@@ -500,26 +514,67 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
         ) : appeals.length === 0 ? (
           <p className="mt-2 text-[14px] text-city-muted">{t('appeals.none')}</p>
         ) : (
-          <ul className="mt-2">
-            {appeals.map((appeal) => (
-              <li key={appeal.id} className="border-t border-city-border py-2.5 first:border-t-0">
-                <div className="text-[14px] font-medium text-city-text">
-                  {names.topic.get(appeal.topic_id) ?? '—'}
-                </div>
-                <div className="text-[12px] text-city-muted">
-                  {formatDateTime(appeal.created_at)} · {t(`source.${appeal.source}`)} ·{' '}
-                  {names.district.get(appeal.district_id) ?? t('appeals.noDistrict')}
-                  {appeal.problem_id ? ` · ${t('appeals.inProblem')}` : ''}
-                </div>
-                {appeal.address && (
-                  <div className="mt-0.5 text-[13px] text-city-text">{appeal.address}</div>
-                )}
-                {appeal.body && (
-                  <div className="mt-0.5 text-[13px] text-city-muted">{appeal.body}</div>
-                )}
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              <input
+                type="search"
+                aria-label={t('appeals.search')}
+                placeholder={t('appeals.search')}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                className="min-h-11 rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text"
+              />
+              <select
+                aria-label={t('appeal.topic')}
+                value={topicFilter}
+                onChange={(event) => setTopicFilter(event.target.value)}
+                className="min-h-11 rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text"
+              >
+                <option value="">{t('appeals.allTopics')}</option>
+                {overview.topics.map((topic) => (
+                  <option key={topic.id} value={topic.id}>
+                    {localized(topic, 'name')}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label={t('voice.districts')}
+                value={districtFilter}
+                onChange={(event) => setDistrictFilter(event.target.value)}
+                className="min-h-11 rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text"
+              >
+                <option value="">{t('appeals.allDistricts')}</option>
+                {overview.districts.map((district) => (
+                  <option key={district.id} value={district.id}>
+                    {localized(district, 'name')}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="mt-2 text-[12px] text-city-muted">
+              {t('appeals.shown', { n: shownAppeals.length, total: appeals.length })}
+            </p>
+            <ul className="mt-2">
+              {shownAppeals.map((appeal) => (
+                <li key={appeal.id} className="border-t border-city-border py-2.5 first:border-t-0">
+                  <div className="text-[14px] font-medium text-city-text">
+                    {names.topic.get(appeal.topic_id) ?? '—'}
+                  </div>
+                  <div className="text-[12px] text-city-muted">
+                    {formatDateTime(appeal.created_at)} · {t(`source.${appeal.source}`)} ·{' '}
+                    {names.district.get(appeal.district_id) ?? t('appeals.noDistrict')}
+                    {appeal.problem_id ? ` · ${t('appeals.inProblem')}` : ''}
+                  </div>
+                  {appeal.address && (
+                    <div className="mt-0.5 text-[13px] text-city-text">{appeal.address}</div>
+                  )}
+                  {appeal.body && (
+                    <div className="mt-0.5 text-[13px] text-city-muted">{appeal.body}</div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </section>
     </div>
@@ -767,6 +822,9 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
   const props = { direction, overview, roleId, refresh };
   return (
     <>
+      <KeepAlive active={screenId === 'today'}>
+        <VoiceToday overview={overview} days={days} />
+      </KeepAlive>
       <KeepAlive active={screenId === 'map'}>
         <MapScreen {...props} />
       </KeepAlive>
