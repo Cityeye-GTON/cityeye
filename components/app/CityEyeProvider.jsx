@@ -36,7 +36,7 @@ function canAccessContractor(user) {
 function resolveAuthTargetHref(target, user) {
   if (target === 'gov' && canAccessGov(user)) return '/gov';
   if (target === 'business' && canAccessContractor(user)) return '/contractor';
-  return '/map';
+  return '/';
 }
 
 export function CityEyeProvider({ children }) {

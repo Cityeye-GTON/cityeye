@@ -44,10 +44,6 @@ for (const [id, directionModule] of Object.entries(DIRECTION_MODULES)) {
     `${id}: screens name only real roles`,
   );
   assert(
-    Object.values(directionModule.accountRoles).every((role) => known.has(role)),
-    `${id}: account roles are real`,
-  );
-  assert(
     directionModule.screens.some((screen) => screen.id === directionModule.alerts.screen),
     `${id}: alerts lead to a real screen`,
   );

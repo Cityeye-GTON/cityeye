@@ -15,12 +15,12 @@ export async function POST(request, { params }) {
   const limit = await enforceRateLimit(request, { bucket: 'voice-import', max: 10, windowSec: 60 });
   if (!limit.allowed) return rateLimitResponse(limit);
 
-  const actor = await resolveVoiceActor(request);
+  const { slug } = await params;
+  const actor = await resolveVoiceActor(request, { slug });
   if (!VOICE_STAFF_ROLES.includes(actor.role)) {
     return NextResponse.json({ error: 'Импорт доступен только сотрудникам' }, { status: 403 });
   }
 
-  const { slug } = await params;
   const body = await request.json().catch(() => ({}));
   const rows = Array.isArray(body?.appeals) ? body.appeals : [];
   if (rows.length === 0 || rows.length > MAX_ROWS) {

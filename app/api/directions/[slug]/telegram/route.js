@@ -15,11 +15,11 @@ function isConfigured() {
 
 /** How many chats are connected. Never returns the chat ids themselves. */
 export async function GET(request, { params }) {
-  const actor = await resolveWasteActor(request);
+  const { slug } = await params;
+  const actor = await resolveWasteActor(request, { slug });
   if (!STAFF_ROLES.includes(actor.role)) return NextResponse.json(FORBIDDEN, { status: 403 });
   if (!isConfigured()) return NextResponse.json({ configured: false });
 
-  const { slug } = await params;
   const supabase = createServiceSupabaseClient();
   const { data: direction, error } = await supabase
     .from('directions')
@@ -60,13 +60,13 @@ export async function POST(request, { params }) {
   });
   if (!limit.allowed) return rateLimitResponse(limit);
 
-  const actor = await resolveWasteActor(request);
+  const { slug } = await params;
+  const actor = await resolveWasteActor(request, { slug });
   if (!STAFF_ROLES.includes(actor.role)) return NextResponse.json(FORBIDDEN, { status: 403 });
   if (!isConfigured()) {
     return NextResponse.json({ error: 'Telegram-бот не подключён' }, { status: 503 });
   }
 
-  const { slug } = await params;
   const body = await request.json().catch(() => ({}));
   const { data, error } = await createServiceSupabaseClient().rpc('telegram_create_invite', {
     p_direction_slug: slug,

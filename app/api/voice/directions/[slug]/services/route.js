@@ -16,7 +16,7 @@ export async function POST(request, { params }) {
   if (!limit.allowed) return rateLimitResponse(limit);
 
   const { slug } = await params;
-  const actor = await resolveVoiceActor(request);
+  const actor = await resolveVoiceActor(request, { slug });
   const body = await request.json().catch(() => ({}));
 
   return respondToRule(

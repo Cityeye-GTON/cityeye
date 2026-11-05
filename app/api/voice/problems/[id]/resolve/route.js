@@ -16,7 +16,15 @@ export async function POST(request, { params }) {
   });
   if (!limit.allowed) return rateLimitResponse(limit);
 
-  const actor = await resolveVoiceActor(request);
+  const { id } = await params;
+  const supabase = createServiceSupabaseClient();
+  const { data: problem } = await supabase
+    .from('voice_problems')
+    .select('direction_id')
+    .eq('id', id)
+    .maybeSingle();
+
+  const actor = await resolveVoiceActor(request, { directionId: problem?.direction_id });
   if (!['service', 'akimat'].includes(actor.role)) {
     return NextResponse.json(
       { error: 'Закрыть проблему может служба или акимат' },
@@ -24,11 +32,10 @@ export async function POST(request, { params }) {
     );
   }
 
-  const { id } = await params;
   const body = await request.json().catch(() => ({}));
 
   // The note is shown publicly, so it goes through the same scrubbing.
-  const result = await createServiceSupabaseClient().rpc('voice_resolve_problem', {
+  const result = await supabase.rpc('voice_resolve_problem', {
     p_problem_id: id,
     p_note: typeof body?.note === 'string' ? scrubPersonalData(body.note) : null,
     p_actor_role: actor.role,

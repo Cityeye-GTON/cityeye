@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ArrowRight, MapPin, MessagesSquare, Trash2, Layers } from 'lucide-react';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { useCityEye } from '../app/CityEyeProvider';
 import { LanguageSwitch } from '../ui/LanguageSwitch';
 import { useDirections } from './useDirections';
 
@@ -44,6 +45,8 @@ function DirectionCard({ direction }) {
 export default function DirectionPicker() {
   const { items, loading, error, retry } = useDirections();
   const { t } = useI18n();
+  const { user, logout } = useCityEye();
+  const signedIn = Boolean(user && !user.demo);
 
   return (
     <main className="flex min-h-screen flex-col items-center bg-city-bg px-5 py-12 sm:py-20">
@@ -96,6 +99,28 @@ export default function DirectionPicker() {
         >
           {t('picker.legacy')}
         </Link>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-city-muted">
+          {signedIn ? (
+            <>
+              <span className="break-all">{user.email}</span>
+              <button
+                type="button"
+                onClick={logout}
+                className="min-h-11 underline underline-offset-4 hover:text-city-text"
+              >
+                {t('picker.signOut')}
+              </button>
+            </>
+          ) : (
+            <Link
+              href="/auth/sign-in"
+              className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-city-text"
+            >
+              {t('picker.signIn')}
+            </Link>
+          )}
+        </div>
       </div>
     </main>
   );

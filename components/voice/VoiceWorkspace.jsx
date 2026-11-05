@@ -13,6 +13,7 @@ import {
 import { VoiceInput } from '../VoiceInput';
 import { MapPanel } from '../ui/MapPanel';
 import { RuleSettingsForm } from '../directions/RuleSettingsForm';
+import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { VoiceDirectories } from './VoiceDirectories';
 import { getDirectionModule } from '../../lib/directions/modules';
@@ -679,6 +680,7 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
         refresh={refresh}
       />
       <TelegramPanel direction={direction} purposes={telegramInvites} roleId={roleId} />
+      {roleId === 'akimat' && <MembersPanel direction={direction} />}
     </div>
   );
 }

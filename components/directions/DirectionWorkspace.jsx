@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import {
@@ -15,6 +15,7 @@ import {
   Settings,
 } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation';
+import { getMyDirectionRole } from '../../lib/client/api';
 import { DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
 import { useI18n } from '../../lib/i18n/useI18n';
 import {
@@ -78,6 +79,7 @@ function DirectionHeader({
   screen,
   roleId,
   demoRoleId,
+  showDemoRoles,
   overdue,
   onRoleChange,
 }) {
@@ -130,7 +132,7 @@ function DirectionHeader({
         </Link>
       )}
 
-      {DEMO_AUTH_ENABLED && (
+      {showDemoRoles && (
         <DemoRoleSelect value={demoRoleId} onChange={onRoleChange} roles={directionModule.roles} />
       )}
       <LanguageSwitch />
@@ -244,9 +246,28 @@ function DirectionBody({ direction, directions, screenId }) {
     setDemoRoleId(nextRoleId);
   }
 
-  const accountRole =
-    user && !user.demo ? (directionModule.accountRoles?.[user.role] ?? 'resident') : 'resident';
-  const roleId = DEMO_AUTH_ENABLED ? demoRoleId : accountRole;
+  // An account's role is its own in this direction; demo roles are for visitors only.
+  const signedIn = Boolean(user && !user.demo);
+  const [accountRole, setAccountRole] = useState(null);
+
+  useEffect(() => {
+    if (!signedIn) return undefined;
+    let cancelled = false;
+    getMyDirectionRole(direction.slug)
+      .then((role) => {
+        if (!cancelled) setAccountRole(role);
+      })
+      .catch(() => {
+        if (!cancelled) setAccountRole('resident');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn, direction.slug]);
+
+  const showDemoRoles = DEMO_AUTH_ENABLED && !signedIn;
+  const roleId = signedIn ? (accountRole ?? 'resident') : showDemoRoles ? demoRoleId : 'resident';
+  const roleLoading = signedIn && !accountRole;
   const allowed = canSeeScreen(screen, roleId);
 
   const overdue = useOverdueCount(direction.slug, canSeeAlerts(directionModule, roleId));
@@ -273,6 +294,7 @@ function DirectionBody({ direction, directions, screenId }) {
         screen={screen}
         roleId={roleId}
         demoRoleId={demoRoleId}
+        showDemoRoles={showDemoRoles}
         overdue={overdue}
         onRoleChange={changeRole}
       />
@@ -282,7 +304,10 @@ function DirectionBody({ direction, directions, screenId }) {
             <BackToDirections />
           </CenteredMessage>
         )}
-        {screen && !allowed && (
+        {roleLoading && screen && !allowed && (
+          <div className="flex-1 animate-pulse bg-city-surface2" aria-busy="true" />
+        )}
+        {screen && !allowed && !roleLoading && (
           <CenteredMessage title={t('direction.denied')} text={t('direction.deniedText')}>
             <Link
               href={`/d/${direction.slug}`}

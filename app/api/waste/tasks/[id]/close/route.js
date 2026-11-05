@@ -37,7 +37,14 @@ export async function POST(request, { params }) {
   if (!limit.allowed) return rateLimitResponse(limit);
 
   // Checked first so nobody can spend the paid photo check without a role.
-  const actor = await resolveWasteActor(request);
+  const { id } = await params;
+  const { data: task } = await createServiceSupabaseClient()
+    .from('waste_tasks')
+    .select('waste_sites!inner(direction_id)')
+    .eq('id', id)
+    .maybeSingle();
+
+  const actor = await resolveWasteActor(request, { directionId: task?.waste_sites?.direction_id });
   if (actor.role === 'resident') {
     return NextResponse.json(
       { error: 'Закрыть задание может перевозчик или сотрудник' },
@@ -48,7 +55,6 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: 'Сервер не настроен' }, { status: 503 });
   }
 
-  const { id } = await params;
   const body = await request.json().catch(() => ({}));
   const { check, note } = await runPhotoCheck(body?.composite);
 

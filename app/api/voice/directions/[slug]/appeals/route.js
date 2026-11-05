@@ -15,12 +15,12 @@ const FORBIDDEN = { error: 'Обращения доступны только с�
 
 /** Staff only: this is the one place appeal text and addresses are shown. */
 export async function GET(request, { params }) {
-  const actor = await resolveVoiceActor(request);
+  const { slug } = await params;
+  const actor = await resolveVoiceActor(request, { slug });
   if (!VOICE_STAFF_ROLES.includes(actor.role)) {
     return NextResponse.json(FORBIDDEN, { status: 403 });
   }
 
-  const { slug } = await params;
   try {
     const items = await readVoiceAppeals(slug, { demoOnly: actor.viaDemo });
     if (!items) return NextResponse.json({ error: 'Направление не найдено' }, { status: 404 });
@@ -35,12 +35,12 @@ export async function POST(request, { params }) {
   const limit = await enforceRateLimit(request, { bucket: 'voice-appeal', max: 60, windowSec: 60 });
   if (!limit.allowed) return rateLimitResponse(limit);
 
-  const actor = await resolveVoiceActor(request);
+  const { slug } = await params;
+  const actor = await resolveVoiceActor(request, { slug });
   if (!VOICE_STAFF_ROLES.includes(actor.role)) {
     return NextResponse.json(FORBIDDEN, { status: 403 });
   }
 
-  const { slug } = await params;
   const body = await request.json().catch(() => ({}));
   const source = body?.source === 'voice' ? 'voice' : 'manual';
   const { created_at: _ignored, ...appeal } = body?.appeal ?? {};

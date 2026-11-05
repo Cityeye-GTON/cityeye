@@ -7,6 +7,7 @@ import { LocateFixed, MapPin } from 'lucide-react';
 import { MapPanel } from '../ui/MapPanel';
 import { PhotoPicker } from '../ui/PhotoPicker';
 import { RuleSettingsForm } from '../directions/RuleSettingsForm';
+import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
@@ -779,6 +780,7 @@ function SettingsScreen({ direction, data, roleId, refresh }) {
         onSaved={refresh}
       />
       <TelegramPanel direction={direction} purposes={telegramInvites} roleId={roleId} />
+      {roleId === 'akimat' && <MembersPanel direction={direction} />}
     </div>
   );
 }
