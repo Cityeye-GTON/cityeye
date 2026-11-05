@@ -3,6 +3,7 @@
 import { useI18n } from '../../lib/i18n/useI18n';
 import { describeGrowth } from '../../lib/voice/analytics';
 import { useDirectionNav } from '../directions/DirectionNav';
+import { TelegramLinkCard } from '../directions/TelegramLinkCard';
 import { TodayList, TodayRow, TodayTile } from '../directions/TodayParts';
 
 const TOP_PROBLEMS = 5;
@@ -29,6 +30,7 @@ export default function VoiceToday({ overview, days }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <h1 className="text-[24px] font-bold text-city-text">{t('today.title')}</h1>
+      <TelegramLinkCard />
 
       <div className="grid grid-cols-3 gap-3">
         <TodayTile

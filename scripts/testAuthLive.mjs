@@ -540,6 +540,22 @@ try {
     .eq('rule', 'problem_updated')
     .eq('entity_id', problem.id);
 
+  console.log('connecting telegram');
+  check(
+    (await call(null, 'GET', 'me/telegram')).status === 401,
+    'a visitor has no telegram status',
+  );
+  check((await call(null, 'POST', 'me/telegram')).status === 401, 'a visitor cannot make a link');
+  const tgStatus = await call(boss, 'GET', 'me/telegram');
+  check(tgStatus.json?.linked === false, 'a new account is not connected');
+  check(!JSON.stringify(tgStatus.json).includes('chat'), 'the status holds no chat id');
+  const tgLink = await call(boss, 'POST', 'me/telegram');
+  check(
+    tgLink.status === 200 && /start=link_[0-9a-f]{40}$/.test(tgLink.json.link),
+    'makes a link',
+    JSON.stringify(tgLink),
+  );
+
   console.log('changing and removing staff');
   check(
     (

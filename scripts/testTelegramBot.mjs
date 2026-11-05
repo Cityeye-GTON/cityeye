@@ -35,7 +35,7 @@ function setup({ failSubmit = false } = {}) {
     addWatcher: async (chatId, siteId) => state.watchers.push({ chatId, siteId }),
   };
   const send = (update) => handleTelegramUpdate(update, { tg, store, now: () => state.clock });
-  return { sent, state, send, last: () => sent.at(-1) };
+  return { sent, state, send, store, last: () => sent.at(-1) };
 }
 
 const msg = (fields) => ({ message: { chat: { id: CHAT, type: 'private' }, ...fields } });
@@ -57,6 +57,25 @@ assert(
 assert(parseSitePayload(`site_${SITE}`) === SITE, 'parses a site');
 assert(parseSitePayload('site_1; drop') === null, 'rejects junk');
 assert(`site_${SITE}`.length <= 64, 'fits the Telegram start limit');
+
+console.log('connecting an account');
+{
+  const b = setup();
+  const token = 'a'.repeat(40);
+  const linked = [];
+  b.store.linkAccount = async (value, chatId) => {
+    linked.push({ value, chatId });
+    return { linked: value === token };
+  };
+  await b.send(start(`link_${token}`));
+  assert(linked[0]?.value === token && linked[0]?.chatId === CHAT, 'passes the token and chat on');
+  assert(b.last().text.startsWith('Готово'), 'says it worked');
+  await b.send(start(`link_${'b'.repeat(40)}`));
+  assert(b.last().text.includes('недействительна'), 'says when the link is no good');
+  const before = linked.length;
+  await b.send(start('link_short'));
+  assert(linked.length === before, 'a malformed token never reaches the database');
+}
 
 console.log('language');
 {

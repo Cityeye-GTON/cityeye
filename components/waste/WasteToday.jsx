@@ -6,6 +6,7 @@ import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { useI18n } from '../../lib/i18n/useI18n';
 import { describeTaskDeadline, isStatusStale, sortTasksForWork } from '../../lib/waste/rules';
 import { useDirectionNav } from '../directions/DirectionNav';
+import { TelegramLinkCard } from '../directions/TelegramLinkCard';
 import { TodayList, TodayRow, TodayTile } from '../directions/TodayParts';
 
 const SUMMARY_DAYS = 30;
@@ -37,6 +38,7 @@ export default function WasteToday({ direction, data }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <h1 className="text-[24px] font-bold text-city-text">{t('today.title')}</h1>
+      <TelegramLinkCard />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <TodayTile

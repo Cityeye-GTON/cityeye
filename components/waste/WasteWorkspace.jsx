@@ -9,6 +9,7 @@ import { PhotoPicker } from '../ui/PhotoPicker';
 import { useDirectionNav } from '../directions/DirectionNav';
 import { KeepAlive } from '../directions/KeepAlive';
 import { RuleSettingsForm } from '../directions/RuleSettingsForm';
+import { TelegramLinkCard } from '../directions/TelegramLinkCard';
 import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { getDirectionModule } from '../../lib/directions/modules';
@@ -943,6 +944,7 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
       <h1 className="text-[24px] font-bold text-city-text">{t('tasks.title')}</h1>
+      {roleId === 'carrier' && <TelegramLinkCard />}
       <input
         type="search"
         value={query}
