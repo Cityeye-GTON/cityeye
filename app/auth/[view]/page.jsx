@@ -5,10 +5,10 @@ function PageFallback() {
   return <div className="min-h-screen bg-[#e8eeea]" />;
 }
 
-export default function AuthViewPage({ params }) {
+export default function AuthViewPage() {
   return (
     <Suspense fallback={<PageFallback />}>
-      <AuthRouteClient view={params.view} />
+      <AuthRouteClient />
     </Suspense>
   );
 }

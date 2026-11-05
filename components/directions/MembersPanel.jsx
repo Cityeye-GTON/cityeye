@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import {
+  createDirectionInvite,
   getDirectionMembers,
   removeDirectionMember,
+  revokeDirectionInvite,
   setDirectionMember,
 } from '../../lib/client/api';
 import { getDirectionModule } from '../../lib/directions/modules';
@@ -36,19 +38,24 @@ function RoleSelect({ roles, value, label, disabled, onChange }) {
 
 /** Who works in this direction. Only the akimat, signed in to an account, can change it. */
 export function MembersPanel({ direction }) {
-  const { t, errorText } = useI18n();
+  const { t, localized, errorText } = useI18n();
   const { user } = useCityEye();
   const signedIn = Boolean(user && !user.demo);
   const roles = getDirectionModule(direction.module).roles.filter((role) => role.id !== 'resident');
 
   const [members, setMembers] = useState(null);
+  const [invites, setInvites] = useState([]);
+  const [created, setCreated] = useState(null);
+  const [copied, setCopied] = useState(false);
   const [email, setEmail] = useState('');
   const [newRole, setNewRole] = useState(roles[0].id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
-    setMembers(await getDirectionMembers(direction.slug));
+    const list = await getDirectionMembers(direction.slug);
+    setMembers(list.items);
+    setInvites(list.invites);
   }, [direction.slug]);
 
   useEffect(() => {
@@ -75,8 +82,18 @@ export function MembersPanel({ direction }) {
 
   async function add(event) {
     event.preventDefault();
-    const done = await run(() => setDirectionMember(direction.slug, email, newRole));
+    setCreated(null);
+    setCopied(false);
+    const done = await run(async () => {
+      const invite = await createDirectionInvite(direction.slug, email, newRole);
+      setCreated({ link: invite.link, email: email.trim().toLowerCase() });
+    });
     if (done) setEmail('');
+  }
+
+  async function copyLink() {
+    await navigator.clipboard?.writeText(created.link);
+    setCopied(true);
   }
 
   return (
@@ -149,9 +166,45 @@ export function MembersPanel({ direction }) {
               onChange={setNewRole}
             />
             <button type="submit" disabled={busy || !email.trim()} className={BUTTON}>
-              {t('common.add')}
+              {t('members.invite')}
             </button>
           </form>
+          {created && (
+            <div role="status" className="mt-3 rounded-lg bg-city-surface2 p-3 text-[13px]">
+              <p className="text-city-text">{t('members.linkReady', { email: created.email })}</p>
+              <a href={created.link} className="mt-1 block break-all text-gov-700 underline">
+                {created.link}
+              </a>
+              <button type="button" onClick={copyLink} className={`${BUTTON} mt-2`}>
+                {copied ? t('members.copied') : t('members.copy')}
+              </button>
+            </div>
+          )}
+          {invites.length > 0 && (
+            <div className="mt-3 border-t border-city-border pt-3">
+              <h3 className="text-[13px] font-semibold text-city-text">{t('members.pending')}</h3>
+              <ul className="mt-1 divide-y divide-city-border">
+                {invites.map((invite) => (
+                  <li key={invite.id} className="flex flex-wrap items-center gap-2 py-2">
+                    <span className="min-w-0 flex-1 basis-48 break-all text-[13px] text-city-text">
+                      {invite.email}
+                      <span className="block text-[12px] text-city-muted">
+                        {localized(roles.find((role) => role.id === invite.role)) ?? invite.role}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => run(() => revokeDirectionInvite(direction.slug, invite.id))}
+                      className={BUTTON}
+                    >
+                      {t('members.revoke')}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {error && (
             <p role="alert" className="mt-2 text-[13px] text-rose-700">
               {error}

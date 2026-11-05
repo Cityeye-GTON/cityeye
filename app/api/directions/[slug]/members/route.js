@@ -19,13 +19,23 @@ export async function GET(request, { params }) {
   const actor = await resolveDirectionActor(request, { slug });
   if (!canManage(actor)) return NextResponse.json(FORBIDDEN, { status: 403 });
 
-  const { data, error } = await createServiceSupabaseClient()
+  const supabase = createServiceSupabaseClient();
+  const { data, error } = await supabase
     .from('direction_members')
     .select('user_id,role,created_at,profiles!inner(email,name,full_name),directions!inner(slug)')
     .eq('directions.slug', slug)
     .order('created_at', { ascending: true });
-  if (error) {
-    console.error('[members] list failed:', error.message);
+  const invites = await supabase
+    .from('direction_invites')
+    .select('id,email,role,expires_at,directions!inner(slug)')
+    .eq('directions.slug', slug)
+    .is('used_at', null)
+    .is('revoked_at', null)
+    .gt('expires_at', new Date().toISOString())
+    .order('created_at', { ascending: true });
+
+  if (error || invites.error) {
+    console.error('[members] list failed:', error?.message ?? invites.error.message);
     return NextResponse.json({ error: 'Не удалось загрузить' }, { status: 500 });
   }
 
@@ -36,6 +46,12 @@ export async function GET(request, { params }) {
       email: row.profiles.email,
       name: row.profiles.full_name || row.profiles.name || null,
       is_self: row.user_id === actor.userId,
+    })),
+    invites: invites.data.map(({ id, email, role, expires_at }) => ({
+      id,
+      email,
+      role,
+      expires_at,
     })),
   });
 }

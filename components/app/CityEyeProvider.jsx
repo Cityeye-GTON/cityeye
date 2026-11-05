@@ -84,7 +84,7 @@ export function CityEyeProvider({ children }) {
     setAuthLoading(true);
 
     const syncSession = async (session) => {
-      const strictGovernment = pathname === '/gov' || pathname === '/auth/gov';
+      const strictGovernment = pathname === '/gov';
       await hydrateAuthenticatedUser(session?.user ?? null, { strictGovernment });
       if (active) setAuthLoading(false);
     };
@@ -128,7 +128,7 @@ export function CityEyeProvider({ children }) {
     setAuthError('');
     await supabase.auth.signOut().catch(() => {});
     setUser(null);
-    router.push('/map');
+    router.push('/');
   }, [router]);
 
   const loginDemo = useCallback(
