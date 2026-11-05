@@ -57,6 +57,7 @@ export default function VoiceToday({ overview, days }) {
             detail={[
               problem.districtName ?? t('voice.noDistrict'),
               problem.serviceName,
+              ...(problem.in_progress_at ? [t('problem.inProgress')] : []),
               t(problem.overdue ? 'voice.overdueOn' : 'voice.dueOn', {
                 date: formatDate(problem.due_at),
               }),

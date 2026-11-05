@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { LocateFixed, MapPin } from 'lucide-react';
+import { History, LocateFixed, MapPin } from 'lucide-react';
 import { MapPanel } from '../ui/MapPanel';
 import { PhotoPicker } from '../ui/PhotoPicker';
 import { useDirectionNav } from '../directions/DirectionNav';
@@ -13,12 +13,17 @@ import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { useCityEye } from '../app/CityEyeProvider';
 import {
+  assignWasteTask,
   closeWasteTask,
+  getDirectionCarriers,
+  getSiteHistory,
   importWasteSites,
   reviewWasteTask,
   submitSiteStatus,
 } from '../../lib/client/api';
+import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { buildPhotoComposite } from '../../lib/client/photoComposite';
 import { uploadPhoto } from '../../lib/client/photoUpload';
 import { downloadSiteStickers } from '../../lib/client/siteStickers';
@@ -94,6 +99,80 @@ function PhotoLink({ url, label }) {
       />
       <span className="mt-1 block text-[12px] text-city-muted">{label}</span>
     </a>
+  );
+}
+
+const REPORTER_ROLES = {
+  resident: 'Житель',
+  inspector: 'Инспектор',
+  carrier: 'Перевозчик',
+  akimat: 'Акимат',
+};
+
+function SiteHistory({ site, roleId }) {
+  const { t, localized } = useI18n();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex min-h-11 items-center gap-1.5 text-[13px] font-medium text-gov-700 underline underline-offset-2"
+      >
+        <History size={15} aria-hidden="true" />
+        {t('site.history')}
+      </button>
+      {open && <SiteHistoryList site={site} roleId={roleId} t={t} localized={localized} />}
+    </div>
+  );
+}
+
+function SiteHistoryList({ site, roleId, t, localized }) {
+  const fetcher = useCallback(() => getSiteHistory(site.id, roleId), [site.id, roleId]);
+  const { data, error, loading } = useCachedQuery(`site-history:${site.id}`, fetcher);
+  const roles = getDirectionModule('waste_sites').roles;
+
+  if (loading) {
+    return <div className="mt-1 h-16 animate-pulse rounded-lg bg-city-surface2" aria-busy="true" />;
+  }
+  if (error) return <ErrorText>{t('site.historyFailed')}</ErrorText>;
+  if (data.length === 0) {
+    return <p className="mt-1 text-[13px] text-city-muted">{t('site.historyEmpty')}</p>;
+  }
+
+  return (
+    <ul className="mt-1 divide-y divide-city-border">
+      {data.map((report) => {
+        const status = SITE_STATUSES[report.status];
+        const role = roles.find((item) => item.id === report.reporter_role);
+        return (
+          <li key={report.id} className="flex items-center gap-3 py-2 text-[13px]">
+            {report.photo_url && (
+              <a href={report.photo_url} target="_blank" rel="noreferrer" className="shrink-0">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={report.photo_url}
+                  alt=""
+                  loading="lazy"
+                  className="h-12 w-12 rounded-lg border border-city-border object-cover"
+                />
+              </a>
+            )}
+            <span className="min-w-0">
+              <span className="flex items-center gap-1.5 font-medium text-city-text">
+                {status && <StatusDot color={status.color} />}
+                {status ? localized(status) : report.status}
+              </span>
+              <span className="block text-[12px] text-city-muted">
+                {formatDateTime(report.created_at)} ·{' '}
+                {role ? localized(role) : (REPORTER_ROLES[report.reporter_role] ?? '—')}
+              </span>
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -328,6 +407,9 @@ function MapScreen({ direction, data, roleId, refresh, active, navKey }) {
               <div className="mt-3">
                 <PhotoLink url={selected.status_photo_url} label={t('waste.lastPhoto')} />
               </div>
+            )}
+            {CLOSING_ROLES.includes(roleId) && (
+              <SiteHistory key={`history-${selected.id}`} site={selected} roleId={roleId} />
             )}
             <SiteStatusForm key={selected.id} site={selected} roleId={roleId} onDone={refresh} />
           </>
@@ -668,8 +750,65 @@ function ReviewButtons({ task, roleId, onDone }) {
   );
 }
 
-function TaskCard({ direction, task, site, roleId, onDone }) {
+function TaskAssignee({ task, carriers, roleId, onDone }) {
+  const { t, errorText } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const current = carriers.find((item) => item.id === task.assignee_id);
+  const carrierName = (item) => item?.name ?? t('task.carrierNoName');
+
+  if (!STAFF_ROLES.includes(roleId) || task.status === 'done') {
+    if (!task.assignee_id) return null;
+    return (
+      <p className="mt-2 text-[13px] text-city-text">
+        {t('task.assignee', { name: carrierName(current) })}
+      </p>
+    );
+  }
+
+  async function assign(event) {
+    setBusy(true);
+    setError(null);
+    try {
+      await assignWasteTask(task.id, event.target.value || null, roleId);
+      await onDone();
+    } catch (assignError) {
+      setError(errorText(assignError, 'task.assignFailed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-2 sm:max-w-[420px]">
+      <label className="block text-[13px] text-city-muted">
+        {t('task.assigneeLabel')}
+        <select
+          value={task.assignee_id ?? ''}
+          disabled={busy}
+          onChange={assign}
+          className="mt-1 min-h-11 w-full rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text disabled:opacity-50"
+        >
+          <option value="">{t('task.noAssignee')}</option>
+          {carriers.map((item) => (
+            <option key={item.id} value={item.id}>
+              {carrierName(item)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {carriers.length === 0 && (
+        <p className="mt-1 text-[12px] text-city-muted">{t('task.noCarriers')}</p>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
+
+function TaskCard({ direction, task, site, carriers, myId, roleId, onDone }) {
   const { onLinkClick } = useDirectionNav();
+  const takenByOther =
+    roleId === 'carrier' && myId && task.assignee_id && task.assignee_id !== myId;
   const { lang, t } = useI18n();
   const deadline = describeTaskDeadline(task, undefined, lang);
 
@@ -737,7 +876,9 @@ function TaskCard({ direction, task, site, roleId, onDone }) {
         </div>
       )}
 
-      {task.status === 'open' && CLOSING_ROLES.includes(roleId) && (
+      <TaskAssignee task={task} carriers={carriers} roleId={roleId} onDone={onDone} />
+
+      {task.status === 'open' && CLOSING_ROLES.includes(roleId) && !takenByOther && (
         <CloseTaskForm task={task} roleId={roleId} onDone={onDone} />
       )}
       {task.status === 'needs_review' && STAFF_ROLES.includes(roleId) && (
@@ -748,6 +889,19 @@ function TaskCard({ direction, task, site, roleId, onDone }) {
 }
 
 const TASK_FILTERS = [
+  {
+    id: 'mine',
+    labelKey: 'tasks.mine',
+    roles: ['carrier'],
+    match: (task, myId) =>
+      task.status !== 'done' && (!task.assignee_id || task.assignee_id === myId),
+  },
+  {
+    id: 'unassigned',
+    labelKey: 'tasks.unassigned',
+    roles: STAFF_ROLES,
+    match: (task) => task.status !== 'done' && !task.assignee_id,
+  },
   { id: 'active', labelKey: 'tasks.active', match: (task) => task.status !== 'done' },
   {
     id: 'overdue',
@@ -760,7 +914,15 @@ const TASK_FILTERS = [
 
 function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
   const { t } = useI18n();
-  const [filterId, setFilterId] = useState('active');
+  const { user } = useCityEye();
+  const myId = user && !user.demo ? user.id : null;
+  const [filterId, setFilterId] = useState(roleId === 'carrier' ? 'mine' : 'active');
+  const filters = TASK_FILTERS.filter((item) => !item.roles || item.roles.includes(roleId));
+  const carriersFetcher = useCallback(
+    () => getDirectionCarriers(direction.slug, roleId),
+    [direction.slug, roleId],
+  );
+  const carriers = useCachedQuery(`carriers:${direction.slug}`, carriersFetcher).data ?? [];
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -774,8 +936,8 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
 
   const sitesById = useMemo(() => new Map(data.sites.map((site) => [site.id, site])), [data.sites]);
   const filter = TASK_FILTERS.find((item) => item.id === filterId);
-  const tasks = sortTasksForWork(data.tasks.filter(filter.match)).filter((task) =>
-    matchesSiteSearch(sitesById.get(task.site_id), query),
+  const tasks = sortTasksForWork(data.tasks.filter((task) => filter.match(task, myId))).filter(
+    (task) => matchesSiteSearch(sitesById.get(task.site_id), query),
   );
 
   return (
@@ -794,7 +956,7 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
         role="group"
         aria-label={t('tasks.filter')}
       >
-        {TASK_FILTERS.map((item) => (
+        {filters.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -806,7 +968,7 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
                 : 'border border-city-border bg-white text-city-muted hover:text-city-text'
             }`}
           >
-            {t(item.labelKey)} ({data.tasks.filter(item.match).length})
+            {t(item.labelKey)} ({data.tasks.filter((task) => item.match(task, myId)).length})
           </button>
         ))}
       </div>
@@ -817,6 +979,8 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
           <TaskCard
             key={task.id}
             direction={direction}
+            carriers={carriers}
+            myId={myId}
             task={task}
             site={sitesById.get(task.site_id)}
             roleId={roleId}

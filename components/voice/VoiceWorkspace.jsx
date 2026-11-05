@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import {
+  addVoiceProblemUpdate,
   createVoiceAppeal,
+  getProblemAppeals,
   getVoiceAppeals,
   getVoiceOverview,
   importVoiceAppeals,
@@ -80,6 +82,11 @@ function ProblemStatus({ problem }) {
     >
       {overdue && <AlertTriangle size={14} aria-hidden="true" />}
       {t(overdue ? 'voice.overdueOn' : 'voice.dueOn', { date: formatDate(problem.due_at) })}
+      {problem.in_progress_at && (
+        <span className="ml-1 rounded-full bg-gov-50 px-2 py-0.5 text-[12px] font-medium text-gov-700">
+          {t('problem.inProgress')}
+        </span>
+      )}
     </span>
   );
 }
@@ -102,6 +109,20 @@ function ResolveForm({ problem, roleId, onDone }) {
     }
   }
 
+  async function addUpdate() {
+    setBusy(true);
+    setError(null);
+    try {
+      await addVoiceProblemUpdate(problem.id, note, roleId);
+      setNote('');
+      await onDone();
+    } catch (updateError) {
+      setError(errorText(updateError, 'problem.updateFailed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="mt-3">
       <label className="block text-[13px] text-city-muted">
@@ -113,15 +134,90 @@ function ResolveForm({ problem, roleId, onDone }) {
           className="mt-1 w-full rounded-lg border border-city-border p-2 text-[13px] text-city-text"
         />
       </label>
+      <div className="mt-1 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy || (Boolean(problem.in_progress_at) && !note.trim())}
+          onClick={addUpdate}
+          className="min-h-12 rounded-lg border border-city-border bg-white px-4 py-2 text-[14px] font-semibold text-city-text disabled:opacity-50"
+        >
+          {problem.in_progress_at ? t('problem.addComment') : t('problem.take')}
+        </button>
+        <button
+          type="button"
+          disabled={busy || !note.trim()}
+          onClick={resolve}
+          className="min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
+        >
+          {t('resolve.close')}
+        </button>
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </div>
+  );
+}
+
+function ProblemUpdates({ problem }) {
+  const { t } = useI18n();
+  if (!problem.updates?.length) return null;
+  return (
+    <ul className="mt-2 border-l-2 border-city-border pl-3">
+      {problem.updates.map((update) => (
+        <li key={update.id} className="py-1 text-[13px]">
+          <span className="block text-[12px] text-city-muted">
+            {formatDateTime(update.created_at)}
+            {update.started ? ` · ${t('problem.taken')}` : ''}
+          </span>
+          {update.note && <span className="block text-city-text">{update.note}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ProblemAppeals({ problem, roleId }) {
+  const { t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState({ items: null, failed: false });
+
+  async function toggle() {
+    const next = !open;
+    setOpen(next);
+    if (!next) return;
+    try {
+      setState({ items: await getProblemAppeals(problem.id, roleId), failed: false });
+    } catch {
+      setState({ items: null, failed: true });
+    }
+  }
+
+  return (
+    <div className="mt-2">
       <button
         type="button"
-        disabled={busy || !note.trim()}
-        onClick={resolve}
-        className="mt-1 min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
+        aria-expanded={open}
+        onClick={toggle}
+        className="inline-flex min-h-11 items-center text-[13px] font-medium text-gov-700 underline underline-offset-2"
       >
-        {t('resolve.close')}
+        {t('problem.showAppeals', { n: problem.appeal_count })}
       </button>
-      <ErrorText>{error}</ErrorText>
+      {open && state.failed && <ErrorText>{t('problem.appealsFailed')}</ErrorText>}
+      {open && !state.items && !state.failed && (
+        <div className="mt-1 h-16 animate-pulse rounded-lg bg-city-surface2" aria-busy="true" />
+      )}
+      {open && state.items && (
+        <ul className="mt-1 divide-y divide-city-border">
+          {state.items.map((appeal) => (
+            <li key={appeal.id} className="py-2 text-[13px]">
+              <span className="block text-[12px] text-city-muted">
+                {formatDateTime(appeal.created_at)} · {t(`source.${appeal.source}`)}
+              </span>
+              {appeal.address && <span className="block text-city-text">{appeal.address}</span>}
+              {appeal.body && <span className="block text-city-muted">{appeal.body}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -146,6 +242,8 @@ function ProblemCard({ problem, roleId, onDone }) {
           {problem.resolution_note}
         </p>
       )}
+      <ProblemUpdates problem={problem} />
+      {STAFF_ROLES.includes(roleId) && <ProblemAppeals problem={problem} roleId={roleId} />}
       {problem.status === 'open' && RESOLVING_ROLES.includes(roleId) && (
         <ResolveForm problem={problem} roleId={roleId} onDone={onDone} />
       )}

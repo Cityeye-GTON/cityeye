@@ -40,7 +40,7 @@ export async function POST(request, { params }) {
   const { id } = await params;
   const { data: task } = await createServiceSupabaseClient()
     .from('waste_tasks')
-    .select('waste_sites!inner(direction_id)')
+    .select('assignee_id,waste_sites!inner(direction_id)')
     .eq('id', id)
     .maybeSingle();
 
@@ -48,6 +48,18 @@ export async function POST(request, { params }) {
   if (actor.role === 'resident') {
     return NextResponse.json(
       { error: 'Закрыть задание может перевозчик или сотрудник' },
+      { status: 403 },
+    );
+  }
+  // A task given to one carrier can't be closed by another. Staff can always close it.
+  if (
+    actor.role === 'carrier' &&
+    !actor.viaDemo &&
+    task?.assignee_id &&
+    task.assignee_id !== actor.userId
+  ) {
+    return NextResponse.json(
+      { error: 'Это задание назначено другому перевозчику' },
       { status: 403 },
     );
   }

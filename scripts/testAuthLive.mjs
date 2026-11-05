@@ -352,6 +352,194 @@ try {
   check((await role(afterReset, VOICE)) === 'operator', 'the role is unchanged');
   check((await accept(resetToken, { password: newPassword() })).status === 410, 'link works once');
 
+  console.log('task assignee');
+  const { data: wasteDirection } = await admin
+    .from('directions')
+    .select('id')
+    .eq('slug', WASTE)
+    .single();
+  const { data: openTask } = await admin
+    .from('waste_tasks')
+    .select('id,assignee_id,assigned_at,waste_sites!inner(direction_id)')
+    .eq('waste_sites.direction_id', wasteDirection.id)
+    .neq('status', 'done')
+    .limit(1)
+    .single();
+  const inspectorEmail = mail('inspector');
+  const carrierEmail = mail('carrier');
+  const otherCarrierEmail = mail('other');
+  const staffPassword = newPassword();
+  for (const [email, staffRole] of [
+    [inspectorEmail, 'inspector'],
+    [carrierEmail, 'carrier'],
+    [otherCarrierEmail, 'carrier'],
+  ]) {
+    // Directly, not by invitation: those are limited per minute and are tested above.
+    const { data: created, error: createError } = await admin.auth.admin.createUser({
+      email,
+      password: staffPassword,
+      email_confirm: true,
+    });
+    if (createError) throw new Error(createError.message);
+    await admin
+      .from('profiles')
+      .insert({ id: created.user.id, email, name: staffRole, role: 'citizen', status: 'active' });
+    const { error: memberError } = await admin.rpc('direction_set_member', {
+      p_direction_slug: WASTE,
+      p_email: email,
+      p_role: staffRole,
+      p_actor_role: 'akimat',
+      p_actor_user_id: null,
+      p_via_demo: false,
+    });
+    if (memberError) throw new Error(memberError.message);
+  }
+  const inspector = await signIn(inspectorEmail, staffPassword);
+  const carrier = await signIn(carrierEmail, staffPassword);
+  const otherCarrier = await signIn(otherCarrierEmail, staffPassword);
+  const { data: carrierProfile } = await admin
+    .from('profiles')
+    .select('id')
+    .eq('email', carrierEmail)
+    .single();
+  const assignPath = `waste/tasks/${openTask.id}/assign`;
+
+  check(
+    (await call(null, 'POST', assignPath, { assignee_id: carrierProfile.id })).status === 403,
+    'a visitor cannot assign',
+  );
+  check(
+    (await call(carrier, 'POST', assignPath, { assignee_id: carrierProfile.id })).status === 403,
+    'a carrier cannot assign',
+  );
+  check(
+    (await call(inspector, 'POST', assignPath, { assignee_id: me.user.id })).status === 400,
+    'only a carrier can be the assignee',
+  );
+  const carriersList = await call(inspector, 'GET', `directions/${WASTE}/carriers`);
+  check(
+    carriersList.json?.items?.some((item) => item.id === carrierProfile.id),
+    'inspector sees carriers',
+  );
+  check(!JSON.stringify(carriersList.json).includes('@'), 'the list holds no emails');
+  check(
+    (await call(null, 'GET', `directions/${WASTE}/carriers`)).status === 403,
+    'a visitor cannot list carriers',
+  );
+  check(
+    (await call(inspector, 'POST', assignPath, { assignee_id: carrierProfile.id })).status === 200,
+    'inspector assigns',
+  );
+  const closePath = `waste/tasks/${openTask.id}/close`;
+  check(
+    (await call(otherCarrier, 'POST', closePath, {})).status === 403,
+    'another carrier cannot close it',
+  );
+  check((await call(carrier, 'POST', closePath, {})).status !== 403, 'the assignee is not refused');
+  check(
+    (await call(inspector, 'POST', assignPath, { assignee_id: null })).status === 200,
+    'inspector takes it off',
+  );
+  await admin
+    .from('waste_tasks')
+    .update({ assignee_id: openTask.assignee_id, assigned_at: openTask.assigned_at })
+    .eq('id', openTask.id);
+  await admin
+    .from('automation_log')
+    .delete()
+    .eq('rule', 'task_assigned')
+    .eq('entity_id', openTask.id);
+
+  console.log('site history');
+  const { data: someSite } = await admin
+    .from('waste_sites')
+    .select('id')
+    .eq('direction_id', wasteDirection.id)
+    .limit(1)
+    .single();
+  const history = await call(inspector, 'GET', `waste/sites/${someSite.id}/history`);
+  check(history.status === 200 && Array.isArray(history.json.items), 'inspector reads it');
+  check(
+    (await call(null, 'GET', `waste/sites/${someSite.id}/history`)).status === 403,
+    'a visitor cannot',
+  );
+  check(
+    (await call(boss, 'GET', `waste/sites/${someSite.id}/history`)).status === 403,
+    'nor someone from another direction',
+  );
+
+  console.log('problem updates');
+  const { data: voiceDirection } = await admin
+    .from('directions')
+    .select('id')
+    .eq('slug', VOICE)
+    .single();
+  const { data: problem } = await admin
+    .from('voice_problems')
+    .select('id,in_progress_at')
+    .eq('direction_id', voiceDirection.id)
+    .eq('status', 'open')
+    .limit(1)
+    .single();
+  const updatesPath = `voice/problems/${problem.id}/updates`;
+  const before = await admin
+    .from('voice_problem_updates')
+    .select('id')
+    .eq('problem_id', problem.id);
+  check(
+    (await call(null, 'POST', updatesPath, { note: 'x' })).status === 403,
+    'a visitor cannot comment',
+  );
+  check(
+    (await call(afterReset, 'POST', updatesPath, { note: 'x' })).status === 403,
+    'an operator cannot comment',
+  );
+  check(
+    (await call(boss, 'GET', `voice/problems/${problem.id}/appeals`)).status === 200,
+    'staff read its appeals',
+  );
+  check(
+    (await call(null, 'GET', `voice/problems/${problem.id}/appeals`)).status === 403,
+    'a visitor cannot read its appeals',
+  );
+  const posted = await call(boss, 'POST', updatesPath, { note: 'Звоните +77011234567' });
+  check(posted.status === 200, 'akimat can post', JSON.stringify(posted));
+  const after = await admin
+    .from('voice_problem_updates')
+    .select('id,note')
+    .eq('problem_id', problem.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .single();
+  check(!after.data.note.includes('77011234567'), 'phone numbers are scrubbed');
+  const { data: refreshed } = await admin
+    .from('voice_problems')
+    .select('in_progress_at')
+    .eq('id', problem.id)
+    .single();
+  check(Boolean(refreshed.in_progress_at), 'the problem is in progress');
+  check(
+    (await call(boss, 'POST', updatesPath, { note: '' })).status === 400,
+    'a comment needs text once in progress',
+  );
+  const keep = (before.data ?? []).map((row) => row.id);
+  const { data: all } = await admin
+    .from('voice_problem_updates')
+    .select('id')
+    .eq('problem_id', problem.id);
+  for (const { id } of all) {
+    if (!keep.includes(id)) await admin.from('voice_problem_updates').delete().eq('id', id);
+  }
+  await admin
+    .from('voice_problems')
+    .update({ in_progress_at: problem.in_progress_at })
+    .eq('id', problem.id);
+  await admin
+    .from('automation_log')
+    .delete()
+    .eq('rule', 'problem_updated')
+    .eq('entity_id', problem.id);
+
   console.log('changing and removing staff');
   check(
     (

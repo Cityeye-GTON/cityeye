@@ -31,6 +31,7 @@ export default function WasteToday({ direction, data }) {
   const nextTasks = sortTasksForWork(active).slice(0, TOP_TASKS);
   const repeating = (summary?.sites ?? []).filter((row) => row.overflows > 0).slice(0, TOP_SITES);
 
+  const unassigned = active.filter((task) => !task.assignee_id);
   const openTasks = (filter) => goTo('tasks', { search: `?filter=${filter}` });
 
   return (
@@ -54,6 +55,11 @@ export default function WasteToday({ direction, data }) {
           label={t('today.active')}
           value={active.length}
           onClick={() => openTasks('active')}
+        />
+        <TodayTile
+          label={t('today.unassigned')}
+          value={unassigned.length}
+          onClick={() => openTasks('unassigned')}
         />
         <TodayTile
           label={t('today.stale')}
