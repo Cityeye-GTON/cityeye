@@ -2,7 +2,9 @@
 /** Unit tests for lib/waste. Run: node scripts/testWasteRules.mjs */
 import {
   describeSiteStatus,
+  buildDayRouteUrl,
   buildRouteUrl,
+  orderRoute,
   describeTaskDeadline,
   siteLegendKey,
   findNearestSite,
@@ -53,6 +55,28 @@ assert(
 assert(
   buildRouteUrl({ lat: 43.1, lng: 77.2 }).includes('rtext=~43.1,77.2'),
   'route leads to the site',
+);
+const stops = [
+  { id: 'a', lat: 43.0, lng: 77.0 },
+  { id: 'far', lat: 43.5, lng: 77.5 },
+  { id: 'near', lat: 43.01, lng: 77.01 },
+  { id: 'nowhere', lat: null, lng: null },
+];
+assert(
+  orderRoute(stops)
+    .map((site) => site.id)
+    .join() === 'a,near,far',
+  'route starts with the first and goes to the nearest next, skipping sites without a place',
+);
+assert(orderRoute([]).length === 0, 'no sites, no route');
+assert(
+  orderRoute(Array.from({ length: 15 }, (_, i) => ({ lat: 43 + i / 100, lng: 77 }))).length === 10,
+  'a day route stops at ten sites',
+);
+assert(
+  buildDayRouteUrl(orderRoute(stops)) ===
+    'https://yandex.ru/maps/?rtext=~43,77~43.01,77.01~43.5,77.5&rtt=auto',
+  'route link lists the stops in order from the current place',
 );
 assert(siteLegendKey({}, {}, NOW) === 'stale', 'no status goes under no fresh data');
 assert(

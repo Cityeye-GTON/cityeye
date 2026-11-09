@@ -30,7 +30,9 @@ import { uploadPhoto } from '../../lib/client/photoUpload';
 import { downloadSiteStickers } from '../../lib/client/siteStickers';
 import { parseCsv, rowsToSites } from '../../lib/waste/importRows';
 import {
+  buildDayRouteUrl,
   buildRouteUrl,
+  orderRoute,
   describeSiteStatus,
   describeTaskDeadline,
   findNearestSite,
@@ -713,12 +715,13 @@ function ReviewButtons({ task, roleId, onDone }) {
   const { t, errorText } = useI18n();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [reason, setReason] = useState('');
 
   async function decide(approve) {
     setBusy(true);
     setError(null);
     try {
-      await reviewWasteTask(task.id, { approve }, roleId);
+      await reviewWasteTask(task.id, { approve, note: approve ? null : reason.trim() }, roleId);
       await onDone();
     } catch (reviewError) {
       setError(errorText(reviewError, 'task.reviewFailed'));
@@ -728,6 +731,15 @@ function ReviewButtons({ task, roleId, onDone }) {
 
   return (
     <div className="mt-3">
+      <label className="mb-2 block text-[13px] text-city-muted">
+        {t('task.returnReason')}
+        <input
+          value={reason}
+          maxLength={500}
+          onChange={(event) => setReason(event.target.value)}
+          className="mt-1 min-h-11 w-full rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text"
+        />
+      </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <button
           type="button"
@@ -739,7 +751,7 @@ function ReviewButtons({ task, roleId, onDone }) {
         </button>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || !reason.trim()}
           onClick={() => decide(false)}
           className="min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] font-semibold text-city-text disabled:opacity-50"
         >
@@ -806,7 +818,7 @@ function TaskAssignee({ task, carriers, roleId, onDone }) {
   );
 }
 
-function TaskCard({ direction, task, site, carriers, myId, roleId, onDone }) {
+function TaskCard({ direction, task, site, carriers, myId, roleId, onDone, selected, onToggle }) {
   const { onLinkClick } = useDirectionNav();
   const takenByOther =
     roleId === 'carrier' && myId && task.assignee_id && task.assignee_id !== myId;
@@ -815,6 +827,17 @@ function TaskCard({ direction, task, site, carriers, myId, roleId, onDone }) {
 
   return (
     <article className="rounded-xl border border-city-border bg-white p-4">
+      {onToggle && (
+        <label className="-mt-1 mb-1 inline-flex min-h-11 items-center gap-2 text-[13px] text-city-muted">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggle(task.id)}
+            className="h-5 w-5"
+          />
+          {t('task.select')}
+        </label>
+      )}
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="text-[12px] text-city-muted">{site?.code ?? '—'}</div>
@@ -877,6 +900,12 @@ function TaskCard({ direction, task, site, carriers, myId, roleId, onDone }) {
         </div>
       )}
 
+      {task.status === 'open' && task.review_note && (
+        <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+          {t('task.returned', { reason: task.review_note })}
+        </p>
+      )}
+
       <TaskAssignee task={task} carriers={carriers} roleId={roleId} onDone={onDone} />
 
       {task.status === 'open' && CLOSING_ROLES.includes(roleId) && !takenByOther && (
@@ -924,6 +953,37 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
     [direction.slug, roleId],
   );
   const carriers = useCachedQuery(`carriers:${direction.slug}`, carriersFetcher).data ?? [];
+  const isStaff = STAFF_ROLES.includes(roleId);
+  const [queueMode, setQueueMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [bulkAssignee, setBulkAssignee] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkError, setBulkError] = useState(null);
+
+  function toggleSelected(taskId) {
+    setSelectedIds((current) => {
+      const next = new Set(current);
+      if (next.has(taskId)) next.delete(taskId);
+      else next.add(taskId);
+      return next;
+    });
+  }
+
+  async function assignSelected() {
+    setBulkBusy(true);
+    setBulkError(null);
+    try {
+      for (const taskId of selectedIds) {
+        await assignWasteTask(taskId, bulkAssignee || null, roleId);
+      }
+      setSelectedIds(new Set());
+      await refresh();
+    } catch (assignError) {
+      setBulkError(assignError.message || t('task.assignFailed'));
+    } finally {
+      setBulkBusy(false);
+    }
+  }
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -937,6 +997,12 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
 
   const sitesById = useMemo(() => new Map(data.sites.map((site) => [site.id, site])), [data.sites]);
   const filter = TASK_FILTERS.find((item) => item.id === filterId);
+  const sitesForRoute = () =>
+    orderRoute(
+      sortTasksForWork(data.tasks.filter((task) => TASK_FILTERS[0].match(task, myId)))
+        .map((task) => sitesById.get(task.site_id))
+        .filter(Boolean),
+    );
   const tasks = sortTasksForWork(data.tasks.filter((task) => filter.match(task, myId))).filter(
     (task) => matchesSiteSearch(sitesById.get(task.site_id), query),
   );
@@ -974,15 +1040,79 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
           </button>
         ))}
       </div>
+      {roleId === 'carrier' && (
+        <a
+          href={buildDayRouteUrl(sitesForRoute())}
+          target="_blank"
+          rel="noreferrer"
+          className="flex min-h-12 items-center justify-center rounded-lg bg-gov-600 px-4 text-[14px] font-semibold text-white"
+        >
+          {t('tasks.dayRoute', { n: sitesForRoute().length })}
+        </a>
+      )}
+
+      {isStaff && filterId === 'review' && tasks.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setQueueMode((value) => !value)}
+          className="min-h-12 rounded-lg border border-city-border bg-white px-4 text-[14px] font-semibold text-city-text"
+        >
+          {queueMode ? t('tasks.queueExit') : t('tasks.queueStart', { n: tasks.length })}
+        </button>
+      )}
+
+      {isStaff && selectedIds.size > 0 && (
+        <div className="sticky top-14 z-20 flex flex-wrap items-center gap-2 rounded-xl border border-gov-200 bg-gov-50 p-3 text-[13px]">
+          <span className="font-semibold text-city-text">
+            {t('tasks.selected', { n: selectedIds.size })}
+          </span>
+          <select
+            aria-label={t('task.assigneeLabel')}
+            value={bulkAssignee}
+            onChange={(event) => setBulkAssignee(event.target.value)}
+            className="min-h-11 min-w-0 flex-1 rounded-lg border border-city-border bg-white p-2 text-[14px]"
+          >
+            <option value="">{t('task.noAssignee')}</option>
+            {carriers.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name ?? t('task.carrierNoName')}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={bulkBusy}
+            onClick={assignSelected}
+            className="min-h-11 rounded-lg bg-gov-600 px-4 font-semibold text-white disabled:opacity-50"
+          >
+            {t('tasks.assignSelected')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSelectedIds(new Set())}
+            className="min-h-11 px-2 text-city-muted underline"
+          >
+            {t('tasks.clearSelection')}
+          </button>
+          {bulkError && <p className="w-full text-rose-700">{bulkError}</p>}
+        </div>
+      )}
+
+      {queueMode && filterId === 'review' && tasks.length > 0 && (
+        <p className="text-[13px] text-city-muted">{t('tasks.queueLeft', { n: tasks.length })}</p>
+      )}
+
       {tasks.length === 0 ? (
         <p className="text-[14px] text-city-muted">{t('tasks.none')}</p>
       ) : (
-        tasks.map((task) => (
+        (queueMode && filterId === 'review' ? tasks.slice(0, 1) : tasks).map((task) => (
           <TaskCard
             key={task.id}
             direction={direction}
             carriers={carriers}
             myId={myId}
+            selected={selectedIds.has(task.id)}
+            onToggle={isStaff && task.status !== 'done' && !queueMode ? toggleSelected : undefined}
             task={task}
             site={sitesById.get(task.site_id)}
             roleId={roleId}
