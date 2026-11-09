@@ -146,9 +146,14 @@ function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
     },
     submitAppeal: async (session, body) => {
       state.submitted.push({ ...session, body });
-      return { district: 'город Семей', appeal_id: 'appeal-1' };
+      return state.submitResult ?? { district: 'город Семей', appeal_id: 'appeal-1' };
     },
     addVoiceWatcher: async (chatId, appealId) => state.watchers.push({ chatId, appealId }),
+    listMyAppeals: async () => state.mine ?? [],
+    rateProblem: async (problemId, chatId, solved) => {
+      state.rated = { problemId, chatId, solved };
+      return { rated: true };
+    },
   };
   return {
     state,
@@ -160,6 +165,51 @@ function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
 const chat = { id: CHAT, type: 'private' };
 const msg = (fields) => ({ message: { chat, ...fields } });
 const press = (data) => ({ callback_query: { id: 'q', data, message: { chat } } });
+console.log('resident follows up');
+{
+  const b = setup();
+  await b.send(msg({ text: '/my' }));
+  assert(b.last().text.includes('ещё не отправляли'), 'an empty list says so');
+  b.state.mine = [
+    { created_at: '2026-11-01T10:00:00Z', topic: { name: 'Вода' }, problem: null },
+    {
+      created_at: '2026-11-02T10:00:00Z',
+      topic: { name: 'Свет' },
+      problem: { status: 'resolved', resolution_note: 'Заменили лампы' },
+    },
+  ];
+  await b.send(msg({ text: '/my' }));
+  assert(b.last().text.includes('Вода: принято'), 'a new appeal is accepted');
+  assert(
+    b.last().text.includes('Свет: решено: Заменили лампы'),
+    'a solved one shows what was done',
+  );
+
+  const problemId = '11111111-2222-3333-4444-555555555555';
+  await b.send(press(`rate:${problemId}:n`));
+  assert(
+    b.state.rated?.problemId === problemId && b.state.rated.solved === false,
+    'records not solved',
+  );
+  assert(b.last().text.includes('учтён'), 'thanks the person');
+
+  const joined = setup();
+  joined.state.submitResult = {
+    appeal_id: 'a2',
+    problem_id: 'p1',
+    problem_created: false,
+    problem_appeals: 6,
+  };
+  await joined.send(msg({ text: '/start voice_voice-abai' }));
+  await joined.send(press('vt:tid'));
+  await joined.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
+  await joined.send(msg({ text: 'опять нет воды' }));
+  assert(
+    joined.last().text.includes('уже сообщали: обращений 6'),
+    'says the problem is already known',
+  );
+}
+
 console.log('resident hears back');
 {
   const b = setup();

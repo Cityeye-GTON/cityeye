@@ -243,6 +243,13 @@ function ProblemCard({ problem, roleId, onDone }) {
           {problem.resolution_note}
         </p>
       )}
+      {problem.ratings && (
+        <p
+          className={`mt-2 text-[13px] ${problem.ratings.unsolved > 0 ? 'font-semibold text-rose-700' : 'text-city-muted'}`}
+        >
+          {t('problem.ratings', { yes: problem.ratings.solved, no: problem.ratings.unsolved })}
+        </p>
+      )}
       <ProblemUpdates problem={problem} />
       {STAFF_ROLES.includes(roleId) && <ProblemAppeals problem={problem} roleId={roleId} />}
       {problem.status === 'open' && RESOLVING_ROLES.includes(roleId) && (
