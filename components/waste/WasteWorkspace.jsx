@@ -18,7 +18,9 @@ import { useCityEye } from '../app/CityEyeProvider';
 import {
   assignWasteTask,
   closeWasteTask,
+  decideExtension,
   getDirectionCarriers,
+  getDirectionExtensions,
   getSiteHistory,
   importWasteSites,
   reviewWasteTask,
@@ -562,7 +564,9 @@ function SitesScreen({ direction, data, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('sites.title')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
+        {t('sites.title')}
+      </h1>
       {data.sites.length > 0 && (
         <input
           type="search"
@@ -818,7 +822,69 @@ function TaskAssignee({ task, carriers, roleId, onDone }) {
   );
 }
 
-function TaskCard({ direction, task, site, carriers, myId, roleId, onDone, selected, onToggle }) {
+/** A carrier's request for more time; staff decide here or in Telegram. */
+function ExtensionRequest({ request, roleId, onDone }) {
+  const { t } = useI18n();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function decide(approve) {
+    setBusy(true);
+    setError(null);
+    try {
+      await decideExtension(request.id, approve, roleId);
+      await onDone();
+    } catch (decideError) {
+      setError(decideError.message || t('task.extensionFailed'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+      <div className="font-semibold">{t('task.extensionAsked', { n: request.hours })}</div>
+      <div className="mt-0.5 break-words">{request.reason}</div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => decide(true)}
+          className="min-h-11 rounded-lg bg-gov-600 px-4 text-[14px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
+        >
+          {t('task.extensionApprove')}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => decide(false)}
+          className="min-h-11 rounded-lg border border-gov-600 bg-white px-4 text-[14px] font-semibold text-gov-600 hover:bg-gov-50 disabled:opacity-50"
+        >
+          {t('task.extensionRefuse')}
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-1 text-rose-700">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TaskCard({
+  direction,
+  task,
+  site,
+  carriers,
+  myId,
+  roleId,
+  onDone,
+  selected,
+  onToggle,
+  extension,
+  onExtensionDone,
+}) {
   const { onLinkClick } = useDirectionNav();
   const takenByOther =
     roleId === 'carrier' && myId && task.assignee_id && task.assignee_id !== myId;
@@ -900,6 +966,16 @@ function TaskCard({ direction, task, site, carriers, myId, roleId, onDone, selec
         </div>
       )}
 
+      {task.status === 'open' && task.accepted_at && (
+        <p className="mt-2 text-[13px] text-emerald-800">
+          {t('task.accepted', { time: formatDateTime(task.accepted_at) })}
+        </p>
+      )}
+
+      {extension && task.status === 'open' && (
+        <ExtensionRequest request={extension} roleId={roleId} onDone={onExtensionDone} />
+      )}
+
       {task.status === 'open' && task.review_note && (
         <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
           {t('task.returned', { reason: task.review_note })}
@@ -954,6 +1030,21 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
   );
   const carriers = useCachedQuery(`carriers:${direction.slug}`, carriersFetcher).data ?? [];
   const isStaff = STAFF_ROLES.includes(roleId);
+  const extensionsFetcher = useCallback(
+    () => (STAFF_ROLES.includes(roleId) ? getDirectionExtensions(direction.slug, roleId) : []),
+    [direction.slug, roleId],
+  );
+  const extensionsQuery = useCachedQuery(
+    `extensions:${direction.slug}:${roleId}`,
+    extensionsFetcher,
+  );
+  const extensionsByTask = useMemo(
+    () => new Map((extensionsQuery.data ?? []).map((item) => [item.task_id, item])),
+    [extensionsQuery.data],
+  );
+  async function afterExtension() {
+    await Promise.all([refresh(), extensionsQuery.refresh()]);
+  }
   const [queueMode, setQueueMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [bulkAssignee, setBulkAssignee] = useState('');
@@ -1009,7 +1100,9 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('tasks.title')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
+        {t('tasks.title')}
+      </h1>
       {roleId === 'carrier' && <TelegramLinkCard />}
       <input
         type="search"
@@ -1117,6 +1210,8 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
             site={sitesById.get(task.site_id)}
             roleId={roleId}
             onDone={refresh}
+            extension={extensionsByTask.get(task.id)}
+            onExtensionDone={afterExtension}
           />
         ))
       )}
@@ -1129,7 +1224,9 @@ function LogScreen({ data }) {
   const ruleLabels = lang === 'kk' ? RULE_LABELS_KK : RULE_LABELS;
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('log.title')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
+        {t('log.title')}
+      </h1>
       {data.log.length === 0 ? (
         <p className="text-[14px] text-city-muted">{t('log.none')}</p>
       ) : (
@@ -1156,7 +1253,9 @@ function SettingsScreen({ direction, data, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('common.settings')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
+        {t('common.settings')}
+      </h1>
       <RuleSettingsForm
         direction={direction}
         fields={ruleSettings}
