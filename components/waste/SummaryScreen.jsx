@@ -2,7 +2,8 @@
 
 import { useCallback, useState } from 'react';
 import { CircleAlert, CircleCheck, CircleHelp, Download } from 'lucide-react';
-import { getWasteSummary } from '../../lib/client/api';
+import { getDirectionCarriers, getWasteSummary } from '../../lib/client/api';
+import { rateCarriers } from '../../lib/waste/ratings';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { useI18n } from '../../lib/i18n/useI18n';
 import {
@@ -108,7 +109,66 @@ function SiteTable({ sites }) {
   );
 }
 
-export default function SummaryScreen({ direction }) {
+function CarrierRating({ direction, data, roleId }) {
+  const { t } = useI18n();
+  const fetcher = useCallback(
+    () => getDirectionCarriers(direction.slug, roleId),
+    [direction.slug, roleId],
+  );
+  const carriers = useCachedQuery(`carriers:${direction.slug}`, fetcher).data;
+  const rows = rateCarriers(data?.tasks, carriers);
+
+  return (
+    <section className="rounded-xl border border-city-border bg-white p-4">
+      <h2 className="text-[14px] font-semibold text-city-text">{t('rating.carriers')}</h2>
+      <p className="mt-0.5 text-[12px] text-city-muted">{t('rating.carriersNote')}</p>
+      {rows.length === 0 ? (
+        <p className="mt-2 text-[14px] text-city-muted">{t('rating.noCarriers')}</p>
+      ) : (
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead className="text-city-muted">
+              <tr>
+                <th scope="col" className="py-1.5 pr-3 font-medium">
+                  {t('rating.carrier')}
+                </th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                  {t('rating.onTime')}
+                </th>
+                <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                  {t('rating.average')}
+                </th>
+                <th scope="col" className="py-1.5 pl-2 text-right font-medium">
+                  {t('rating.overdue')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} className="border-t border-city-border text-city-text">
+                  <td className="py-1.5 pr-3">{row.name ?? t('task.carrierNoName')}</td>
+                  <td className="px-2 py-1.5 text-right">
+                    {row.onTimePercent === null ? '—' : `${row.onTimePercent}%`} ({row.finished})
+                  </td>
+                  <td className="px-2 py-1.5 text-right">
+                    {row.averageHours === null ? '—' : t('rating.hours', { n: row.averageHours })}
+                  </td>
+                  <td
+                    className={`py-1.5 pl-2 text-right ${row.overdue > 0 ? 'font-semibold text-rose-700' : ''}`}
+                  >
+                    {row.overdue}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function SummaryScreen({ direction, data, roleId }) {
   const { lang, t, localized } = useI18n();
   const [days, setDays] = useState(DEFAULT_PERIOD_DAYS);
   const [exporting, setExporting] = useState(false);
@@ -221,6 +281,7 @@ export default function SummaryScreen({ direction }) {
             <p className="mt-0.5 text-[12px] text-city-muted">{t('summary.sitesNote')}</p>
             <SiteTable sites={shown.sites} />
           </section>
+          <CarrierRating direction={direction} data={data} roleId={roleId} />
         </>
       )}
     </div>

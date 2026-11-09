@@ -25,6 +25,7 @@ import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
 import { announceDirectionDataChanged } from '../directions/useOverdueCount';
 import { describeGrowth } from '../../lib/voice/analytics';
+import { rateServices } from '../../lib/waste/ratings';
 import { rowsToAppeals } from '../../lib/voice/importRows';
 import { parseCsv } from '../../lib/waste/importRows';
 import { buildVoiceDeepLink } from '../../lib/telegram/deepLink';
@@ -323,7 +324,10 @@ function MapScreen({ direction, overview, roleId, refresh }) {
 }
 
 function AppealForm({ direction, overview, roleId, onDone }) {
-  const [topicId, setTopicId] = useState('');
+  // Operators often enter several appeals on one topic in a row.
+  const [topicId, setTopicId] = useState(
+    () => window.localStorage.getItem(`cityeye_last_topic:${direction.slug}`) ?? '',
+  );
   const [address, setAddress] = useState('');
   const [body, setBody] = useState('');
   const [point, setPoint] = useState(null);
@@ -349,6 +353,7 @@ function AppealForm({ direction, overview, roleId, onDone }) {
         roleId,
       );
       setResult(response);
+      window.localStorage.setItem(`cityeye_last_topic:${direction.slug}`, topicId);
       setAddress('');
       setBody('');
       setPoint(null);
@@ -707,6 +712,134 @@ function CountBars({ rows, valueKey }) {
   );
 }
 
+function ServiceRating({ overview }) {
+  const { t, localized } = useI18n();
+  const rows = rateServices(overview.problems, overview.services);
+  if (rows.length === 0) return null;
+  return (
+    <section className="rounded-xl border border-city-border bg-white p-4">
+      <h2 className="text-[14px] font-semibold text-city-text">{t('rating.services')}</h2>
+      <p className="mt-0.5 text-[12px] text-city-muted">{t('rating.servicesNote')}</p>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full text-left text-[13px]">
+          <thead className="text-city-muted">
+            <tr>
+              <th scope="col" className="py-1.5 pr-3 font-medium">
+                {t('rating.service')}
+              </th>
+              <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                {t('rating.onTime')}
+              </th>
+              <th scope="col" className="px-2 py-1.5 text-right font-medium">
+                {t('rating.open')}
+              </th>
+              <th scope="col" className="py-1.5 pl-2 text-right font-medium">
+                {t('rating.overdue')}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={row.id} className="border-t border-city-border text-city-text">
+                <td className="py-1.5 pr-3">{localized(row.service, 'name')}</td>
+                <td className="px-2 py-1.5 text-right">
+                  {row.onTimePercent === null ? '—' : `${row.onTimePercent}%`} ({row.resolved})
+                </td>
+                <td className="px-2 py-1.5 text-right">{row.open}</td>
+                <td
+                  className={`py-1.5 pl-2 text-right ${row.overdue > 0 ? 'font-semibold text-rose-700' : ''}`}
+                >
+                  {row.overdue}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function VoiceExcelButton({ overview, days }) {
+  const { lang, t, localized } = useI18n();
+  const [busy, setBusy] = useState(false);
+
+  async function download() {
+    setBusy(true);
+    try {
+      const { default: writeExcelFile } = await import('write-excel-file/browser');
+      const head = (...titles) => titles.map((value) => ({ value, fontWeight: 'bold' }));
+      const name = (rows, id) => {
+        const row = rows.find((item) => item.id === id);
+        return row ? localized(row, 'name') : '';
+      };
+      await writeExcelFile([
+        {
+          sheet: t('voice.topics'),
+          data: [
+            head(
+              t('voice.colTopic'),
+              t('voice.colNow'),
+              t('voice.colBefore'),
+              t('voice.colGrowth'),
+            ),
+            ...overview.analytics.topics.map((row) => [
+              { value: localized(row, 'name') },
+              { value: row.current, type: Number },
+              { value: row.previous, type: Number },
+              { value: describeGrowth(row, lang) },
+            ]),
+          ],
+        },
+        {
+          sheet: t('voice.districts'),
+          data: [
+            head(t('voice.districts'), t('voice.colNow')),
+            ...overview.analytics.districts.map((row) => [
+              { value: localized(row, 'name') },
+              { value: row.count, type: Number },
+            ]),
+          ],
+        },
+        {
+          sheet: t('voice.problems'),
+          data: [
+            head(
+              t('voice.colTopic'),
+              t('voice.districts'),
+              t('rating.service'),
+              t('excel.appeals'),
+              t('excel.status'),
+              t('excel.due'),
+            ),
+            ...overview.problems.map((problem) => [
+              { value: name(overview.topics, problem.topic_id) },
+              { value: name(overview.districts, problem.district_id) },
+              { value: name(overview.services, problem.service_id) },
+              { value: problem.appeal_count, type: Number },
+              { value: problem.status === 'resolved' ? t('excel.resolved') : t('excel.open') },
+              { value: new Date(problem.due_at).toLocaleDateString('ru-RU') },
+            ]),
+          ],
+        },
+      ]).toFile(`golos-raiona-${days}d.xlsx`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={download}
+      className="min-h-11 rounded-full border border-city-border bg-white px-3 py-1.5 text-[13px] font-medium text-city-text disabled:opacity-50"
+    >
+      {busy ? t('summary.preparing') : 'Excel'}
+    </button>
+  );
+}
+
 function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
   const { analytics, problems } = overview;
   const { lang, t, localized } = useI18n();
@@ -717,6 +850,7 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[24px] font-bold text-city-text">{t('voice.topicsTitle')}</h1>
+        <VoiceExcelButton overview={overview} days={days} />
         <div role="group" aria-label={t('voice.period')} className="flex gap-1">
           {PERIOD_OPTIONS.map((option) => (
             <button
@@ -791,6 +925,8 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
           </p>
         )}
       </section>
+
+      <ServiceRating overview={overview} />
 
       <section>
         <h2 className="text-[14px] font-semibold text-city-text">{t('voice.problems')}</h2>
