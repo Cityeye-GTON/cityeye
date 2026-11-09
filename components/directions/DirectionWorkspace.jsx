@@ -89,14 +89,14 @@ function DirectionHeader({
   const { onLinkClick } = useDirectionNav();
 
   return (
-    <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-city-border bg-white px-3 py-2 sm:static sm:flex-wrap sm:gap-x-4 sm:gap-y-2 sm:px-5 sm:py-2.5">
+    <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-city-border bg-white px-3 py-2 sm:static sm:flex-wrap sm:gap-x-4 sm:gap-y-0 sm:px-5 sm:pb-0 sm:pt-2.5">
       <HeaderLogo />
 
       <select
         aria-label={t('direction.label')}
         value={direction.slug}
         onChange={(event) => router.push(`/d/${event.target.value}`)}
-        className="min-w-0 flex-1 rounded-lg border border-city-border bg-white px-2.5 py-1.5 text-[13px] font-medium text-city-text sm:!w-auto sm:flex-none"
+        className="min-w-0 flex-1 rounded-lg border border-city-border-hover bg-white px-2.5 py-1.5 text-[14px] font-medium text-city-text sm:!w-auto sm:flex-none"
       >
         {directions.map((item) => (
           <option key={item.slug} value={item.slug}>
@@ -107,7 +107,7 @@ function DirectionHeader({
 
       <nav
         aria-label={t('direction.screens')}
-        className="hidden items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:flex"
+        className="order-last hidden basis-full items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:mt-2 sm:flex"
       >
         {screens.map((item) => {
           const active = item.id === screen?.id;
@@ -129,13 +129,14 @@ function DirectionHeader({
           href={`/d/${direction.slug}/${directionModule.alerts.screen}`}
           prefetch={false}
           onClick={(event) => onLinkClick(event, directionModule.alerts.screen)}
-          className="hidden shrink-0 items-center gap-1 rounded-full bg-rose-50 px-3 py-1.5 text-[13px] font-medium text-rose-700 hover:bg-rose-100 sm:flex"
+          className="hidden shrink-0 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[13px] font-semibold text-rose-700 hover:bg-rose-100 sm:flex"
         >
           <AlertTriangle size={14} aria-hidden="true" />
           {t('direction.overdue', { n: overdue })}
         </Link>
       )}
 
+      <div aria-hidden="true" className="hidden sm:block sm:flex-1" />
       {showDemoRoles && (
         <DemoRoleSelect value={demoRoleId} onChange={onRoleChange} roles={directionModule.roles} />
       )}
@@ -148,7 +149,7 @@ function CenteredMessage({ title, text, children }) {
   return (
     <div className="flex flex-1 items-center justify-center px-5 py-16 text-center">
       <div className="max-w-[420px]">
-        <h1 className="text-[24px] font-bold text-city-text">{title}</h1>
+        <h1 className="text-[28px] font-semibold tracking-[-0.02em] text-city-text">{title}</h1>
         {text && <p className="mt-2 text-[14px] leading-6 text-city-muted">{text}</p>}
         {children}
       </div>
@@ -161,7 +162,7 @@ function BackToDirections() {
   return (
     <Link
       href="/"
-      className="glass-button-secondary mt-4 inline-block px-4 py-2 text-[13px] text-city-text"
+      className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-gov-600 bg-white px-4 text-[14px] font-semibold text-gov-600 hover:bg-gov-50"
     >
       {t('direction.back')}
     </Link>
@@ -179,7 +180,7 @@ function MapScreen({ direction, directionModule }) {
         />
       </div>
       <div className="pointer-events-none absolute inset-x-3 bottom-12 flex justify-center">
-        <div className="rounded-full border border-city-border bg-white/95 px-4 py-2 text-[13px] text-city-muted shadow-sm">
+        <div className="rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] text-city-muted">
           {directionModule.mapEmptyText}
         </div>
       </div>
@@ -206,7 +207,7 @@ export default function DirectionWorkspace() {
             <button
               type="button"
               onClick={retry}
-              className="glass-button-secondary mt-4 px-4 py-2 text-[13px]"
+              className="mt-4 min-h-11 rounded-lg border border-gov-600 bg-white px-4 text-[14px] font-semibold text-gov-600 hover:bg-gov-50"
             >
               {t('common.retry')}
             </button>

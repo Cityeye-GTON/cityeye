@@ -148,7 +148,7 @@ function ResolveForm({ problem, roleId, onDone }) {
           type="button"
           disabled={busy || !note.trim()}
           onClick={resolve}
-          className="min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
+          className="min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
         >
           {t('resolve.close')}
         </button>
@@ -441,7 +441,7 @@ function AppealForm({ direction, overview, roleId, onDone }) {
       <button
         type="submit"
         disabled={busy || !topicId}
-        className="mt-3 min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
+        className="mt-3 min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
       >
         {busy ? t('common.saving') : t('appeal.save')}
       </button>
@@ -525,7 +525,7 @@ function ImportPanel({ direction, overview, roleId, onDone }) {
               type="button"
               disabled={busy}
               onClick={runImport}
-              className="mt-2 min-h-11 rounded-lg bg-gov-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
+              className="mt-2 min-h-11 rounded-lg bg-gov-600 px-4 py-2 font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
             >
               {busy ? t('import.importing') : t('import.run', { n: parsed.appeals.length })}
             </button>
@@ -600,7 +600,7 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">{t('appeals.title')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('appeals.title')}</h1>
       <AppealForm direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
       <ImportPanel direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
       {overview.telegramBotUsername && (
@@ -840,7 +840,7 @@ function VoiceExcelButton({ overview, days }) {
       type="button"
       disabled={busy}
       onClick={download}
-      className="min-h-11 rounded-full border border-city-border bg-white px-3 py-1.5 text-[13px] font-medium text-city-text disabled:opacity-50"
+      className="min-h-11 rounded-lg border border-city-border-hover bg-white px-3 py-1.5 text-[14px] font-medium text-city-text disabled:opacity-50"
     >
       {busy ? t('summary.preparing') : 'Excel'}
     </button>
@@ -856,7 +856,7 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[24px] font-bold text-city-text">{t('voice.topicsTitle')}</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('voice.topicsTitle')}</h1>
         <VoiceExcelButton overview={overview} days={days} />
         <div role="group" aria-label={t('voice.period')} className="flex gap-1">
           {PERIOD_OPTIONS.map((option) => (
@@ -865,10 +865,10 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
               type="button"
               aria-pressed={days === option}
               onClick={() => setDays(option)}
-              className={`min-h-11 rounded-full px-3 py-1.5 text-[13px] ${
+              className={`min-h-11 rounded-lg px-3 py-1.5 text-[14px] ${
                 days === option
-                  ? 'bg-gov-600 text-white'
-                  : 'border border-city-border bg-white text-city-muted hover:text-city-text'
+                  ? 'border border-gov-600 bg-gov-600 font-semibold text-white'
+                  : 'border border-city-border-hover bg-white text-city-text hover:border-gov-600'
               }`}
             >
               {t('voice.days', { n: option })}
@@ -963,7 +963,7 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">{t('common.settings')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('common.settings')}</h1>
       <RuleSettingsForm
         direction={direction}
         fields={ruleSettings}
@@ -987,7 +987,7 @@ function LogScreen({ overview }) {
   const { t } = useI18n();
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">{t('log.title')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('log.title')}</h1>
       {overview.log.length === 0 ? (
         <p className="text-[14px] text-city-muted">{t('log.none')}</p>
       ) : (

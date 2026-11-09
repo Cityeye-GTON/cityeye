@@ -9,7 +9,7 @@ export function Badge({ tone, dot = true, size = 'md', className = '', children 
   const t = tone || { color: '#475569', bg: '#f8fafc', border: '#e2e8f0' };
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border font-bold ${SIZES[size]} ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded-md border font-semibold ${SIZES[size]} ${className}`}
       style={{ color: t.color, background: t.bg, borderColor: t.border }}
     >
       {dot ? <span className="h-1.5 w-1.5 rounded-full" style={{ background: t.color }} /> : null}

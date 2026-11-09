@@ -7,7 +7,7 @@ import { getMyDirections } from '../../lib/client/api';
 import { supabase } from '../../lib/client/supabase';
 import { useI18n } from '../../lib/i18n/useI18n';
 import { useCityEye } from '../app/CityEyeProvider';
-import { LanguageSwitch } from '../ui/LanguageSwitch';
+import { PublicPage } from '../ui/PageParts';
 
 const FIELD =
   'mt-1 min-h-12 w-full rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text';
@@ -65,21 +65,14 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col items-center bg-city-bg px-5 py-10 sm:py-20">
-      <div className="w-full max-w-[420px]">
-        <div className="flex items-center justify-between">
-          <Link href="/" className="text-[15px] font-bold tracking-[-0.3px] text-city-text">
-            CityEye
-          </Link>
-          <LanguageSwitch />
-        </div>
-        <h1 className="mt-6 text-[24px] font-bold tracking-[-0.02em] text-city-text">
-          {t('auth.title')}
-        </h1>
-        <p className="mt-2 text-[14px] leading-6 text-city-muted">{t('auth.intro')}</p>
-
+    <PublicPage
+      narrow
+      breadcrumbs={[{ label: t('page.home'), href: '/' }, { label: t('auth.title') }]}
+      title={t('auth.title')}
+      lead={t('auth.intro')}
+    >
         {signedIn && !noRole ? (
-          <div className="mt-6 rounded-2xl border border-city-border bg-white p-5">
+          <div className="rounded-card bg-city-surface2 p-5">
             <p className="break-all text-[14px] text-city-text">
               {t('auth.signedInAs', { email: user.email })}
             </p>
@@ -87,34 +80,34 @@ export default function SignInPage() {
               <button
                 type="button"
                 onClick={() => goToWork().catch(() => setError(t('auth.failed')))}
-                className="min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gov-700"
+                className="min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700"
               >
                 {t('auth.continue')}
               </button>
               <button
                 type="button"
                 onClick={logout}
-                className="min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] font-medium text-city-text"
+                className="min-h-11 rounded-lg border border-gov-600 bg-white px-4 py-2 text-[14px] font-semibold text-gov-600 hover:bg-gov-50"
               >
                 {t('picker.signOut')}
               </button>
             </div>
           </div>
         ) : noRole ? (
-          <div role="status" className="mt-6 rounded-2xl border border-city-border bg-white p-5">
+          <div role="status" className="rounded-card bg-city-surface2 p-5">
             <p className="text-[14px] font-semibold text-city-text">{t('auth.noRoleTitle')}</p>
             <p className="mt-1 text-[14px] leading-6 text-city-muted">{t('auth.noRoleText')}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <Link
                 href="/"
-                className="inline-flex min-h-11 items-center rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] font-medium text-city-text"
+                className="inline-flex min-h-11 items-center rounded-lg border border-gov-600 bg-white px-4 py-2 text-[14px] font-semibold text-gov-600 hover:bg-gov-50"
               >
                 {t('auth.toHome')}
               </Link>
               <button
                 type="button"
                 onClick={logout}
-                className="min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] font-medium text-city-text"
+                className="min-h-11 rounded-lg border border-gov-600 bg-white px-4 py-2 text-[14px] font-semibold text-gov-600 hover:bg-gov-50"
               >
                 {t('picker.signOut')}
               </button>
@@ -123,7 +116,7 @@ export default function SignInPage() {
         ) : (
           <form
             onSubmit={submit}
-            className="mt-6 rounded-2xl border border-city-border bg-white p-5"
+            className="rounded-card bg-city-surface2 p-5"
           >
             <label className="block text-[13px] font-medium text-city-text">
               {t('auth.email')}
@@ -159,10 +152,9 @@ export default function SignInPage() {
                 {error}
               </p>
             )}
-            <p className="mt-4 text-[12px] leading-5 text-city-muted">{t('auth.lostPassword')}</p>
+            <p className="mt-4 text-[13px] leading-5 text-city-muted">{t('auth.lostPassword')}</p>
           </form>
         )}
-      </div>
-    </main>
+    </PublicPage>
   );
 }

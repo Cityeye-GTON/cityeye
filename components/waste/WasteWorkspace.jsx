@@ -235,7 +235,7 @@ function SiteStatusForm({ site, roleId, onDone }) {
           type="button"
           disabled={!status || !file || saving}
           onClick={submit}
-          className="min-h-12 w-full rounded-lg bg-gov-600 px-3 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
+          className="min-h-12 w-full rounded-lg bg-gov-600 px-3 py-2 text-[14px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
         >
           {saving ? t('waste.sending') : t('waste.send')}
         </button>
@@ -362,7 +362,7 @@ function MapScreen({ direction, data, roleId, refresh, active, navKey }) {
         )}
         {data.sites.length === 0 && (
           <div className="pointer-events-none absolute inset-x-3 bottom-20 flex justify-center">
-            <div className="rounded-full border border-city-border bg-white/95 px-4 py-2 text-[13px] text-city-muted shadow-sm">
+            <div className="rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] text-city-muted">
               {t('waste.empty')}
             </div>
           </div>
@@ -497,7 +497,7 @@ function ImportPanel({ slug, roleId, onDone }) {
               type="button"
               disabled={busy}
               onClick={runImport}
-              className="mt-2 min-h-11 rounded-lg bg-gov-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
+              className="mt-2 min-h-11 rounded-lg bg-gov-600 px-4 py-2 font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
             >
               {busy ? t('import.importing') : t('import.run', { n: parsed.sites.length })}
             </button>
@@ -541,7 +541,7 @@ function StickersPanel({ direction, data }) {
           type="button"
           disabled={busy || data.sites.length === 0}
           onClick={download}
-          className="mt-3 min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+          className="mt-3 min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
         >
           {busy ? t('stickers.busy') : t('stickers.download', { n: data.sites.length })}
         </button>
@@ -562,7 +562,7 @@ function SitesScreen({ direction, data, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">{t('sites.title')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('sites.title')}</h1>
       {data.sites.length > 0 && (
         <input
           type="search"
@@ -702,7 +702,7 @@ function CloseTaskForm({ task, roleId, onDone }) {
         type="button"
         disabled={!file || busy}
         onClick={close}
-        className="min-h-12 w-full rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white disabled:opacity-50"
+        className="min-h-12 w-full rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
       >
         {busy ? t('waste.sending') : t('task.close')}
       </button>
@@ -745,7 +745,7 @@ function ReviewButtons({ task, roleId, onDone }) {
           type="button"
           disabled={busy}
           onClick={() => decide(true)}
-          className="min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white disabled:opacity-50"
+          className="min-h-11 rounded-lg bg-gov-600 px-4 py-2 text-[13px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
         >
           {t('task.confirm')}
         </button>
@@ -1009,7 +1009,7 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">{t('tasks.title')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('tasks.title')}</h1>
       {roleId === 'carrier' && <TelegramLinkCard />}
       <input
         type="search"
@@ -1030,10 +1030,10 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
             type="button"
             aria-pressed={filterId === item.id}
             onClick={() => setFilterId(item.id)}
-            className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] ${
+            className={`min-h-11 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[14px] ${
               filterId === item.id
-                ? 'bg-gov-600 text-white'
-                : 'border border-city-border bg-white text-city-muted hover:text-city-text'
+                ? 'border border-gov-600 bg-gov-600 font-semibold text-white'
+                : 'border border-city-border-hover bg-white text-city-text hover:border-gov-600'
             }`}
           >
             {t(item.labelKey)} ({data.tasks.filter((task) => item.match(task, myId)).length})
@@ -1045,7 +1045,7 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
           href={buildDayRouteUrl(sitesForRoute())}
           target="_blank"
           rel="noreferrer"
-          className="flex min-h-12 items-center justify-center rounded-lg bg-gov-600 px-4 text-[14px] font-semibold text-white"
+          className="flex min-h-12 items-center justify-center rounded-lg bg-gov-600 px-4 text-[14px] font-semibold text-white hover:bg-gov-700"
         >
           {t('tasks.dayRoute', { n: sitesForRoute().length })}
         </a>
@@ -1083,7 +1083,7 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
             type="button"
             disabled={bulkBusy}
             onClick={assignSelected}
-            className="min-h-11 rounded-lg bg-gov-600 px-4 font-semibold text-white disabled:opacity-50"
+            className="min-h-11 rounded-lg bg-gov-600 px-4 font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
           >
             {t('tasks.assignSelected')}
           </button>
@@ -1129,7 +1129,7 @@ function LogScreen({ data }) {
   const ruleLabels = lang === 'kk' ? RULE_LABELS_KK : RULE_LABELS;
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">{t('log.title')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('log.title')}</h1>
       {data.log.length === 0 ? (
         <p className="text-[14px] text-city-muted">{t('log.none')}</p>
       ) : (
@@ -1156,7 +1156,7 @@ function SettingsScreen({ direction, data, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[24px] font-bold text-city-text">{t('common.settings')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('common.settings')}</h1>
       <RuleSettingsForm
         direction={direction}
         fields={ruleSettings}

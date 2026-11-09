@@ -206,7 +206,7 @@ export default function SummaryScreen({ direction, data, roleId }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-[24px] font-bold text-city-text">{t('summary.title')}</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('summary.title')}</h1>
         <div className="flex flex-wrap items-center gap-1.5">
           <div role="group" aria-label={t('voice.period')} className="flex gap-1">
             {PERIOD_OPTIONS.map((option) => (
@@ -215,10 +215,10 @@ export default function SummaryScreen({ direction, data, roleId }) {
                 type="button"
                 aria-pressed={days === option}
                 onClick={() => setDays(option)}
-                className={`min-h-11 rounded-full px-3 py-1.5 text-[13px] ${
+                className={`min-h-11 rounded-lg px-3 py-1.5 text-[14px] ${
                   days === option
-                    ? 'bg-gov-600 text-white'
-                    : 'border border-city-border bg-white text-city-muted hover:text-city-text'
+                    ? 'border border-gov-600 bg-gov-600 font-semibold text-white'
+                    : 'border border-city-border-hover bg-white text-city-text hover:border-gov-600'
                 }`}
               >
                 {t('voice.days', { n: option })}
@@ -229,7 +229,7 @@ export default function SummaryScreen({ direction, data, roleId }) {
             type="button"
             disabled={!shown || exporting}
             onClick={exportExcel}
-            className="flex min-h-11 items-center gap-1.5 rounded-full border border-city-border bg-white px-3 py-1.5 text-[13px] font-medium text-city-text disabled:opacity-50"
+            className="flex min-h-11 items-center gap-1.5 rounded-lg border border-city-border-hover bg-white px-3 py-1.5 text-[14px] font-medium text-city-text disabled:opacity-50"
           >
             <Download size={14} aria-hidden="true" />
             {exporting ? t('summary.preparing') : 'Excel'}

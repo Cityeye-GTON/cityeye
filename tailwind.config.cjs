@@ -9,15 +9,20 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // Plain, flat government style: white pages, light grey boxes, near-black text.
         city: {
-          bg: '#f5f6f8',
+          bg: '#ffffff',
           surface: '#ffffff',
-          surface2: '#f8f9fb',
-          border: '#e5e8ef',
-          'border-hover': '#c9d2e0',
-          text: '#0f172a',
-          muted: '#64748b',
-          subtle: '#94a3b8',
+          surface2: '#f9fafb',
+          border: '#e5e7eb',
+          'border-hover': '#d1d5db',
+          text: '#111827',
+          muted: '#4b5563',
+          subtle: '#6b7280',
+          link: '#0b4ea2',
+          info: '#eaf2ff',
+          'info-border': '#b9d3f2',
+          footer: '#18181b',
         },
         gov: {
           50: '#eef4fc',
@@ -40,13 +45,27 @@ module.exports = {
           resolved: '#16a34a',
         },
       },
+      // Small, even corners everywhere: controls 4px, boxes 8px.
       borderRadius: {
-        card: '14px',
+        lg: '4px',
+        xl: '6px',
+        '2xl': '8px',
+        '3xl': '8px',
+        card: '8px',
       },
+      // Flat: boxes are told apart by borders and grey fills, not shadows.
+      // Only things that float above the page (menus, dialogs) keep one.
       boxShadow: {
-        matte: '0 1px 3px rgba(15,23,42,0.06)',
-        'matte-lg': '0 6px 18px rgba(15,23,42,0.08)',
-        'matte-xl': '0 14px 34px rgba(15,23,42,0.10)',
+        sm: 'none',
+        DEFAULT: 'none',
+        md: 'none',
+        matte: 'none',
+        'matte-lg': 'none',
+        'matte-xl': '0 10px 30px rgba(17,24,39,0.12)',
+      },
+      fontWeight: {
+        bold: '600',
+        extrabold: '700',
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],

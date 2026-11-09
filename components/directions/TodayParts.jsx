@@ -7,8 +7,8 @@ export function TodayTile({ label, value, urgent = false, onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-24 rounded-xl border p-3 text-left transition hover:border-city-border-hover ${
-        urgent ? 'border-rose-200 bg-rose-50' : 'border-city-border bg-white'
+      className={`min-h-24 rounded-card border p-3 text-left transition hover:border-gov-600 ${
+        urgent ? 'border-rose-200 bg-rose-50' : 'border-transparent bg-city-surface2'
       }`}
     >
       <span
@@ -24,8 +24,8 @@ export function TodayTile({ label, value, urgent = false, onClick }) {
 export function TodayList({ title, note, empty, children }) {
   const hasRows = Array.isArray(children) ? children.length > 0 : Boolean(children);
   return (
-    <section className="rounded-xl border border-city-border bg-white p-4">
-      <h2 className="text-[14px] font-semibold text-city-text">{title}</h2>
+    <section className="rounded-card border border-city-border bg-white p-4">
+      <h2 className="text-[16px] font-semibold text-city-text">{title}</h2>
       {note && <p className="mt-0.5 text-[12px] text-city-muted">{note}</p>}
       {hasRows ? (
         <ul className="mt-2 divide-y divide-city-border">{children}</ul>

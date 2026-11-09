@@ -7,7 +7,7 @@ import { acceptInvite, readInvite } from '../../lib/client/api';
 import { supabase } from '../../lib/client/supabase';
 import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
-import { LanguageSwitch } from '../ui/LanguageSwitch';
+import { PublicPage } from '../ui/PageParts';
 
 const MIN_PASSWORD_LENGTH = 10;
 const FIELD =
@@ -64,51 +64,52 @@ export default function InvitePage() {
     }
   }
 
-  return (
-    <main className="flex min-h-dvh flex-col items-center bg-city-bg px-5 py-10 sm:py-20">
-      <div className="w-full max-w-[420px]">
-        <div className="flex items-center justify-between">
-          <Link href="/" className="text-[15px] font-bold tracking-[-0.3px] text-city-text">
-            CityEye
-          </Link>
-          <LanguageSwitch />
-        </div>
+  const title = invalid
+    ? t('invite.invalidTitle')
+    : invite
+      ? isReset
+        ? t('invite.resetTitle')
+        : t('invite.title')
+      : '';
 
+  return (
+    <PublicPage
+      narrow
+      breadcrumbs={[{ label: t('page.home'), href: '/' }, { label: title || '…' }]}
+      title={title || ' '}
+      lead={
+        invite
+          ? t('invite.intro', {
+              direction: localized(invite.direction, 'name'),
+              region: localized(invite.direction, 'region'),
+              role: localized(role) ?? invite.role,
+            })
+          : invalid
+            ? t('invite.invalidText')
+            : null
+      }
+    >
         {invalid && (
-          <div role="alert" className="mt-6 rounded-2xl border border-city-border bg-white p-5">
-            <h1 className="text-[18px] font-bold text-city-text">{t('invite.invalidTitle')}</h1>
-            <p className="mt-2 text-[14px] leading-6 text-city-muted">{t('invite.invalidText')}</p>
-            <Link
-              href="/auth/sign-in"
-              className="mt-3 inline-flex min-h-11 items-center text-[13px] text-city-text underline underline-offset-4"
-            >
-              {t('auth.signIn')}
-            </Link>
-          </div>
+          <Link
+            href="/auth/sign-in"
+            className="inline-flex min-h-11 items-center rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700"
+          >
+            {t('auth.signIn')}
+          </Link>
         )}
 
         {!invalid && !invite && (
           <div
-            className="mt-6 h-64 animate-pulse rounded-2xl border border-city-border bg-white"
+            className="h-64 animate-pulse rounded-card bg-city-surface2"
             aria-busy="true"
           />
         )}
 
         {invite && (
           <>
-            <h1 className="mt-6 text-[24px] font-bold tracking-[-0.02em] text-city-text">
-              {isReset ? t('invite.resetTitle') : t('invite.title')}
-            </h1>
-            <p className="mt-2 text-[14px] leading-6 text-city-muted">
-              {t('invite.intro', {
-                direction: localized(invite.direction, 'name'),
-                region: localized(invite.direction, 'region'),
-                role: localized(role) ?? invite.role,
-              })}
-            </p>
             <form
               onSubmit={submit}
-              className="mt-6 rounded-2xl border border-city-border bg-white p-5"
+              className="rounded-card bg-city-surface2 p-5"
             >
               <label className="block text-[13px] font-medium text-city-text">
                 {t('auth.email')}
@@ -165,7 +166,6 @@ export default function InvitePage() {
             </form>
           </>
         )}
-      </div>
-    </main>
+    </PublicPage>
   );
 }
