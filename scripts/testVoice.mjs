@@ -161,7 +161,8 @@ function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
     state,
     sent,
     last: () => sent.at(-1),
-    send: (update) => handleTelegramUpdate(update, { tg, store, now: () => state.clock }),
+    send: (update) =>
+      handleTelegramUpdate(update, { tg, store, now: () => state.clock, voice: true }),
   };
 }
 const chat = { id: CHAT, type: 'private' };

@@ -260,6 +260,39 @@ console.log('invites');
   assert(sent.at(-1).includes('не подключён'), '/stop when not connected');
 }
 
+console.log('waste sites only');
+{
+  const { send, last, state } = setup();
+  await send(start());
+  const keys = last()
+    .extra.reply_markup.keyboard.flat()
+    .map((k) => k.text);
+  assert(last().text.includes('контейнерных площадок'), 'the welcome is about sites');
+  assert(
+    !keys.some((k) => k.includes('Сообщить о проблеме') || k.includes('Мои обращения')),
+    'no appeal buttons in the menu',
+  );
+  await send(start('voice_voice-abai'));
+  assert(last().text.includes('контейнерных площадок'), 'an old appeal link opens the welcome');
+  await send(msg({ text: '📝 Сообщить о проблеме' }));
+  assert(last().text.includes('контейнерных площадок'), 'an old appeal button does too');
+  await send(msg({ text: '/new' }));
+  assert(!state.sessions.get(CHAT)?.voice_step, '/new starts no appeal');
+
+  state.sessions.set(CHAT, { voice_step: 'details', voice_slug: 'voice-abai' });
+  await send(msg({ text: 'текст' }));
+  assert(state.sessions.get(CHAT).voice_step === null, 'an appeal left half-way is dropped');
+  await send({
+    callback_query: { id: 'q', data: 'vc:send', message: { chat: { id: CHAT } } },
+  });
+  assert(last().text.includes('контейнерных площадок'), 'an old appeal button press is answered');
+  await send(msg({ text: '/help' }));
+  assert(
+    last().text.includes('QR-код') && last().text.includes('/tasks'),
+    'help explains QR and /tasks',
+  );
+}
+
 console.log('stickers');
 {
   const sites = Array.from({ length: 9 }, (_, index) => ({

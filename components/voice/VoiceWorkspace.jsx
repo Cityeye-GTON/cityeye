@@ -28,7 +28,6 @@ import { describeGrowth } from '../../lib/voice/analytics';
 import { rateServices } from '../../lib/waste/ratings';
 import { rowsToAppeals } from '../../lib/voice/importRows';
 import { parseCsv } from '../../lib/waste/importRows';
-import { buildVoiceDeepLink } from '../../lib/telegram/deepLink';
 
 const VoiceMap = dynamic(() => import('./VoiceMap'), {
   ssr: false,
@@ -603,20 +602,6 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('appeals.title')}</h1>
       <AppealForm direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
       <ImportPanel direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
-      {overview.telegramBotUsername && (
-        <section className="rounded-xl border border-city-border bg-white p-4">
-          <h2 className="text-[14px] font-semibold text-city-text">{t('appeals.link')}</h2>
-          <p className="mt-1 text-[13px] text-city-muted">{t('appeals.linkHelp')}</p>
-          <a
-            href={buildVoiceDeepLink(overview.telegramBotUsername, direction.slug)}
-            target="_blank"
-            rel="noreferrer"
-            className="mt-2 block break-all text-[13px] text-city-text underline underline-offset-2"
-          >
-            {buildVoiceDeepLink(overview.telegramBotUsername, direction.slug)}
-          </a>
-        </section>
-      )}
       <section className="rounded-xl border border-city-border bg-white p-4">
         <h2 className="text-[14px] font-semibold text-city-text">{t('appeals.all')}</h2>
         {!appeals ? (
