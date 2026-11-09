@@ -96,7 +96,7 @@ console.log('language');
   assert(b.state.sessions.get(CHAT).lang === 'kk', 'remembers the choice');
   assert(b.last().text.includes('Алаңның қазіргі жағдайы'), 'repeats the question in Kazakh');
   assert(
-    keys().some((k) => k.text === 'Таза'),
+    keys().some((k) => k.text.includes('Таза')),
     'statuses are in Kazakh',
   );
   assert(

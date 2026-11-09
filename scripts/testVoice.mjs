@@ -137,6 +137,8 @@ function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
   const store = {
     getVoiceTopics: async (slug) => (slug === 'voice-abai' ? [{ id: 'tid', name: 'Вода' }] : []),
     isVoiceTopic: async (slug, id) => slug === 'voice-abai' && id === 'tid',
+    listVoiceDirections: async () =>
+      state.directions ?? [{ slug: 'voice-abai', name: 'Голос района', region: 'область Абай' }],
     getSession: async () => state.session,
     saveSession: async (_c, fields) => (state.session = { ...state.session, ...fields }),
     getSite: async () => null,
@@ -204,6 +206,7 @@ console.log('resident follows up');
   await joined.send(press('vt:tid'));
   await joined.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
   await joined.send(msg({ text: 'опять нет воды' }));
+  await joined.send(press('vc:send'));
   assert(
     joined.last().text.includes('уже сообщали: обращений 6'),
     'says the problem is already known',
@@ -217,6 +220,7 @@ console.log('resident hears back');
   await b.send(press('vt:tid'));
   await b.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
   await b.send(msg({ text: 'нет воды' }));
+  await b.send(press('vc:send'));
   assert(b.state.watchers.length === 1, 'an appeal with a point is remembered');
   assert(b.state.watchers[0].appealId === 'appeal-1', 'for that appeal');
   assert(b.last().text.includes('мы сообщим'), 'the person is told what to expect');
@@ -226,6 +230,7 @@ console.log('resident hears back');
   await noPoint.send(press('vt:tid'));
   await noPoint.send(msg({ text: 'Семей, Абая 1' }));
   await noPoint.send(msg({ text: 'нет воды' }));
+  await noPoint.send(press('vc:send'));
   assert(noPoint.state.watchers.length === 0, 'an address alone is not remembered');
   assert(!noPoint.last().text.includes('мы сообщим'), 'and promises nothing');
 }
@@ -259,13 +264,31 @@ const toDetails = async (b) => {
   );
   assert(b.state.submitted.length === 0, 'nothing saved yet');
   await b.send(msg({ voice: { file_id: 'v', duration: 5 } }));
+  assert(b.state.submitted.length === 0, 'the appeal is shown first, not sent');
+  assert(
+    b.last().text.includes('Проверьте обращение') &&
+      b.last().text.includes('Тема: Вода') &&
+      b.last().text.includes('Описание: су жоқ'),
+    'the check lists topic and description',
+  );
+  assert(
+    b
+      .last()
+      .extra.reply_markup.inline_keyboard.flat()
+      .some((k) => k.callback_data === 'vc:send'),
+    'offers to send',
+  );
+  await b.send(press('vc:send'));
   const saved = b.state.submitted[0];
   assert(
     saved?.body === 'су жоқ' && saved.voice_lat === 50.41 && saved.voice_topic_id === 'tid',
     'voice saved as text with the point',
   );
   assert(b.last().text.includes('город Семей'), 'tells the district');
-  assert(b.last().extra.reply_markup.remove_keyboard === true, 'removes the location keyboard');
+  assert(
+    b.last().extra.reply_markup.keyboard?.[0]?.[0]?.text === '📝 Сообщить о проблеме',
+    'the main menu replaces the location keyboard',
+  );
   assert(b.state.session.voice_step === null, 'conversation ends');
 }
 {
@@ -274,6 +297,7 @@ const toDetails = async (b) => {
   await b.send(press('vt:tid'));
   await b.send(msg({ text: 'Семей, ул. Абая' }));
   await b.send(press('vs:skip'));
+  await b.send(press('vc:send'));
   assert(
     b.state.submitted[0].voice_address === 'Семей, ул. Абая' && b.state.submitted[0].body === null,
     'address and no description',
@@ -288,6 +312,7 @@ const toDetails = async (b) => {
     'failed recognition asks for text, keeps the conversation',
   );
   await b.send(msg({ text: 'нет воды' }));
+  await b.send(press('vc:send'));
   assert(b.state.submitted[0]?.body === 'нет воды', 'text then works');
 }
 {
@@ -301,7 +326,7 @@ const toDetails = async (b) => {
 {
   const b = setup();
   await b.send(press('vt:tid'));
-  assert(b.last().text.includes('ссылку'), 'button without a conversation');
+  assert(b.last().text.includes('Сообщить о проблеме'), 'button without a conversation');
   await b.send(msg({ text: '/start voice_voice-abai' }));
   await b.send(press('vt:forged'));
   assert(b.state.session.voice_step === 'topic', 'forged topic is refused');
@@ -312,12 +337,113 @@ const toDetails = async (b) => {
   const b = setup();
   await toDetails(b);
   await b.send(msg({ text: 'первое' }));
+  await b.send(press('vc:send'));
   await toDetails(b);
   await b.send(msg({ text: 'второе' }));
+  await b.send(press('vc:send'));
   assert(b.state.submitted.length === 1, 'second appeal within 30 s is refused');
   b.state.clock += 31_000;
-  await b.send(msg({ text: 'второе' }));
+  await b.send(press('vc:send'));
   assert(b.state.submitted.length === 2, 'allowed after the interval');
+}
+
+console.log('menu and steps');
+{
+  const b = setup();
+  await b.send(msg({ text: '/start' }));
+  const menu = b
+    .last()
+    .extra.reply_markup.keyboard.flat()
+    .map((k) => k.text);
+  assert(
+    menu.includes('📝 Сообщить о проблеме') && menu.includes('📋 Мои обращения'),
+    'welcome shows the menu',
+  );
+
+  await b.send(msg({ text: '📝 Сообщить о проблеме' }));
+  assert(b.state.session.voice_slug === 'voice-abai', 'one direction starts at once');
+  const topicKeys = b.last().extra.reply_markup.inline_keyboard.flat();
+  assert(
+    topicKeys.some((k) => k.callback_data === 'vt:tid'),
+    'shows topics',
+  );
+  assert(
+    topicKeys.some((k) => k.callback_data === 'vc:cancel'),
+    'and a way out',
+  );
+
+  await b.send(press('vt:tid'));
+  const placeKeys = b
+    .last()
+    .extra.reply_markup.keyboard.flat()
+    .map((k) => k.text);
+  assert(
+    placeKeys.includes('⬅️ Назад') && placeKeys.includes('✖️ Отмена'),
+    'place step can go back',
+  );
+  await b.send(msg({ text: '⬅️ Назад' }));
+  assert(b.state.session.voice_step === 'topic', '"Back" is not taken for an address');
+
+  await b.send(press('vt:tid'));
+  await b.send(msg({ text: 'Семей, Абая 1' }));
+  await b.send(press('vc:back'));
+  assert(
+    b.state.session.voice_step === 'place' && b.state.session.voice_address === null,
+    'back from the description asks the place again',
+  );
+  await b.send(msg({ text: 'Семей, Абая 2' }));
+  await b.send(msg({ text: 'нет света' }));
+  await b.send(msg({ text: 'нет света второй день' }));
+  assert(
+    b.state.session.voice_step === 'confirm' &&
+      b.state.session.voice_body === 'нет света второй день',
+    'a new text at the check replaces the description',
+  );
+  await b.send(press('vc:back'));
+  assert(b.state.session.voice_step === 'details', '"Edit" goes back to the description');
+
+  await b.send(press('vc:cancel'));
+  assert(
+    b.state.session.voice_step === null && b.state.submitted.length === 0,
+    'cancel drops the draft and sends nothing',
+  );
+  assert(b.last().text.includes('отменено'), 'and says so');
+  assert(b.last().extra.reply_markup.keyboard, 'with the menu back');
+}
+{
+  const b = setup();
+  b.state.directions = [
+    { slug: 'voice-abai', name: 'Голос района', region: 'область Абай' },
+    { slug: 'voice-other', name: 'Голос района', region: 'Қонаев' },
+  ];
+  await b.send(msg({ text: '/new' }));
+  const keys = b.last().extra.reply_markup.inline_keyboard.flat();
+  assert(
+    keys.length === 2 && keys[0].callback_data === 'vd:voice-abai',
+    'several directions: choose one',
+  );
+  await b.send(press('vd:voice-forged'));
+  assert(b.last().text.includes('не найдено'), 'a forged direction is refused');
+  await b.send(press('vd:voice-abai'));
+  assert(b.state.session.voice_step === 'topic', 'a chosen direction starts the appeal');
+
+  const none = setup();
+  none.state.directions = [];
+  await none.send(msg({ text: '📝 Сообщить о проблеме' }));
+  assert(none.last().text.includes('не принимаются'), 'no directions: says so');
+}
+{
+  const b = setup();
+  await b.send(msg({ text: '/help' }));
+  assert(b.last().text.includes('Мои обращения'), '/help explains');
+  await b.send(msg({ text: '🌐 Қазақша' }));
+  assert(b.state.session.lang === 'kk', 'the menu switches language');
+  assert(
+    b.last().extra.reply_markup.keyboard[0][0].text === '📝 Мәселе туралы хабарлау',
+    'and redraws itself in Kazakh',
+  );
+  await b.send(msg({ text: '📋 Мои обращения' }));
+  assert(b.last().text.includes('өтініш'), 'an old Russian button still works, answered in Kazakh');
 }
 
 console.log('wav');
