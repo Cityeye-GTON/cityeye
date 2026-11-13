@@ -42,6 +42,8 @@
     "build:vinext": "node scripts/buildVinext.mjs",
     "start:vinext": "vite preview",
     "deploy:vinext": "vinext-cloudflare deploy",
+    "deploy:konaev": "NEXT_PUBLIC_SITE_DIRECTION=waste-konaev NEXT_PUBLIC_ENABLE_DEMO=false ENABLE_DEMO_AUTH=false NODE_ENV=production vinext-cloudflare deploy",
+    "deploy:abai": "NEXT_PUBLIC_SITE_DIRECTION=voice-abai NEXT_PUBLIC_ENABLE_DEMO=false ENABLE_DEMO_AUTH=false NODE_ENV=production vinext-cloudflare deploy --env abai",
     "telegram:commands": "node --env-file=.env.local scripts/setTelegramCommands.mjs",
     "test:carrier": "node scripts/testCarrierBot.mjs"
   },

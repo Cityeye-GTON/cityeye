@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { ChevronRight, Info, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { SITE_DIRECTION, SITE_HOME } from '../../lib/site';
 import { LanguageSwitch } from './LanguageSwitch';
 
 /**
@@ -16,7 +17,7 @@ export function SiteHeader({ children }) {
     <header className="border-b border-city-border bg-white">
       <div className="mx-auto flex min-h-14 w-full max-w-[960px] items-center gap-3 px-5">
         <Link
-          href="/"
+          href={SITE_HOME}
           className="flex shrink-0 items-center gap-2 text-[16px] font-semibold text-city-text"
         >
           <span
@@ -165,11 +166,13 @@ export function SiteFooter() {
           {t('footer.about')}
         </p>
         <ul className="mt-6 flex flex-col gap-3 text-[15px]">
-          <li>
-            <Link href="/" className="hover:underline">
-              {t('footer.directions')}
-            </Link>
-          </li>
+          {!SITE_DIRECTION && (
+            <li>
+              <Link href="/" className="hover:underline">
+                {t('footer.directions')}
+              </Link>
+            </li>
+          )}
           <li>
             <Link href="/auth/sign-in" className="hover:underline">
               {t('footer.staff')}

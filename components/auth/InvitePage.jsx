@@ -7,6 +7,7 @@ import { acceptInvite, readInvite } from '../../lib/client/api';
 import { supabase } from '../../lib/client/supabase';
 import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { SITE_HOME } from '../../lib/site';
 import { PublicPage } from '../ui/PageParts';
 
 const MIN_PASSWORD_LENGTH = 10;
@@ -75,7 +76,7 @@ export default function InvitePage() {
   return (
     <PublicPage
       narrow
-      breadcrumbs={[{ label: t('page.home'), href: '/' }, { label: title || '…' }]}
+      breadcrumbs={[{ label: t('page.home'), href: SITE_HOME }, { label: title || '…' }]}
       title={title || ' '}
       lead={
         invite
@@ -89,83 +90,77 @@ export default function InvitePage() {
             : null
       }
     >
-        {invalid && (
-          <Link
-            href="/auth/sign-in"
-            className="inline-flex min-h-11 items-center rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700"
-          >
-            {t('auth.signIn')}
-          </Link>
-        )}
+      {invalid && (
+        <Link
+          href="/auth/sign-in"
+          className="inline-flex min-h-11 items-center rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700"
+        >
+          {t('auth.signIn')}
+        </Link>
+      )}
 
-        {!invalid && !invite && (
-          <div
-            className="h-64 animate-pulse rounded-card bg-city-surface2"
-            aria-busy="true"
-          />
-        )}
+      {!invalid && !invite && (
+        <div className="h-64 animate-pulse rounded-card bg-city-surface2" aria-busy="true" />
+      )}
 
-        {invite && (
-          <>
-            <form
-              onSubmit={submit}
-              className="rounded-card bg-city-surface2 p-5"
-            >
-              <label className="block text-[13px] font-medium text-city-text">
-                {t('auth.email')}
-                <input
-                  type="email"
-                  readOnly
-                  autoComplete="username"
-                  value={invite.email}
-                  className={`${FIELD} bg-city-surface2 text-city-muted`}
-                />
-              </label>
-              {needsNewPassword && !isReset && (
-                <label className="mt-3 block text-[13px] font-medium text-city-text">
-                  {t('invite.name')}
-                  <input
-                    required
-                    maxLength={200}
-                    autoComplete="name"
-                    value={name}
-                    onChange={(event) => setName(event.target.value)}
-                    className={FIELD}
-                  />
-                </label>
-              )}
+      {invite && (
+        <>
+          <form onSubmit={submit} className="rounded-card bg-city-surface2 p-5">
+            <label className="block text-[13px] font-medium text-city-text">
+              {t('auth.email')}
+              <input
+                type="email"
+                readOnly
+                autoComplete="username"
+                value={invite.email}
+                className={`${FIELD} bg-city-surface2 text-city-muted`}
+              />
+            </label>
+            {needsNewPassword && !isReset && (
               <label className="mt-3 block text-[13px] font-medium text-city-text">
-                {needsNewPassword ? t('invite.newPassword') : t('invite.existingPassword')}
+                {t('invite.name')}
                 <input
-                  type="password"
                   required
-                  minLength={needsNewPassword ? MIN_PASSWORD_LENGTH : undefined}
-                  autoComplete={needsNewPassword ? 'new-password' : 'current-password'}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
+                  maxLength={200}
+                  autoComplete="name"
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
                   className={FIELD}
                 />
               </label>
-              {needsNewPassword && (
-                <p className="mt-1 text-[12px] text-city-muted">
-                  {t('invite.passwordHint', { n: MIN_PASSWORD_LENGTH })}
-                </p>
-              )}
-              <button
-                type="submit"
-                disabled={busy}
-                className="mt-4 min-h-12 w-full rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
-              >
-                {busy ? t('common.saving') : isReset ? t('invite.resetAccept') : t('invite.accept')}
-              </button>
-              {error && (
-                <p role="alert" className="mt-3 text-[13px] text-rose-700">
-                  {error}
-                </p>
-              )}
-            </form>
-          </>
-        )}
+            )}
+            <label className="mt-3 block text-[13px] font-medium text-city-text">
+              {needsNewPassword ? t('invite.newPassword') : t('invite.existingPassword')}
+              <input
+                type="password"
+                required
+                minLength={needsNewPassword ? MIN_PASSWORD_LENGTH : undefined}
+                autoComplete={needsNewPassword ? 'new-password' : 'current-password'}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className={FIELD}
+              />
+            </label>
+            {needsNewPassword && (
+              <p className="mt-1 text-[12px] text-city-muted">
+                {t('invite.passwordHint', { n: MIN_PASSWORD_LENGTH })}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={busy}
+              className="mt-4 min-h-12 w-full rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
+            >
+              {busy ? t('common.saving') : isReset ? t('invite.resetAccept') : t('invite.accept')}
+            </button>
+            {error && (
+              <p role="alert" className="mt-3 text-[13px] text-rose-700">
+                {error}
+              </p>
+            )}
+          </form>
+        </>
+      )}
     </PublicPage>
   );
 }

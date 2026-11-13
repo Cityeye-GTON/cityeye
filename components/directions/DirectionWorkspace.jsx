@@ -19,6 +19,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { getMyDirectionRole } from '../../lib/client/api';
 import { DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { SITE_DIRECTION, SITE_HOME } from '../../lib/site';
 import {
   canSeeAlerts,
   canSeeScreen,
@@ -92,18 +93,25 @@ function DirectionHeader({
     <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-city-border bg-white px-3 py-2 sm:static sm:flex-wrap sm:gap-x-4 sm:gap-y-0 sm:px-5 sm:pb-0 sm:pt-2.5">
       <HeaderLogo />
 
-      <select
-        aria-label={t('direction.label')}
-        value={direction.slug}
-        onChange={(event) => router.push(`/d/${event.target.value}`)}
-        className="min-w-0 flex-1 rounded-lg border border-city-border-hover bg-white px-2.5 py-1.5 text-[14px] font-medium text-city-text sm:!w-auto sm:flex-none"
-      >
-        {directions.map((item) => (
-          <option key={item.slug} value={item.slug}>
-            {localized(item, 'name')} · {localized(item, 'region')}
-          </option>
-        ))}
-      </select>
+      {/* One site per pilot: its direction is fixed, so there is nothing to switch. */}
+      {SITE_DIRECTION ? (
+        <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-city-text sm:flex-none">
+          {localized(direction, 'name')} · {localized(direction, 'region')}
+        </span>
+      ) : (
+        <select
+          aria-label={t('direction.label')}
+          value={direction.slug}
+          onChange={(event) => router.push(`/d/${event.target.value}`)}
+          className="min-w-0 flex-1 rounded-lg border border-city-border-hover bg-white px-2.5 py-1.5 text-[14px] font-medium text-city-text sm:!w-auto sm:flex-none"
+        >
+          {directions.map((item) => (
+            <option key={item.slug} value={item.slug}>
+              {localized(item, 'name')} · {localized(item, 'region')}
+            </option>
+          ))}
+        </select>
+      )}
 
       <nav
         aria-label={t('direction.screens')}
@@ -161,7 +169,7 @@ function BackToDirections() {
   const { t } = useI18n();
   return (
     <Link
-      href="/"
+      href={SITE_HOME}
       className="mt-4 inline-flex min-h-11 items-center rounded-lg border border-gov-600 bg-white px-4 text-[14px] font-semibold text-gov-600 hover:bg-gov-50"
     >
       {t('direction.back')}

@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { SITE_HOME } from '../../lib/site';
 
 /** The parts every header shares, so all screens read as one product. */
 export function HeaderLogo() {
   return (
     <Link
-      href="/"
+      href={SITE_HOME}
       aria-label="CityEye"
       className="flex shrink-0 items-center gap-2 text-[16px] font-semibold text-city-text"
     >
