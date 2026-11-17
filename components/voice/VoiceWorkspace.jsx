@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MapLegend } from '../ui/Fold';
 import dynamic from 'next/dynamic';
 import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 import {
@@ -291,7 +292,7 @@ function MapScreen({ direction, overview, roleId, refresh }) {
             }}
           />
         </div>
-        <ul className="absolute left-2 right-2 top-2 flex flex-wrap gap-x-3 gap-y-0.5 rounded-lg border border-city-border bg-white/95 px-2.5 py-1.5 text-[11px] text-city-text shadow-sm sm:left-14 sm:right-auto sm:flex-col sm:text-[12px]">
+        <MapLegend storageKey="voice-legend">
           <li className="flex items-center gap-1.5">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-red-600" />
             {t('voice.legendProblem')}
@@ -304,7 +305,7 @@ function MapScreen({ direction, overview, roleId, refresh }) {
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-gov-600/40" />
             {t('voice.legendCells')}
           </li>
-        </ul>
+        </MapLegend>
       </div>
       <MapPanel
         title={selected ? selected.topicName : t('voice.openCount', { n: open.length })}

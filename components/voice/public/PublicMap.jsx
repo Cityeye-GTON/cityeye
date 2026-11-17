@@ -7,6 +7,7 @@ import { AlertTriangle, CheckCircle2, Clock3, Layers, Send, Sparkles, X } from '
 import { useI18n } from '../../../lib/i18n/useI18n';
 import { ProblemStory } from './PublicFeed';
 import { problemStage, publicText, topicLook } from './publicText';
+import { FoldBody, FoldButton, useFolded } from '../../ui/Fold';
 
 const YandexMap = dynamic(() => import('../../YandexMap'), {
   ssr: false,
@@ -58,6 +59,11 @@ export default function PublicMap({ direction, overview, onReport, reportHref })
   const [filterId, setFilterId] = useState('all');
   const [layer, setLayer] = useState('both');
   const [selectedId, setSelectedId] = useState(null);
+  // On a phone the panel covers much of the map, so it starts folded there.
+  const [panelFolded, togglePanel] = useFolded(
+    'public-map-panel',
+    typeof window !== 'undefined' && window.innerWidth < 640,
+  );
   const text = (key, params) => publicText(lang, key, params);
 
   const problems = useMemo(() => overview?.problems ?? [], [overview]);
@@ -126,9 +132,13 @@ export default function PublicMap({ direction, overview, onReport, reportHref })
           </section>
         )}
 
-        <div className="glass-strong pointer-events-auto w-full max-w-[1060px] p-3 sm:p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-5">
-            <div className="shrink-0">
+        <div
+          className={`glass-strong pointer-events-auto w-full p-3 transition-[max-width] duration-300 sm:p-4 ${
+            panelFolded ? 'max-w-[560px]' : 'max-w-[1060px]'
+          }`}
+        >
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-[12px] font-medium text-city-muted">
                 <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-500" />
                 {text('mapTitle')}
@@ -136,41 +146,44 @@ export default function PublicMap({ direction, overview, onReport, reportHref })
               <p className="text-[17px] font-semibold leading-tight text-city-text">
                 {overview ? text('inView', { n: openCount }) : '…'}
               </p>
-              {overview && (
+              {overview && !panelFolded && (
                 <p className="text-[12px] text-city-muted">
                   {text('appealsInPeriod', { days: overview.days, n: overview.analytics.total })}
                 </p>
               )}
             </div>
-
-            <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] lg:flex-wrap">
-              {FILTERS.map(({ id, key, icon: Icon }) => (
-                <Pill key={id} active={filterId === id} onClick={() => setFilterId(id)}>
-                  <Icon size={14} aria-hidden="true" />
-                  {text(key)}
-                </Pill>
-              ))}
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] lg:ml-auto">
-              <Layers size={16} aria-hidden="true" className="shrink-0 text-city-muted" />
-              {LAYERS.map(({ id, key }) => (
-                <Pill key={id} active={layer === id} onClick={() => setLayer(id)}>
-                  {text(key)}
-                </Pill>
-              ))}
-            </div>
-
             <Link
               href={reportHref}
               prefetch={false}
               onClick={onReport}
-              className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-gov-600 px-5 text-[14px] font-semibold text-white hover:bg-gov-700"
+              className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-lg bg-gov-600 px-4 text-[14px] font-semibold text-white hover:bg-gov-700 sm:px-5"
             >
               <Send size={16} aria-hidden="true" />
-              {text('newAppeal')}
+              <span className={panelFolded ? 'hidden sm:inline' : ''}>{text('newAppeal')}</span>
             </Link>
+            <FoldButton folded={panelFolded} onToggle={togglePanel} label={text('mapTitle')} />
           </div>
+
+          <FoldBody folded={panelFolded}>
+            <div className="flex flex-col gap-2 pt-3 lg:flex-row lg:items-center lg:gap-5">
+              <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] lg:flex-wrap">
+                {FILTERS.map(({ id, key, icon: Icon }) => (
+                  <Pill key={id} active={filterId === id} onClick={() => setFilterId(id)}>
+                    <Icon size={14} aria-hidden="true" />
+                    {text(key)}
+                  </Pill>
+                ))}
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] lg:ml-auto">
+                <Layers size={16} aria-hidden="true" className="shrink-0 text-city-muted" />
+                {LAYERS.map(({ id, key }) => (
+                  <Pill key={id} active={layer === id} onClick={() => setLayer(id)}>
+                    {text(key)}
+                  </Pill>
+                ))}
+              </div>
+            </div>
+          </FoldBody>
         </div>
       </div>
     </div>

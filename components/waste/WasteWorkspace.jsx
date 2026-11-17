@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MapLegend } from '../ui/Fold';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { History, LocateFixed, MapPin } from 'lucide-react';
@@ -325,7 +326,7 @@ function MapScreen({ direction, data, roleId, refresh, active, navKey }) {
             onSelect={selectSite}
           />
         </div>
-        <ul className="absolute left-2 right-2 top-2 flex flex-wrap gap-x-3 gap-y-0.5 rounded-lg border border-city-border bg-white/95 px-2.5 py-1.5 text-[11px] text-city-text shadow-sm sm:left-14 sm:right-auto sm:flex-col sm:text-[12px]">
+        <MapLegend storageKey="waste-legend">
           {[
             ...Object.entries(SITE_STATUSES).map(([id, meta]) => ({
               id,
@@ -350,7 +351,7 @@ function MapScreen({ direction, data, roleId, refresh, active, navKey }) {
               </button>
             </li>
           ))}
-        </ul>
+        </MapLegend>
         {data.sites.length > 0 && (
           <button
             type="button"

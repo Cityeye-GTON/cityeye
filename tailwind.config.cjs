@@ -45,13 +45,13 @@ module.exports = {
           resolved: '#16a34a',
         },
       },
-      // Small, even corners everywhere: controls 4px, boxes 8px.
+      // Soft, rounded corners: controls 12px, boxes 18–24px, as in the first CityEye.
       borderRadius: {
-        lg: '4px',
-        xl: '6px',
-        '2xl': '8px',
-        '3xl': '8px',
-        card: '8px',
+        lg: '12px',
+        xl: '16px',
+        '2xl': '20px',
+        '3xl': '24px',
+        card: '20px',
       },
       // Flat: boxes are told apart by borders and grey fills, not shadows.
       // Only things that float above the page (menus, dialogs) keep one.

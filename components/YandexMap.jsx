@@ -12,7 +12,12 @@ import {
 
 const DEFAULT_CENTER = [43.238949, 76.889709];
 const DEFAULT_ZOOM = 13;
-const MAP_CONTROLS = ['zoomControl'];
+const PHONE_WIDTH_PX = 640;
+
+/** Phones zoom with two fingers; on-screen buttons would sit under the header. */
+function mapControls() {
+  return window.innerWidth < PHONE_WIDTH_PX ? [] : ['zoomControl'];
+}
 
 function hasValidCoords(lat, lng) {
   return (
@@ -311,7 +316,7 @@ export default function YandexMap({
 
         const map = new ymaps.Map(
           containerRef.current,
-          { ...initialViewRef.current, controls: MAP_CONTROLS },
+          { ...initialViewRef.current, controls: mapControls() },
           { suppressMapOpenBlock: true, yandexMapAutoSwitch: false, autoFitToViewport: 'always' },
         );
 

@@ -16,6 +16,7 @@ import { useI18n } from '../../lib/i18n/useI18n';
 import { describeGrowth } from '../../lib/voice/analytics';
 import { rateServices } from '../../lib/waste/ratings';
 import { InstructionForm } from './InstructionForm';
+import { FoldSection } from '../ui/Fold';
 
 const MS_PER_DAY = 86_400_000;
 // Open and nobody has written anything for this long: the problem has stalled.
@@ -413,8 +414,7 @@ export default function VoiceDashboard({ overview, days, setDays, exportButton, 
         />
       </div>
 
-      <section className="mt-4 rounded-xl border border-city-border bg-white p-4">
-        <h2 className="text-[15px] font-semibold text-city-text">{text('chartTitle')}</h2>
+      <FoldSection className="mt-4" title={text('chartTitle')} storageKey="dash-chart">
         <div className="mt-3 h-[260px]">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={figures.chart} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
@@ -468,11 +468,14 @@ export default function VoiceDashboard({ overview, days, setDays, exportButton, 
             </AreaChart>
           </ResponsiveContainer>
         </div>
-      </section>
+      </FoldSection>
 
-      <section className="mt-4">
-        <h2 className="text-[17px] font-semibold text-city-text">{text('control')}</h2>
-        <p className="text-[13px] text-city-muted">{text('controlLead')}</p>
+      <FoldSection
+        className="mt-4"
+        title={text('control')}
+        subtitle={text('controlLead')}
+        storageKey="dash-control"
+      >
         <div className="mt-2 grid gap-3 lg:grid-cols-3">
           <ControlColumn
             roleId={roleId}
@@ -508,11 +511,10 @@ export default function VoiceDashboard({ overview, days, setDays, exportButton, 
             }))}
           />
         </div>
-      </section>
+      </FoldSection>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <section className="rounded-xl border border-city-border bg-white p-4">
-          <h2 className="text-[15px] font-semibold text-city-text">{text('districts')}</h2>
+        <FoldSection title={text('districts')} storageKey="dash-districts">
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <thead className="text-city-muted">
@@ -547,11 +549,13 @@ export default function VoiceDashboard({ overview, days, setDays, exportButton, 
               </tbody>
             </table>
           </div>
-        </section>
+        </FoldSection>
 
-        <section className="rounded-xl border border-city-border bg-white p-4">
-          <h2 className="text-[15px] font-semibold text-city-text">{text('services')}</h2>
-          <p className="text-[12px] text-city-muted">{text('servicesLead')}</p>
+        <FoldSection
+          title={text('services')}
+          subtitle={text('servicesLead')}
+          storageKey="dash-services"
+        >
           <div className="mt-2 overflow-x-auto">
             <table className="w-full text-left text-[13px]">
               <thead className="text-city-muted">
@@ -597,12 +601,15 @@ export default function VoiceDashboard({ overview, days, setDays, exportButton, 
               </tbody>
             </table>
           </div>
-        </section>
+        </FoldSection>
       </div>
 
-      <section className="mt-4 rounded-xl border border-city-border bg-white p-4">
-        <h2 className="text-[15px] font-semibold text-city-text">{text('growing')}</h2>
-        <p className="text-[12px] text-city-muted">{text('growingLead')}</p>
+      <FoldSection
+        className="mt-4"
+        title={text('growing')}
+        subtitle={text('growingLead')}
+        storageKey="dash-growing"
+      >
         {figures.growing.length === 0 ? (
           <p className="mt-2 text-[13px] text-city-muted">{text('nothingGrows')}</p>
         ) : (
@@ -618,7 +625,7 @@ export default function VoiceDashboard({ overview, days, setDays, exportButton, 
             ))}
           </ul>
         )}
-      </section>
+      </FoldSection>
     </div>
   );
 }

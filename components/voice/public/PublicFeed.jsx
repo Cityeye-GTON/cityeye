@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, MapPin, Plus, Search, UserRound } from 'lucide-react';
 import { getResidentAppeals } from '../../../lib/client/api';
+import { FoldSection } from '../../ui/Fold';
 import { useI18n } from '../../../lib/i18n/useI18n';
 import { useDirectionNav } from '../../directions/DirectionNav';
 import {
@@ -155,11 +156,11 @@ function TopicBars({ overview }) {
   if (rows.length === 0) return null;
 
   return (
-    <section className="rounded-card border border-city-border bg-white p-4">
-      <h2 className="text-[15px] font-semibold text-city-text">{publicText(lang, 'topTopics')}</h2>
-      <p className="text-[12px] text-city-muted">
-        {publicText(lang, 'period', { days: overview.days })}
-      </p>
+    <FoldSection
+      title={publicText(lang, 'topTopics')}
+      subtitle={publicText(lang, 'period', { days: overview.days })}
+      storageKey="feed-topics"
+    >
       <ul className="mt-3 flex flex-col gap-2.5">
         {rows.map((row) => (
           <li key={row.id}>
@@ -176,7 +177,7 @@ function TopicBars({ overview }) {
           </li>
         ))}
       </ul>
-    </section>
+    </FoldSection>
   );
 }
 
@@ -221,8 +222,7 @@ function MyAppeals({ direction, overview }) {
   const topics = new Map(overview.topics.map((topic) => [topic.id, topic]));
 
   return (
-    <section id="mine" className="scroll-mt-20 rounded-card border border-city-border bg-white p-4">
-      <h2 className="text-[15px] font-semibold text-city-text">{text('mine')}</h2>
+    <FoldSection id="mine" title={text('mine')} storageKey="feed-mine" className="scroll-mt-20">
       {state.failed && <p className="mt-2 text-[13px] text-rose-700">{text('mineFailed')}</p>}
       {!state.items && !state.failed && (
         <div className="mt-2 h-12 animate-pulse rounded-lg bg-city-surface2" aria-busy="true" />
@@ -262,7 +262,7 @@ function MyAppeals({ direction, overview }) {
           })}
         </ul>
       )}
-    </section>
+    </FoldSection>
   );
 }
 
@@ -270,8 +270,7 @@ function HowItWorks() {
   const { lang } = useI18n();
   const steps = ['how1', 'how2', 'how3', 'how4'];
   return (
-    <section className="rounded-card border border-city-border bg-city-surface2 p-4">
-      <h2 className="text-[15px] font-semibold text-city-text">{publicText(lang, 'howTitle')}</h2>
+    <FoldSection title={publicText(lang, 'howTitle')} storageKey="feed-how">
       <ol className="mt-2 flex flex-col gap-2">
         {steps.map((key, index) => (
           <li key={key} className="flex items-start gap-2.5 text-[13px] text-city-text">
@@ -282,7 +281,7 @@ function HowItWorks() {
           </li>
         ))}
       </ol>
-    </section>
+    </FoldSection>
   );
 }
 
