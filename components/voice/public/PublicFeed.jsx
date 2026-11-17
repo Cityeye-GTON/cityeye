@@ -285,6 +285,41 @@ function HowItWorks() {
   );
 }
 
+/** A labelled row of filter buttons; one is chosen at a time. */
+function FilterGroup({ label, children }) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-start"
+    >
+      <span className="w-16 shrink-0 text-[13px] font-semibold text-city-text sm:pt-2.5">
+        {label}
+      </span>
+      <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-wrap">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function FilterChip({ active, onClick, children }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-md border px-3 text-[13px] font-medium ${
+        active
+          ? 'border-gov-600 bg-gov-600 text-white'
+          : 'border-city-border-hover bg-white text-city-text hover:border-gov-600 hover:text-gov-700'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
 export default function PublicFeed({ direction, overview }) {
   const { lang, localized } = useI18n();
   const { onLinkClick } = useDirectionNav();
@@ -354,70 +389,56 @@ export default function PublicFeed({ direction, overview }) {
           />
         </div>
 
-        <label className="relative mt-4 block">
-          <span className="sr-only">{text('search')}</span>
-          <Search
-            size={16}
-            aria-hidden="true"
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-city-muted"
-          />
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={text('search')}
-            className="min-h-11 w-full rounded-full border border-city-border bg-city-surface2 pl-9 pr-4 text-[14px] text-city-text"
-          />
-        </label>
-
-        <div className="mt-3 flex gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-wrap">
-          {STAGE_FILTERS.map(({ id, key }) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={stage === id}
-              onClick={() => setStage(id)}
-              className={`min-h-10 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold ${
-                stage === id ? 'bg-gov-600 text-white' : 'text-city-text hover:bg-city-surface2'
-              }`}
-            >
-              {text(key)}
-              {id !== 'all' && counts[id] ? ` · ${counts[id]}` : ''}
-            </button>
-          ))}
-        </div>
-        <div className="mt-1 flex gap-1.5 overflow-x-auto [scrollbar-width:none] sm:flex-wrap">
-          <button
-            type="button"
-            aria-pressed={topicId === 'all'}
-            onClick={() => setTopicId('all')}
-            className={`flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold ${
-              topicId === 'all' ? 'bg-gov-600 text-white' : 'text-city-text hover:bg-city-surface2'
-            }`}
-          >
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-current opacity-70" />
-            {text('allTopics')}
-          </button>
-          {topicsWithProblems.map((topic) => (
-            <button
-              key={topic.id}
-              type="button"
-              aria-pressed={topicId === topic.id}
-              onClick={() => setTopicId(topic.id)}
-              className={`flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold ${
-                topicId === topic.id
-                  ? 'bg-gov-600 text-white'
-                  : 'text-city-text hover:bg-city-surface2'
-              }`}
-            >
-              <span
+        <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-city-border pt-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <label className="block text-[13px] font-semibold text-city-text">
+            {text('searchLabel')}
+            <span className="relative mt-1.5 block">
+              <Search
+                size={16}
                 aria-hidden="true"
-                className="h-2 w-2 rounded-full"
-                style={{ background: topicLook(topic).color }}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-city-muted"
               />
-              {localized(topic, 'name')}
-            </button>
-          ))}
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={text('search')}
+                className="min-h-11 w-full rounded-md border border-city-border-hover bg-white pl-9 pr-3 text-[14px] text-city-text"
+              />
+            </span>
+          </label>
+
+          <div className="flex min-w-0 flex-col gap-3">
+            <FilterGroup label={text('statusLabel')}>
+              {STAGE_FILTERS.map(({ id, key }) => (
+                <FilterChip key={id} active={stage === id} onClick={() => setStage(id)}>
+                  {text(key)}
+                  {id !== 'all' && (
+                    <span className="tabular-nums opacity-70">{counts[id] ?? 0}</span>
+                  )}
+                </FilterChip>
+              ))}
+            </FilterGroup>
+            <FilterGroup label={text('topicLabel')}>
+              <FilterChip active={topicId === 'all'} onClick={() => setTopicId('all')}>
+                {text('allTopics')}
+              </FilterChip>
+              {topicsWithProblems.map((topic) => (
+                <FilterChip
+                  key={topic.id}
+                  active={topicId === topic.id}
+                  onClick={() => setTopicId(topic.id)}
+                >
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 rounded-full"
+                    style={{ background: topicLook(topic).color }}
+                  />
+                  {localized(topic, 'name')}
+                </FilterChip>
+              ))}
+            </FilterGroup>
+          </div>
         </div>
       </section>
 

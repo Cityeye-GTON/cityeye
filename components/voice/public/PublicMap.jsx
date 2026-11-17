@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Clock3, Layers, Send, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Clock3, Layers, ListFilter, Send, X } from 'lucide-react';
 import { useI18n } from '../../../lib/i18n/useI18n';
 import { ProblemStory } from './PublicFeed';
 import { problemStage, publicText, topicLook } from './publicText';
@@ -15,7 +15,7 @@ const YandexMap = dynamic(() => import('../../YandexMap'), {
 });
 
 const FILTERS = [
-  { id: 'all', key: 'filterAll', icon: Sparkles },
+  { id: 'all', key: 'filterAll', icon: ListFilter },
   { id: 'overdue', key: 'filterOverdue', icon: AlertTriangle },
   { id: 'work', key: 'filterWork', icon: Clock3 },
   { id: 'resolved', key: 'filterResolved', icon: CheckCircle2 },
@@ -43,10 +43,10 @@ function Pill({ active, onClick, children }) {
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition ${
+      className={`flex min-h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-[13px] font-semibold transition ${
         active
           ? 'border-gov-600 bg-gov-600 text-white'
-          : 'border-white/90 bg-white/60 text-city-text hover:bg-white'
+          : 'border-city-border bg-white text-city-text hover:border-city-border-hover hover:bg-city-surface2'
       }`}
     >
       {children}

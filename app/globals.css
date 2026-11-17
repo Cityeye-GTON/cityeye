@@ -59,7 +59,7 @@ body {
 
 button {
   cursor: pointer;
-  border-radius: 12px;
+  border-radius: 6px;
   font-size: 0.875rem;
   font-weight: 500;
   font-family: inherit;
@@ -85,7 +85,7 @@ textarea,
 select {
   background: #fff;
   border: 1px solid #d1d5db;
-  border-radius: 12px;
+  border-radius: 6px;
   color: var(--text);
   padding: 9px 12px;
   font-size: 0.9rem;
@@ -363,142 +363,63 @@ select {
 }
 
 /*
- * Frosted glass, as in the first CityEye: see-through layers over a soft,
- * colourful background. Inside .glass-scope every white bordered box becomes a
- * glass card, so all screens of both sites change together. .glass-strong is
- * for what floats over the map; .glass-bar for headers and the bottom menu.
+ * The look of a government service: a light grey page, white boxes with a thin
+ * border, one blue for actions, no decoration. The class names stay so every
+ * screen of both sites follows this in one place.
+ *   .glass-scope  the page: light grey, so white boxes stand out
+ *   .glass-strong what floats over a map: solid white, a small shadow
+ *   .glass-bar    headers and the bottom menu: white with a border
  */
-:root {
-  --glass-fill: rgba(255, 255, 255, 0.46);
-  --glass-fill-strong: rgba(255, 255, 255, 0.58);
-  --glass-edge: rgba(255, 255, 255, 0.7);
-  --glass-blur: blur(28px) saturate(180%);
-  --glass-shine: inset 0 1px 0 rgba(255, 255, 255, 0.75), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-}
-
 .glass-scope {
-  background:
-    radial-gradient(900px 620px at 6% -8%, rgba(11, 78, 162, 0.28), transparent 62%),
-    radial-gradient(760px 560px at 102% 6%, rgba(16, 185, 129, 0.22), transparent 60%),
-    radial-gradient(900px 640px at 78% 104%, rgba(232, 177, 14, 0.18), transparent 62%),
-    radial-gradient(700px 520px at 0% 100%, rgba(99, 102, 241, 0.16), transparent 60%), #e9eef4;
-  background-attachment: fixed;
+  background: #f3f4f6;
 }
 
 .glass,
 .glass-scope :is(.rounded-card, .rounded-xl, .rounded-2xl).bg-white.border {
-  background: var(--glass-fill);
-  -webkit-backdrop-filter: var(--glass-blur);
-  backdrop-filter: var(--glass-blur);
-  border-color: var(--glass-edge);
-  border-radius: 24px;
-  box-shadow:
-    var(--glass-shine),
-    0 1px 2px rgba(15, 23, 42, 0.04),
-    0 18px 40px rgba(15, 23, 42, 0.08);
-  animation: glass-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  background: #ffffff;
+  border-color: #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
 }
 
-/* Boxes inside glass: a lighter, thinner layer. */
-.glass-scope :is(.rounded-card, .rounded-xl, .rounded-2xl).bg-city-surface2:not(.animate-pulse),
-.glass-scope .glass :is(.rounded-card, .rounded-xl, .rounded-2xl).bg-white.border,
+/* Boxes inside boxes: a light grey layer, no shadow. */
 .glass-scope
   :is(.rounded-card, .rounded-xl, .rounded-2xl).bg-white.border
   :is(.rounded-card, .rounded-xl, .rounded-2xl).bg-white.border {
-  background: rgba(255, 255, 255, 0.38);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
-  border-color: rgba(255, 255, 255, 0.6);
-  border-radius: 18px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
-  animation: none;
+  background: #f9fafb;
+  box-shadow: none;
 }
 
 .glass-strong {
-  background: var(--glass-fill-strong);
-  -webkit-backdrop-filter: blur(32px) saturate(190%);
-  backdrop-filter: blur(32px) saturate(190%);
-  border: 1px solid var(--glass-edge);
-  border-radius: 28px;
-  box-shadow:
-    var(--glass-shine),
-    0 2px 6px rgba(15, 23, 42, 0.06),
-    0 24px 60px rgba(15, 23, 42, 0.16);
-  animation: glass-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  background: rgba(255, 255, 255, 0.97);
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(17, 24, 39, 0.12);
 }
 
 .glass-bar {
-  background: rgba(255, 255, 255, 0.5);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  backdrop-filter: blur(28px) saturate(180%);
-  border-color: rgba(255, 255, 255, 0.6);
-  box-shadow:
-    inset 0 -1px 0 rgba(255, 255, 255, 0.5),
-    0 8px 24px rgba(15, 23, 42, 0.05);
+  background: #ffffff;
+  border-color: #e5e7eb;
 }
 
-/* Small layers over a map (legends): glass too. */
+/* Legends over a map: solid enough to read at a glance. */
 .glass-scope .absolute.border.bg-white\/95 {
-  background: rgba(255, 255, 255, 0.5);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
-  backdrop-filter: blur(20px) saturate(170%);
-  border-color: var(--glass-edge);
-  border-radius: 18px;
-  box-shadow:
-    var(--glass-shine),
-    0 12px 30px rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.97);
+  border-color: #e5e7eb;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.1);
 }
 
-/* Fields on glass: a little see-through, clearly fields. */
-.glass-scope :is(input, textarea, select):not([type='checkbox']):not([type='radio']) {
-  background: rgba(255, 255, 255, 0.72);
-  border-color: rgba(148, 163, 184, 0.45);
-}
-.glass-scope :is(input, textarea, select):focus {
-  background: rgba(255, 255, 255, 0.92);
-}
-
-/* Main buttons: depth, a soft glow and a small lift. */
+/* Main buttons: one solid blue, darker on hover; no gradients or glow. */
 :is(.glass-scope, .glass-strong) :is(button, a).bg-gov-600 {
-  background: linear-gradient(180deg, #2a6fc9 0%, #0b4ea2 100%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 6px 18px rgba(11, 78, 162, 0.28);
-  border-radius: 14px;
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease,
-    filter 0.18s ease;
-}
-:is(.glass-scope, .glass-strong) :is(button, a).bg-gov-600:hover:not(:disabled) {
-  transform: translateY(-1px);
-  filter: brightness(1.06);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 10px 26px rgba(11, 78, 162, 0.34);
-}
-
-/* Secondary buttons and chips: glass pills. */
-:is(.glass-scope, .glass-strong) :is(button, a).bg-white.border {
-  background: rgba(255, 255, 255, 0.55);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  border-color: rgba(255, 255, 255, 0.75);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    0 2px 8px rgba(15, 23, 42, 0.06);
-}
-:is(.glass-scope, .glass-strong) :is(button, a).bg-white.border:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.8);
+  border-radius: 6px;
 }
 
 /* A panel that folds: its body slides shut. */
 .fold-body {
   display: grid;
   grid-template-rows: 1fr;
-  transition:
-    grid-template-rows 0.28s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.2s ease;
+  transition: grid-template-rows 0.2s ease;
 }
 .fold-body > * {
   min-height: 0;
@@ -506,27 +427,24 @@ select {
 }
 .fold-body[data-folded='true'] {
   grid-template-rows: 0fr;
-  opacity: 0;
 }
-
-@keyframes glass-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.995);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
+.fold-body[data-folded='true'] > * {
+  visibility: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glass,
-  .glass-strong,
-  .glass-scope :is(.rounded-card, .rounded-xl, .rounded-2xl).bg-white.border {
-    animation: none;
-  }
   .fold-body {
     transition: none;
+  }
+}
+
+@media print {
+  .glass-scope {
+    background: #ffffff;
+  }
+  .glass-bar,
+  nav,
+  .print\:hidden {
+    display: none !important;
   }
 }

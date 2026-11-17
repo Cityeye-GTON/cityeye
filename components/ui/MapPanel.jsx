@@ -58,7 +58,7 @@ export function MapPanel({ title, open, onToggle, children }) {
             aria-expanded={!folded}
             aria-label={foldLabel}
             title={foldLabel}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/80 bg-white/55 text-city-muted shadow-sm backdrop-blur-md hover:bg-white/90 hover:text-city-text"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-city-border bg-white text-city-muted hover:border-city-border-hover hover:bg-city-surface2 hover:text-city-text"
           >
             {folded ? (
               <PanelRightOpen size={17} aria-hidden="true" />

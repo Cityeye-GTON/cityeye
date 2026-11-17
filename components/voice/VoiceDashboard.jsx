@@ -366,10 +366,10 @@ export default function VoiceDashboard({ overview, days, setDays, exportButton, 
               type="button"
               aria-pressed={days === option}
               onClick={() => setDays(option)}
-              className={`min-h-10 rounded-full px-3.5 text-[13px] font-semibold ${
+              className={`min-h-10 rounded-md px-3 text-[13px] font-semibold ${
                 days === option
                   ? 'bg-gov-600 text-white'
-                  : 'border border-white/90 bg-white/60 text-city-text hover:bg-white'
+                  : 'border border-city-border bg-white text-city-text hover:border-city-border-hover'
               }`}
             >
               {text('days', { n: option })}

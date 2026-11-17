@@ -40,12 +40,12 @@ export function FoldButton({ folded, onToggle, label, className = '' }) {
       aria-expanded={!folded}
       aria-label={label ? `${action}: ${label}` : action}
       title={action}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/80 bg-white/55 text-city-muted shadow-sm backdrop-blur-md transition hover:bg-white/90 hover:text-city-text ${className}`}
+      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-city-border bg-white text-city-muted hover:border-city-border-hover hover:bg-city-surface2 hover:text-city-text ${className}`}
     >
       <ChevronDown
         size={18}
         aria-hidden="true"
-        className={`transition-transform duration-300 ${folded ? '-rotate-90' : ''}`}
+        className={`transition-transform duration-200 ${folded ? '-rotate-90' : ''}`}
       />
     </button>
   );
