@@ -190,7 +190,7 @@ export function SiteFooter() {
 /** A whole public page: header, title band, body and footer. */
 export function PublicPage({ breadcrumbs, title, lead, updated, narrow = false, children }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-white">
+    <div className="glass-scope flex min-h-dvh flex-col">
       <SiteHeader />
       <main className="flex-1">
         {title && (

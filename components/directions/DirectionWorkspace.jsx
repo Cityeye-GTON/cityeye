@@ -46,6 +46,12 @@ const MODULE_WORKSPACES = {
   }),
 };
 
+// Residents of «Голос района» get their own site: map, feed and the appeal form.
+const VoicePublicSite = dynamic(() => import('../voice/public/VoicePublicSite'), {
+  ssr: false,
+  loading: () => <div className="min-h-dvh animate-pulse bg-city-surface2" />,
+});
+
 const YandexMap = dynamic(() => import('../YandexMap'), {
   ssr: false,
   loading: () => <div className="h-full w-full bg-city-surface2" />,
@@ -90,7 +96,7 @@ function DirectionHeader({
   const { onLinkClick } = useDirectionNav();
 
   return (
-    <header className="sticky top-0 z-40 flex items-center gap-2 border-b border-city-border bg-white px-3 py-2 sm:static sm:flex-wrap sm:gap-x-4 sm:gap-y-0 sm:px-5 sm:pb-0 sm:pt-2.5">
+    <header className="glass-bar sticky top-0 z-40 flex items-center gap-2 border-b border-city-border bg-white px-3 py-2 sm:static sm:flex-wrap sm:gap-x-4 sm:gap-y-0 sm:px-5 sm:pb-0 sm:pt-2.5">
       <HeaderLogo />
 
       {/* One site per pilot: its direction is fixed, so there is nothing to switch. */}
@@ -314,10 +320,18 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
   }));
   const hasTabs = tabs.length > 1;
 
+  if (direction.module === 'district_voice' && roleId === 'resident' && !roleLoading) {
+    return (
+      <DirectionNavProvider value={navValue}>
+        <VoicePublicSite direction={direction} screenId={screenId} />
+      </DirectionNavProvider>
+    );
+  }
+
   return (
     <DirectionNavProvider value={navValue}>
       <div
-        className="flex min-h-dvh flex-col bg-city-bg"
+        className="glass-scope flex min-h-dvh flex-col"
         style={{ '--tabbar-h': hasTabs ? TABBAR_HEIGHT : '0px' }}
       >
         <DirectionHeader

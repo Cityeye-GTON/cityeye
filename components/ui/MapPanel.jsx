@@ -10,7 +10,7 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 export function MapPanel({ title, open, onToggle, children }) {
   return (
     <aside
-      className={`fixed inset-x-0 z-30 flex flex-col rounded-t-2xl bg-white shadow-[0_-6px_24px_rgba(15,23,42,0.16)] bottom-[calc(var(--tabbar-h,0px)+env(safe-area-inset-bottom))] sm:bottom-0 lg:static lg:z-auto lg:w-[360px] lg:shrink-0 lg:rounded-none lg:border-l lg:border-city-border lg:shadow-none ${
+      className={`glass-bar fixed inset-x-0 z-30 flex flex-col rounded-t-2xl bg-white shadow-[0_-6px_24px_rgba(15,23,42,0.16)] bottom-[calc(var(--tabbar-h,0px)+env(safe-area-inset-bottom))] sm:bottom-0 lg:static lg:z-auto lg:w-[360px] lg:shrink-0 lg:rounded-none lg:border-l lg:border-city-border lg:shadow-none ${
         open ? 'max-h-[72dvh] lg:max-h-none' : ''
       }`}
     >

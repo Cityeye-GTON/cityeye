@@ -361,3 +361,86 @@ label,
 select {
   touch-action: manipulation;
 }
+
+/*
+ * Glass, as in the first CityEye: translucent layers over a soft background.
+ * Inside .glass-scope every white bordered box becomes a glass card, so all
+ * screens of both sites change together. .glass-strong is for what floats
+ * over the map; .glass-bar for headers and the bottom menu.
+ */
+.glass-scope {
+  background:
+    radial-gradient(1100px 620px at 8% -12%, rgba(11, 78, 162, 0.13), transparent 62%),
+    radial-gradient(900px 560px at 104% 4%, rgba(22, 163, 74, 0.1), transparent 60%),
+    radial-gradient(1000px 700px at 50% 112%, rgba(232, 177, 14, 0.08), transparent 62%), #eef2f6;
+  background-attachment: fixed;
+}
+
+.glass,
+.glass-scope :is(.rounded-card, .rounded-xl, .rounded-2xl).bg-white.border {
+  background: rgba(255, 255, 255, 0.72);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.9);
+  border-radius: 18px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04),
+    0 14px 34px rgba(15, 23, 42, 0.06);
+  animation: glass-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Grey boxes inside glass: a lighter, thinner layer. */
+.glass-scope :is(.rounded-card, .rounded-xl, .rounded-2xl).bg-city-surface2:not(.animate-pulse) {
+  background: rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border-radius: 14px;
+}
+
+.glass-strong {
+  background: rgba(255, 255, 255, 0.8);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  border-radius: 22px;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 20px 54px rgba(15, 23, 42, 0.12);
+  animation: glass-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.glass-bar {
+  background: rgba(255, 255, 255, 0.76);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border-color: rgba(203, 213, 225, 0.6);
+}
+
+@keyframes glass-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass,
+  .glass-strong,
+  .glass-scope :is(.rounded-card, .rounded-xl, .rounded-2xl).bg-white.border {
+    animation: none;
+  }
+}
+
+/* Small layers over a map (legends): glass too. */
+.glass-scope .absolute.border.bg-white\/95 {
+  background: rgba(255, 255, 255, 0.7);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border-color: rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+}

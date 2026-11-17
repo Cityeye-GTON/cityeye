@@ -36,7 +36,8 @@ assert(resolveDirectionRole(waste, 'operator').id === 'resident', 'foreign role 
 console.log('visibility by role');
 for (const [id, directionModule] of Object.entries(DIRECTION_MODULES)) {
   assert(!directionModule.screens[0].roles, `${id}: everyone can open the first screen`);
-  const known = new Set(directionModule.roles.map((role) => role.id));
+  // 'resident' is anyone without a role in the direction, so every module knows it.
+  const known = new Set(['resident', ...directionModule.roles.map((role) => role.id)]);
   assert(
     directionModule.screens.every((screen) =>
       (screen.roles ?? []).every((role) => known.has(role)),
@@ -51,6 +52,14 @@ for (const [id, directionModule] of Object.entries(DIRECTION_MODULES)) {
 const screen = (moduleId, screenId) =>
   DIRECTION_MODULES[moduleId].screens.find((item) => item.id === screenId);
 assert(canSeeScreen(screen('waste_sites', 'map'), 'resident'), 'resident sees the map');
+assert(
+  canSeeScreen(screen('district_voice', 'report'), 'resident'),
+  'resident can send an appeal from the site',
+);
+assert(
+  !canSeeScreen(screen('district_voice', 'feed'), 'akimat'),
+  'staff tabs leave out the residents feed',
+);
 assert(!canSeeScreen(screen('waste_sites', 'tasks'), 'resident'), 'resident does not see tasks');
 assert(
   !canSeeScreen(screen('waste_sites', 'log'), 'resident'),

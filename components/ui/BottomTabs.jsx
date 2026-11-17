@@ -39,7 +39,7 @@ export function BottomTabs({ items }) {
     <>
       {moreOpen && (
         <div
-          className="fixed inset-x-0 z-40 border-t border-city-border bg-white shadow-matte-lg sm:hidden"
+          className="glass-bar fixed inset-x-0 z-40 border-t border-city-border bg-white shadow-matte-lg sm:hidden"
           style={{ bottom: 'calc(56px + env(safe-area-inset-bottom))' }}
         >
           {rest.map(({ href, label, fullLabel, icon: Icon, active, badge, onClick }) => (
@@ -69,7 +69,7 @@ export function BottomTabs({ items }) {
       )}
       <nav
         aria-label={t('direction.tabs')}
-        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-city-border bg-white pb-[env(safe-area-inset-bottom)] sm:hidden"
+        className="glass-bar fixed inset-x-0 bottom-0 z-40 flex border-t border-city-border bg-white pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
         {visible.map(({ href, label, icon: Icon, active, badge, onClick }) => (
           <Link
