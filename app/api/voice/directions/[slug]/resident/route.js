@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { enforceRateLimit, rateLimitResponse } from '../../../../../../lib/server/rateLimit.js';
+import {
+  enforceRateLimit,
+  enforceSharedRateLimit,
+  rateLimitResponse,
+} from '../../../../../../lib/server/rateLimit.js';
 import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
 import { submitVoiceAppeal } from '../../../../../../lib/server/voiceActions.js';
 import { respondToRule } from '../../../../../../lib/server/wasteActions.js';
@@ -22,6 +26,13 @@ export async function POST(request, { params }) {
     windowSec: 600,
   });
   if (!limit.allowed) return rateLimitResponse(limit);
+  // The same limit across every copy of the site.
+  const shared = await enforceSharedRateLimit(request, {
+    bucket: 'voice-resident',
+    max: 5,
+    windowSec: 600,
+  });
+  if (!shared.allowed) return rateLimitResponse(shared);
 
   const { slug } = await params;
   const body = await request.json().catch(() => ({}));

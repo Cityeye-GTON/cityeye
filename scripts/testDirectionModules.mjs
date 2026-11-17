@@ -60,6 +60,23 @@ assert(
   !canSeeScreen(screen('district_voice', 'feed'), 'akimat'),
   'staff tabs leave out the residents feed',
 );
+for (const moduleId of ['waste_sites', 'district_voice']) {
+  const leaderScreens = DIRECTION_MODULES[moduleId].screens.filter((item) =>
+    canSeeScreen(item, 'leader'),
+  );
+  assert(
+    leaderScreens.some((item) => item.id === 'log'),
+    `${moduleId}: the leadership sees the journal`,
+  );
+  assert(
+    !leaderScreens.some((item) => item.id === 'settings'),
+    `${moduleId}: the leadership does not change rule settings`,
+  );
+}
+assert(
+  DIRECTION_MODULES.district_voice.homeScreens.leader === 'dashboard',
+  'the leadership starts on the dashboard',
+);
 assert(!canSeeScreen(screen('waste_sites', 'tasks'), 'resident'), 'resident does not see tasks');
 assert(
   !canSeeScreen(screen('waste_sites', 'log'), 'resident'),

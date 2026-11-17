@@ -5,7 +5,7 @@ import { createServiceSupabaseClient } from '../../../../../lib/server/supabaseS
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_ROLES = ['inspector', 'carrier', 'akimat'];
+const ALLOWED_ROLES = ['inspector', 'carrier', 'akimat', 'leader'];
 
 /** Who a task can go to. Names only: emails stay in the akimat's staff list. */
 export async function GET(request, { params }) {

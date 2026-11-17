@@ -20,6 +20,7 @@ import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { VoiceDirectories } from './VoiceDirectories';
 import VoiceToday from './VoiceToday';
+import { InstructionForm } from './InstructionForm';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
@@ -34,8 +35,16 @@ const VoiceMap = dynamic(() => import('./VoiceMap'), {
   loading: () => <div className="h-full w-full bg-city-surface2" />,
 });
 
+// Charts are heavy: load them only when the dashboard is opened.
+const VoiceDashboard = dynamic(() => import('./VoiceDashboard'), {
+  ssr: false,
+  loading: () => <div className="m-5 h-96 animate-pulse rounded-xl bg-city-surface2" />,
+});
+
 const STAFF_ROLES = ['operator', 'service', 'akimat'];
 const RESOLVING_ROLES = ['service', 'akimat'];
+// Who may read appeal texts: staff and the leadership.
+const READING_ROLES = [...STAFF_ROLES, 'leader'];
 const PERIOD_OPTIONS = [7, 30, 90];
 const DEFAULT_DAYS = 30;
 
@@ -250,7 +259,8 @@ function ProblemCard({ problem, roleId, onDone }) {
         </p>
       )}
       <ProblemUpdates problem={problem} />
-      {STAFF_ROLES.includes(roleId) && <ProblemAppeals problem={problem} roleId={roleId} />}
+      {READING_ROLES.includes(roleId) && <ProblemAppeals problem={problem} roleId={roleId} />}
+      <InstructionForm problem={problem} roleId={roleId} onDone={onDone} />
       {problem.status === 'open' && RESOLVING_ROLES.includes(roleId) && (
         <ResolveForm problem={problem} roleId={roleId} onDone={onDone} />
       )}
@@ -550,6 +560,8 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
   const [districtFilter, setDistrictFilter] = useState('');
   const [search, setSearch] = useState('');
   const isStaff = STAFF_ROLES.includes(roleId);
+  // The leadership reads appeals; entering and importing them stays with staff.
+  const canRead = READING_ROLES.includes(roleId);
 
   const load = useCallback(async () => {
     try {
@@ -561,11 +573,11 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
   }, [direction.slug, roleId]);
 
   useEffect(() => {
-    if (!isStaff) return;
+    if (!canRead) return;
     // Runs when the role changes; `load` updates state after the network call.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-  }, [isStaff, load]);
+  }, [canRead, load]);
 
   const names = useMemo(
     () => ({
@@ -589,7 +601,7 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
     await Promise.all([load(), refresh()]);
   }
 
-  if (!isStaff || denied) {
+  if (!canRead || denied) {
     return (
       <div className="flex flex-1 items-center justify-center p-8 text-center text-[14px] text-city-muted">
         {t('appeals.denied')}
@@ -599,9 +611,25 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('appeals.title')}</h1>
-      <AppealForm direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
-      <ImportPanel direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
+        {t('appeals.title')}
+      </h1>
+      {isStaff && (
+        <>
+          <AppealForm
+            direction={direction}
+            overview={overview}
+            roleId={roleId}
+            onDone={afterChange}
+          />
+          <ImportPanel
+            direction={direction}
+            overview={overview}
+            roleId={roleId}
+            onDone={afterChange}
+          />
+        </>
+      )}
       <section className="rounded-xl border border-city-border bg-white p-4">
         <h2 className="text-[14px] font-semibold text-city-text">{t('appeals.all')}</h2>
         {!appeals ? (
@@ -841,7 +869,9 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('voice.topicsTitle')}</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
+          {t('voice.topicsTitle')}
+        </h1>
         <VoiceExcelButton overview={overview} days={days} />
         <div role="group" aria-label={t('voice.period')} className="flex gap-1">
           {PERIOD_OPTIONS.map((option) => (
@@ -948,7 +978,9 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
 
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
-      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('common.settings')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
+        {t('common.settings')}
+      </h1>
       <RuleSettingsForm
         direction={direction}
         fields={ruleSettings}
@@ -972,7 +1004,9 @@ function LogScreen({ overview }) {
   const { t } = useI18n();
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
-      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('log.title')}</h1>
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
+        {t('log.title')}
+      </h1>
       {overview.log.length === 0 ? (
         <p className="text-[14px] text-city-muted">{t('log.none')}</p>
       ) : (
@@ -1050,6 +1084,16 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
     <>
       <KeepAlive active={screenId === 'today'}>
         <VoiceToday direction={direction} overview={overview} days={days} />
+      </KeepAlive>
+      <KeepAlive active={screenId === 'dashboard'}>
+        <VoiceDashboard
+          overview={overview}
+          days={days}
+          setDays={setDays}
+          roleId={roleId}
+          refresh={refresh}
+          exportButton={<VoiceExcelButton overview={overview} days={days} />}
+        />
       </KeepAlive>
       <KeepAlive active={screenId === 'map'}>
         <MapScreen {...props} />

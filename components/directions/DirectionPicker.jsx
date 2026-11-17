@@ -58,10 +58,7 @@ export default function DirectionPicker() {
           <div className="flex flex-col gap-3">
             {loading &&
               [0, 1].map((key) => (
-                <div
-                  key={key}
-                  className="h-[88px] animate-pulse rounded-card bg-city-surface2"
-                />
+                <div key={key} className="h-[88px] animate-pulse rounded-card bg-city-surface2" />
               ))}
 
             {error && (
@@ -72,9 +69,7 @@ export default function DirectionPicker() {
               </Callout>
             )}
 
-            {!loading && !error && items.length === 0 && (
-              <Callout>{t('picker.empty')}</Callout>
-            )}
+            {!loading && !error && items.length === 0 && <Callout>{t('picker.empty')}</Callout>}
 
             {items.map((direction) => (
               <DirectionCard key={direction.slug} direction={direction} />

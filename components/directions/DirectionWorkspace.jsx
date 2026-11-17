@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   BarChart3,
   ClipboardList,
+  Gauge,
   LayoutDashboard,
   Map as MapIcon,
   MapPin,
@@ -59,6 +60,7 @@ const YandexMap = dynamic(() => import('../YandexMap'), {
 
 const SCREEN_ICONS = {
   today: LayoutDashboard,
+  dashboard: Gauge,
   map: MapIcon,
   sites: MapPin,
   tasks: ClipboardList,

@@ -5,7 +5,8 @@ import { createServiceSupabaseClient } from '../../../../../lib/server/supabaseS
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const STAFF_ROLES = ['inspector', 'akimat'];
+// Reading only: deciding stays with inspectors and the akimat, in the database.
+const STAFF_ROLES = ['inspector', 'akimat', 'leader'];
 
 /** Carriers' requests for more time that still wait for a decision. Staff only. */
 export async function GET(request, { params }) {

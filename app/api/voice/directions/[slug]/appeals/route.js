@@ -4,6 +4,7 @@ import { respondToRule } from '../../../../../../lib/server/wasteActions.js';
 import {
   resolveVoiceActor,
   submitVoiceAppeal,
+  VOICE_READ_ROLES,
   VOICE_STAFF_ROLES,
 } from '../../../../../../lib/server/voiceActions.js';
 import { readVoiceAppeals } from '../../../../../../lib/server/voiceRepository.js';
@@ -17,7 +18,7 @@ const FORBIDDEN = { error: 'Обращения доступны только с�
 export async function GET(request, { params }) {
   const { slug } = await params;
   const actor = await resolveVoiceActor(request, { slug });
-  if (!VOICE_STAFF_ROLES.includes(actor.role)) {
+  if (!VOICE_READ_ROLES.includes(actor.role)) {
     return NextResponse.json(FORBIDDEN, { status: 403 });
   }
 

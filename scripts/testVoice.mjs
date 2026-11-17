@@ -83,6 +83,15 @@ assert(describeGrowth(topic('t3')) === 'новая', 'nothing before is "new", n
 assert(describeGrowth({ current: 0, previous: 0, growth: null }) === '—', 'no data');
 assert(stats.topics[0].id === 't1', 'largest first');
 assert(stats.districts[0].count === 3 && stats.unknownDistrict === 1, 'by district, unknown apart');
+assert(stats.previousTotal === 3, 'the period before is counted for the change');
+assert(
+  stats.daily.length === 7 && stats.daily.at(-1).date === '2026-11-05',
+  'one row per day, today last',
+);
+assert(
+  stats.daily.reduce((sum, row) => sum + row.appeals, 0) === stats.total,
+  'days add up to the total',
+);
 
 console.log('import');
 const topicList = [{ id: 't1', name: 'Вода и канализация' }];

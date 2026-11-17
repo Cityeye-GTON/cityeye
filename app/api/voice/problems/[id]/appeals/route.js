@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
-import { resolveVoiceActor, VOICE_STAFF_ROLES } from '../../../../../../lib/server/voiceActions.js';
+import { resolveVoiceActor, VOICE_READ_ROLES } from '../../../../../../lib/server/voiceActions.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,7 +18,7 @@ export async function GET(request, { params }) {
     .maybeSingle();
 
   const actor = await resolveVoiceActor(request, { directionId: problem?.direction_id });
-  if (!VOICE_STAFF_ROLES.includes(actor.role)) {
+  if (!VOICE_READ_ROLES.includes(actor.role)) {
     return NextResponse.json({ error: 'Обращения доступны только сотрудникам' }, { status: 403 });
   }
 

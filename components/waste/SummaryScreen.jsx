@@ -206,7 +206,9 @@ export default function SummaryScreen({ direction, data, roleId }) {
   return (
     <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">{t('summary.title')}</h1>
+        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
+          {t('summary.title')}
+        </h1>
         <div className="flex flex-wrap items-center gap-1.5">
           <div role="group" aria-label={t('voice.period')} className="flex gap-1">
             {PERIOD_OPTIONS.map((option) => (

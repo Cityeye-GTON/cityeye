@@ -5,7 +5,7 @@ import { resolveWasteActor } from '../../../../../../lib/server/wasteActions.js'
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_ROLES = ['inspector', 'carrier', 'akimat'];
+const ALLOWED_ROLES = ['inspector', 'carrier', 'akimat', 'leader'];
 const HISTORY_LIMIT = 30;
 
 /** What has been reported about a site, newest first. */
