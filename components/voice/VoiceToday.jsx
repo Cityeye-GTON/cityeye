@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { AlertTriangle, FolderOpen, MessagesSquare } from 'lucide-react';
 import { getVoiceForecast } from '../../lib/client/api';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { useI18n } from '../../lib/i18n/useI18n';
@@ -110,17 +111,20 @@ export default function VoiceToday({ direction, overview, days, roleId, renderPr
 
       <div className="grid grid-cols-3 gap-3">
         <TodayTile
+          icon={AlertTriangle}
           label={t('today.overdueProblems')}
           value={overdue.length}
           urgent={overdue.length > 0}
           onClick={() => goTo('topics')}
         />
         <TodayTile
+          icon={FolderOpen}
           label={t('today.openProblems')}
           value={open.length}
           onClick={() => goTo('topics')}
         />
         <TodayTile
+          icon={MessagesSquare}
           label={t('today.appeals', { n: days })}
           value={overview.analytics.total}
           onClick={() => goTo('appeals')}

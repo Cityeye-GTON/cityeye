@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback } from 'react';
+import { AlertTriangle, Camera, ClipboardList, Clock, UserX } from 'lucide-react';
 import { getWasteForecast, getWasteSummary } from '../../lib/client/api';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { useI18n } from '../../lib/i18n/useI18n';
@@ -61,28 +62,33 @@ export default function WasteToday({ direction, data }) {
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <TodayTile
+          icon={AlertTriangle}
           label={t('today.overdue')}
           value={overdue.length}
           urgent={overdue.length > 0}
           onClick={() => openTasks('overdue')}
         />
         <TodayTile
+          icon={Camera}
           label={t('today.review')}
           value={review.length}
           urgent={review.length > 0}
           onClick={() => openTasks('review')}
         />
         <TodayTile
+          icon={ClipboardList}
           label={t('today.active')}
           value={active.length}
           onClick={() => openTasks('active')}
         />
         <TodayTile
+          icon={UserX}
           label={t('today.unassigned')}
           value={unassigned.length}
           onClick={() => openTasks('unassigned')}
         />
         <TodayTile
+          icon={Clock}
           label={t('today.stale')}
           value={stale.length}
           onClick={() => goTo('map', { search: '?status=stale' })}

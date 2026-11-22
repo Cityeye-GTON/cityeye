@@ -10,15 +10,9 @@ export function HeaderLogo() {
     <Link
       href={SITE_HOME}
       aria-label="CityEye"
-      className="flex shrink-0 items-center gap-2 text-[16px] font-semibold text-city-text"
+      className="flex shrink-0 items-center text-[18px] font-semibold tracking-[-0.01em] text-gov-700"
     >
-      <span
-        aria-hidden="true"
-        className="flex h-7 w-7 items-center justify-center rounded-lg bg-gov-600 text-[12px] font-bold text-white"
-      >
-        CE
-      </span>
-      <span className="hidden sm:inline">CityEye</span>
+      CityEye
     </Link>
   );
 }

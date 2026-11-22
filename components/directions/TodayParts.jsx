@@ -2,21 +2,33 @@
 
 import { ChevronRight } from 'lucide-react';
 
-export function TodayTile({ label, value, urgent = false, onClick }) {
+export function TodayTile({ label, value, urgent = false, onClick, icon: Icon }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`min-h-24 rounded-card border p-3 text-left transition hover:border-gov-600 ${
-        urgent ? 'border-rose-200 bg-rose-50' : 'border-transparent bg-city-surface2'
+      className={`flex min-h-24 items-center gap-3 rounded-card border bg-white p-4 text-left shadow-sm transition hover:border-gov-600 ${
+        urgent ? 'border-rose-200' : 'border-city-border'
       }`}
     >
-      <span
-        className={`block text-[28px] font-bold leading-tight ${urgent ? 'text-rose-700' : 'text-city-text'}`}
-      >
-        {value}
+      {Icon && (
+        <span
+          aria-hidden="true"
+          className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full sm:flex ${
+            urgent ? 'bg-rose-50 text-rose-600' : 'bg-gov-50 text-gov-600'
+          }`}
+        >
+          <Icon size={20} />
+        </span>
+      )}
+      <span className="min-w-0">
+        <span className="block text-[13px] leading-tight text-city-muted">{label}</span>
+        <span
+          className={`mt-1 block text-[26px] font-semibold leading-tight tabular-nums ${urgent ? 'text-rose-700' : 'text-city-text'}`}
+        >
+          {value}
+        </span>
       </span>
-      <span className="mt-1 block text-[13px] leading-tight text-city-muted">{label}</span>
     </button>
   );
 }
