@@ -22,6 +22,7 @@ import { TelegramPanel } from '../directions/TelegramPanel';
 import { VoiceDirectories } from './VoiceDirectories';
 import VoiceToday from './VoiceToday';
 import { InstructionForm } from './InstructionForm';
+import { DismissForm } from './DismissForm';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
@@ -236,7 +237,14 @@ function ProblemCard({ problem, roleId, onDone }) {
   const { t } = useI18n();
   return (
     <article className="rounded-xl border border-city-border bg-white p-4">
-      <h3 className="text-[15px] font-semibold text-city-text">{problem.topicName}</h3>
+      <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-city-text">
+        {problem.topicName}
+        {problem.is_demo && (
+          <span className="rounded-full border border-dashed border-city-border-hover px-2 py-0.5 text-[11px] font-medium text-city-muted">
+            {t('voice.demoBadge')}
+          </span>
+        )}
+      </h3>
       <div className="mt-0.5 text-[13px] text-city-muted">
         {problem.districtName ?? t('voice.noDistrict')} ·{' '}
         {t('voice.appealsCount', { n: problem.appeal_count })}
@@ -265,6 +273,7 @@ function ProblemCard({ problem, roleId, onDone }) {
       {problem.status === 'open' && RESOLVING_ROLES.includes(roleId) && (
         <ResolveForm problem={problem} roleId={roleId} onDone={onDone} />
       )}
+      <DismissForm problem={problem} roleId={roleId} onDone={onDone} />
     </article>
   );
 }

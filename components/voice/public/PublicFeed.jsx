@@ -9,6 +9,8 @@ import { useI18n } from '../../../lib/i18n/useI18n';
 import { useDirectionNav } from '../../directions/DirectionNav';
 import {
   formatDay,
+  importMineHash,
+  mineLink,
   problemStage,
   publicText,
   readMyAppeals,
@@ -32,6 +34,15 @@ function StageChip({ stage }) {
       className={`inline-flex shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[12px] font-semibold ${style.className}`}
     >
       {publicText(lang, style.key)}
+    </span>
+  );
+}
+
+function DemoChip() {
+  const { lang } = useI18n();
+  return (
+    <span className="inline-flex shrink-0 items-center rounded-full border border-dashed border-city-border-hover px-2 py-0.5 text-[11px] font-medium text-city-muted">
+      {publicText(lang, 'demoBadge')}
     </span>
   );
 }
@@ -78,7 +89,10 @@ export function ProblemStory({ problem, compact = false }) {
               {text('appeals', { n: problem.appeal_count })}
             </p>
           </div>
-          <StageChip stage={stage} />
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <StageChip stage={stage} />
+            {problem.is_demo && <DemoChip />}
+          </div>
         </div>
 
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
@@ -186,8 +200,11 @@ function MyAppeals({ direction, overview }) {
   const { lang, localized } = useI18n();
   const text = (key, params) => publicText(lang, key, params);
   const [state, setState] = useState({ items: null, failed: false });
+  const [restored, setRestored] = useState(0);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
+    const added = importMineHash(direction.slug);
     const ids = readMyAppeals(direction.slug);
     let cancelled = false;
     const request =
@@ -195,6 +212,7 @@ function MyAppeals({ direction, overview }) {
     request
       .then(({ items }) => {
         if (cancelled) return;
+        if (added > 0) setRestored(added);
         const order = new Map(ids.map((id, index) => [id, index]));
         const now = Date.now();
         setState({
@@ -223,6 +241,11 @@ function MyAppeals({ direction, overview }) {
 
   return (
     <FoldSection id="mine" title={text('mine')} storageKey="feed-mine" className="scroll-mt-20">
+      {restored > 0 && (
+        <p role="status" className="mt-2 text-[13px] text-emerald-700">
+          {text('mineRestored', { n: restored })}
+        </p>
+      )}
       {state.failed && <p className="mt-2 text-[13px] text-rose-700">{text('mineFailed')}</p>}
       {!state.items && !state.failed && (
         <div className="mt-2 h-12 animate-pulse rounded-lg bg-city-surface2" aria-busy="true" />
@@ -261,6 +284,32 @@ function MyAppeals({ direction, overview }) {
             );
           })}
         </ul>
+      )}
+      {state.items?.length > 0 && (
+        <div className="mt-3 border-t border-city-border pt-3">
+          <button
+            type="button"
+            onClick={() => {
+              const link = mineLink(
+                window.location.origin,
+                direction.slug,
+                readMyAppeals(direction.slug),
+              );
+              if (!navigator.clipboard) {
+                window.prompt(text('mineLink'), link);
+                return;
+              }
+              navigator.clipboard
+                .writeText(link)
+                .then(() => setCopied(true))
+                .catch(() => window.prompt(text('mineLink'), link));
+            }}
+            className="min-h-10 rounded-md border border-city-border bg-white px-3 py-2 text-[13px] font-medium text-city-text hover:border-city-border-hover hover:bg-city-surface2"
+          >
+            {copied ? text('mineLinkCopied') : text('mineLink')}
+          </button>
+          <p className="mt-1.5 text-[12px] text-city-muted">{text('mineLinkHint')}</p>
+        </div>
       )}
     </FoldSection>
   );

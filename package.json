@@ -45,7 +45,8 @@
     "deploy:konaev": "NEXT_PUBLIC_SITE_DIRECTION=waste-konaev NEXT_PUBLIC_ENABLE_DEMO=false ENABLE_DEMO_AUTH=false NODE_ENV=production vinext-cloudflare deploy",
     "deploy:abai": "NEXT_PUBLIC_SITE_DIRECTION=voice-abai NEXT_PUBLIC_ENABLE_DEMO=false ENABLE_DEMO_AUTH=false NODE_ENV=production vinext-cloudflare deploy --env abai",
     "telegram:commands": "node --env-file=.env.local scripts/setTelegramCommands.mjs",
-    "test:carrier": "node scripts/testCarrierBot.mjs"
+    "test:carrier": "node scripts/testCarrierBot.mjs",
+    "smoke:live": "node scripts/smokeLive.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.39.0",

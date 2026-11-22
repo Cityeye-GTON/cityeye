@@ -1,0 +1,82 @@
+#!/usr/bin/env node
+/**
+ * A quick check of both live sites after a deploy. It only reads, except one
+ * form post with the bot trap filled in, which the server drops unsaved.
+ * Run: npm run smoke:live
+ */
+const ABAI = process.env.ABAI_URL ?? 'https://abai.cityeye-mvp.workers.dev';
+const KONAEV = process.env.KONAEV_URL ?? 'https://cityeye.cityeye-mvp.workers.dev';
+const NOBODY = '00000000-0000-4000-8000-000000000000';
+
+let failed = 0;
+function check(cond, label, detail = '') {
+  console.log(`  ${cond ? '✓' : '✗'} ${label}${!cond && detail ? ` (${detail})` : ''}`);
+  if (!cond) failed += 1;
+}
+
+async function get(url, init) {
+  const res = await fetch(url, { redirect: 'manual', ...init });
+  const text = await res.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    // Pages are HTML.
+  }
+  return { res, text, json };
+}
+
+function hasKeyDeep(value, keys) {
+  if (Array.isArray(value)) return value.some((item) => hasKeyDeep(item, keys));
+  if (value && typeof value === 'object') {
+    return Object.entries(value).some(([key, inner]) => keys.includes(key) || hasKeyDeep(inner, keys));
+  }
+  return false;
+}
+
+async function checkPage(name, url) {
+  console.log(`\n${name}: ${url}`);
+  // The root sends visitors on to the direction's page; follow it.
+  const { res } = await get(url, { redirect: 'follow' });
+  check(res.status === 200, 'page answers 200', String(res.status));
+  const h = res.headers;
+  check(/max-age=\d+/.test(h.get('strict-transport-security') ?? ''), 'HTTPS only (HSTS)');
+  check(h.get('x-content-type-options') === 'nosniff', 'nosniff');
+  check(h.get('x-frame-options') === 'DENY', 'no embedding in other sites');
+  check((h.get('content-security-policy') ?? '').includes("frame-ancestors 'none'"), 'CSP frame-ancestors');
+}
+
+await checkPage('Голос района', ABAI);
+{
+  const { res, json } = await get(`${ABAI}/api/voice/directions/voice-abai?days=30`);
+  check(res.status === 200 && Array.isArray(json?.problems), 'public overview loads', String(res.status));
+  check(!hasKeyDeep(json, ['body', 'address', 'dismiss_reason', 'chat_id']), 'no appeal text, address or staff notes');
+  check(!(json?.problems ?? []).some((p) => p.status === 'dismissed'), 'dismissed problems are not shown');
+  check(typeof json?.demo?.appeals === 'number', 'demo counter is present');
+
+  const trap = await get(`${ABAI}/api/voice/directions/voice-abai/resident`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ website: 'http://spam.example', appeal: {} }),
+  });
+  check(trap.res.status === 200 && trap.json?.appeal_id === null, 'bot trap: dropped, nothing saved');
+
+  const anon = await get(`${ABAI}/api/voice/problems/${NOBODY}/dismiss`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ reason: 'проверка доступа' }),
+  });
+  check(anon.res.status === 403, 'staff action without sign-in is refused', String(anon.res.status));
+
+  const status = await get(`${ABAI}/api/voice/directions/voice-abai/resident?ids=${NOBODY}`);
+  check(status.res.status === 200 && Array.isArray(status.json?.items), 'resident status lookup works');
+}
+
+await checkPage('Мусорные площадки', KONAEV);
+{
+  const { res } = await get(`${KONAEV}/api/waste/directions/waste-konaev`);
+  check(res.status === 200, 'waste workspace data loads', String(res.status));
+}
+
+console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

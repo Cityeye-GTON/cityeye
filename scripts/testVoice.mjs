@@ -469,5 +469,27 @@ assert(wav.getUint32(40, true) === 8, 'data size');
 assert(wav.getInt16(46, true) === 0x7fff && wav.getInt16(48, true) === -0x7fff, 'full scale');
 assert(wav.getInt16(50, true) === 0x7fff, 'out of range is clamped');
 
+console.log('\nrestore link for «Мои обращения»');
+{
+  const { parseMineHash, mineLink, problemStage } = await import(
+    '../components/voice/public/publicText.js'
+  );
+  const a = '11111111-2222-4333-8444-555555555555';
+  const b = 'AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE';
+  assert(parseMineHash(`#mine=${a},${b}`).join() === `${a},${b.toLowerCase()}`, 'two ids, case folded');
+  assert(parseMineHash(`#mine=${a},${a}`).length === 1, 'duplicates dropped');
+  assert(parseMineHash('#mine=1;drop table,<script>').length === 0, 'junk ignored');
+  assert(parseMineHash('#other=1').length === 0, 'no mine part');
+  const many = Array.from({ length: 25 }, (_, i) => a.slice(0, -2) + String(i).padStart(2, '0'));
+  assert(parseMineHash(`#mine=${many.join(',')}`).length === 20, 'at most 20');
+  assert(
+    mineLink('https://x.kz', 'voice-abai', [a]) === `https://x.kz/d/voice-abai/feed#mine=${a}`,
+    'link points to the feed',
+  );
+  const link = mineLink('https://x.kz', 'voice-abai', [a, b]);
+  assert(parseMineHash(new URL(link).hash).length === 2, 'link round-trips');
+  assert(problemStage({ status: 'dismissed' }) === 'dismissed', 'dismissed stage');
+}
+
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

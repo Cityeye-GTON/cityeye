@@ -29,7 +29,7 @@ const NAV = [
 ];
 
 /** One header for every screen. Over the map it floats, elsewhere it sits on top. */
-function PublicHeader({ direction, screenId, floating }) {
+function PublicHeader({ direction, screenId, floating, demo }) {
   const { lang } = useI18n();
   const { onLinkClick } = useDirectionNav();
   const href = (id) => `/d/${direction.slug}/${id}`;
@@ -73,6 +73,14 @@ function PublicHeader({ direction, screenId, floating }) {
         {publicText(lang, 'signIn')}
       </Link>
       <LanguageSwitch />
+      {demo && (
+        <p
+          role="note"
+          className="order-last w-full border-t border-amber-200 pt-1.5 text-[12px] leading-snug text-amber-900"
+        >
+          {publicText(lang, 'demoNotice')}
+        </p>
+      )}
     </header>
   );
 }
@@ -121,7 +129,12 @@ export default function VoicePublicSite({ direction, screenId: rawScreenId }) {
     <div
       className={onMap ? 'relative h-dvh overflow-hidden' : 'glass-scope flex min-h-dvh flex-col'}
     >
-      <PublicHeader direction={direction} screenId={screenId} floating={onMap} />
+      <PublicHeader
+        direction={direction}
+        screenId={screenId}
+        floating={onMap}
+        demo={(raw?.demo?.appeals ?? 0) + (raw?.demo?.problems ?? 0) > 0}
+      />
 
       {query.error && !overview && (
         <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-8">

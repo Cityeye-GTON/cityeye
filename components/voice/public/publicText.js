@@ -25,6 +25,14 @@ const TEXT = {
     statusWork: 'В работе',
     statusNew: 'Поручение дано',
     statusResolved: 'Решено',
+    statusDismissed: 'Отклонено',
+    demoNotice:
+      'Сейчас на сайте демонстрационные данные: это примеры, а не настоящие обращения. Настоящие появятся после запуска пилота.',
+    demoBadge: 'Пример',
+    mineLink: 'Ссылка на мои обращения',
+    mineLinkCopied: 'Ссылка скопирована',
+    mineLinkHint: 'Откройте её на другом телефоне или компьютере, чтобы видеть свои обращения и там.',
+    mineRestored: 'Обращения из ссылки добавлены: {n}',
     appeals: 'обращений: {n}',
     responsible: 'Ответственный: {name}',
     due: 'Срок: {date}',
@@ -112,6 +120,14 @@ const TEXT = {
     statusWork: 'Жұмыста',
     statusNew: 'Тапсырма берілді',
     statusResolved: 'Шешілді',
+    statusDismissed: 'Қабылданбады',
+    demoNotice:
+      'Қазір сайтта демонстрациялық деректер: бұл нақты өтініштер емес, мысалдар. Нақты өтініштер пилот басталғаннан кейін пайда болады.',
+    demoBadge: 'Мысал',
+    mineLink: 'Менің өтініштерімнің сілтемесі',
+    mineLinkCopied: 'Сілтеме көшірілді',
+    mineLinkHint: 'Өтініштеріңізді басқа телефоннан немесе компьютерден көру үшін оны сол жерде ашыңыз.',
+    mineRestored: 'Сілтемедегі өтініштер қосылды: {n}',
     appeals: '{n} өтініш',
     responsible: 'Жауапты: {name}',
     due: 'Мерзімі: {date}',
@@ -207,6 +223,7 @@ export function topicLook(topic) {
 /** Where a problem stands, in the words a resident uses. */
 export function problemStage(problem) {
   if (problem.status === 'resolved') return 'resolved';
+  if (problem.status === 'dismissed') return 'dismissed';
   if (problem.overdue) return 'overdue';
   if (problem.in_progress_at) return 'work';
   return 'new';
@@ -220,6 +237,7 @@ export const STAGE_STYLE = {
     key: 'statusResolved',
     className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   },
+  dismissed: { key: 'statusDismissed', className: 'border-city-border bg-city-surface2 text-city-muted' },
 };
 
 export function formatDay(value, lang) {
@@ -246,4 +264,37 @@ export function readMyAppeals(slug) {
 export function rememberMyAppeal(slug, id) {
   const ids = [id, ...readMyAppeals(slug).filter((item) => item !== id)].slice(0, MY_APPEALS_LIMIT);
   window.localStorage.setItem(MY_APPEALS_KEY(slug), JSON.stringify(ids));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Appeal ids from a restore link: `#mine=<id>,<id>`. Anything else is ignored. */
+export function parseMineHash(hash) {
+  const match = /(?:^#|&)mine=([^&]*)/.exec(String(hash ?? ''));
+  if (!match) return [];
+  const ids = decodeURIComponent(match[1])
+    .split(',')
+    .map((id) => id.trim().toLowerCase())
+    .filter((id) => UUID.test(id));
+  return [...new Set(ids)].slice(0, MY_APPEALS_LIMIT);
+}
+
+/** The link that brings this browser's appeals to another device. */
+export function mineLink(origin, slug, ids) {
+  return `${origin}/d/${slug}/feed#mine=${ids.join(',')}`;
+}
+
+/**
+ * Take appeals from a restore link into this browser and drop the hash from
+ * the address bar. Returns how many were new.
+ */
+export function importMineHash(slug) {
+  const ids = parseMineHash(window.location.hash);
+  if (ids.length === 0) return 0;
+  const known = readMyAppeals(slug);
+  const fresh = ids.filter((id) => !known.includes(id));
+  const merged = [...fresh, ...known].slice(0, MY_APPEALS_LIMIT);
+  window.localStorage.setItem(MY_APPEALS_KEY(slug), JSON.stringify(merged));
+  window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  return fresh.length;
 }
