@@ -67,10 +67,11 @@ function PublicHeader({ direction, screenId, floating, demo }) {
       <Link
         href="/auth/sign-in"
         prefetch={false}
-        className="hidden min-h-11 items-center gap-1.5 rounded-lg px-2 text-[13px] text-city-muted hover:text-city-text sm:flex"
+        aria-label={publicText(lang, 'signIn')}
+        className="flex min-h-11 items-center gap-1.5 rounded-md border border-city-border px-3 text-[13px] font-medium text-city-text hover:border-gov-600 hover:text-gov-700"
       >
         <LogIn size={15} aria-hidden="true" />
-        {publicText(lang, 'signIn')}
+        <span className="hidden sm:inline">{publicText(lang, 'signIn')}</span>
       </Link>
       <LanguageSwitch />
       {demo && (

@@ -564,7 +564,7 @@ function SitesScreen({ direction, data, roleId, refresh }) {
   const sites = data.sites.filter((site) => matchesSiteSearch(site, query));
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('sites.title')}
       </h1>
@@ -1106,7 +1106,7 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-3 p-4">
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('tasks.title')}
       </h1>
@@ -1230,7 +1230,7 @@ function LogScreen({ data }) {
   const { lang, t } = useI18n();
   const ruleLabels = lang === 'kk' ? RULE_LABELS_KK : RULE_LABELS;
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-3 p-4">
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('log.title')}
       </h1>
@@ -1259,7 +1259,7 @@ function SettingsScreen({ direction, data, roleId, refresh }) {
   const { ruleSettings, telegramInvites } = getDirectionModule(direction.module);
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('common.settings')}
       </h1>

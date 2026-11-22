@@ -46,20 +46,20 @@ module.exports = {
         },
       },
       // Modest corners, as on government services: controls 6px, boxes 8px.
-      // Cards 12px, controls 8px, as on the reference admin panel.
+      // Native corners: controls 6px, cards 8px.
       borderRadius: {
-        lg: '8px',
-        xl: '12px',
-        '2xl': '14px',
-        '3xl': '16px',
-        card: '12px',
+        lg: '6px',
+        xl: '8px',
+        '2xl': '10px',
+        '3xl': '12px',
+        card: '8px',
       },
       // Flat: boxes are told apart by borders and grey fills, not shadows.
       // Only things that float above the page (menus, dialogs) keep one.
       boxShadow: {
-        sm: '0 1px 2px rgba(16,24,40,0.04), 0 1px 3px rgba(16,24,40,0.06)',
-        DEFAULT: '0 1px 2px rgba(16,24,40,0.04), 0 1px 3px rgba(16,24,40,0.06)',
-        md: '0 4px 12px rgba(16,24,40,0.08)',
+        sm: 'none',
+        DEFAULT: 'none',
+        md: 'none',
         matte: 'none',
         'matte-lg': 'none',
         'matte-xl': '0 10px 30px rgba(17,24,39,0.12)',
@@ -69,7 +69,7 @@ module.exports = {
         extrabold: '700',
       },
       fontFamily: {
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        sans: ['-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'Roboto', '"Helvetica Neue"', 'Arial', 'sans-serif'],
       },
     },
   },

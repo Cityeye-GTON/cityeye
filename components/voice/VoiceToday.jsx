@@ -79,7 +79,7 @@ export default function VoiceToday({ direction, overview, days, roleId, renderPr
   const trends = forecast?.trends ?? [];
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('today.title')}
       </h1>

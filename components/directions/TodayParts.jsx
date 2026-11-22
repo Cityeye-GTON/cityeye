@@ -7,22 +7,21 @@ export function TodayTile({ label, value, urgent = false, onClick, icon: Icon })
     <button
       type="button"
       onClick={onClick}
-      className={`flex min-h-24 items-center gap-3 rounded-card border bg-white p-4 text-left shadow-sm transition hover:border-gov-600 ${
+      className={`flex min-h-24 flex-col justify-center rounded-card border bg-white px-4 py-3 text-left transition hover:border-gov-600 ${
         urgent ? 'border-rose-200' : 'border-city-border'
       }`}
     >
-      {Icon && (
-        <span
-          aria-hidden="true"
-          className={`hidden h-11 w-11 shrink-0 items-center justify-center rounded-full sm:flex ${
-            urgent ? 'bg-rose-50 text-rose-600' : 'bg-gov-50 text-gov-600'
-          }`}
-        >
-          <Icon size={20} />
-        </span>
-      )}
       <span className="min-w-0">
-        <span className="block text-[13px] leading-tight text-city-muted">{label}</span>
+        <span className="flex items-center gap-1.5 text-[13px] leading-tight text-city-muted">
+          {Icon && (
+            <Icon
+              size={15}
+              aria-hidden="true"
+              className={`hidden shrink-0 sm:block ${urgent ? 'text-rose-600' : 'text-city-subtle'}`}
+            />
+          )}
+          {label}
+        </span>
         <span
           className={`mt-1 block text-[26px] font-semibold leading-tight tabular-nums ${urgent ? 'text-rose-700' : 'text-city-text'}`}
         >

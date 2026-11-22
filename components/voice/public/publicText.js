@@ -31,7 +31,8 @@ const TEXT = {
     demoBadge: 'Пример',
     mineLink: 'Ссылка на мои обращения',
     mineLinkCopied: 'Ссылка скопирована',
-    mineLinkHint: 'Откройте её на другом телефоне или компьютере, чтобы видеть свои обращения и там.',
+    mineLinkHint:
+      'Откройте её на другом телефоне или компьютере, чтобы видеть свои обращения и там.',
     mineRestored: 'Обращения из ссылки добавлены: {n}',
     appeals: 'обращений: {n}',
     responsible: 'Ответственный: {name}',
@@ -126,7 +127,8 @@ const TEXT = {
     demoBadge: 'Мысал',
     mineLink: 'Менің өтініштерімнің сілтемесі',
     mineLinkCopied: 'Сілтеме көшірілді',
-    mineLinkHint: 'Өтініштеріңізді басқа телефоннан немесе компьютерден көру үшін оны сол жерде ашыңыз.',
+    mineLinkHint:
+      'Өтініштеріңізді басқа телефоннан немесе компьютерден көру үшін оны сол жерде ашыңыз.',
     mineRestored: 'Сілтемедегі өтініштер қосылды: {n}',
     appeals: '{n} өтініш',
     responsible: 'Жауапты: {name}',
@@ -237,7 +239,10 @@ export const STAGE_STYLE = {
     key: 'statusResolved',
     className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
   },
-  dismissed: { key: 'statusDismissed', className: 'border-city-border bg-city-surface2 text-city-muted' },
+  dismissed: {
+    key: 'statusDismissed',
+    className: 'border-city-border bg-city-surface2 text-city-muted',
+  },
 };
 
 export function formatDay(value, lang) {

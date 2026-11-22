@@ -350,7 +350,7 @@ export default function VoiceDashboard({ overview, days, setDays, exportButton, 
   const change = percentChange(overview.analytics.total, overview.analytics.previousTotal ?? 0);
 
   return (
-    <div className="mx-auto w-full max-w-[1200px] px-3 pb-24 pt-5 sm:px-5 sm:pt-7">
+    <div className="mx-auto w-full max-w-[1600px] lg:px-8 px-3 pb-24 pt-5 sm:px-5 sm:pt-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-[720px]">
           <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text">

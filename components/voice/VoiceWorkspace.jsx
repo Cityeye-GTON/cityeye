@@ -620,7 +620,7 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('appeals.title')}
       </h1>
@@ -877,7 +877,7 @@ function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
   const closed = problems.filter((problem) => problem.status !== 'open');
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
           {t('voice.topicsTitle')}
@@ -987,7 +987,7 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
   const { ruleSettings, telegramInvites } = getDirectionModule(direction.module);
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('common.settings')}
       </h1>
@@ -1013,7 +1013,7 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
 function LogScreen({ overview }) {
   const { t } = useI18n();
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-3 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-3 p-4">
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('log.title')}
       </h1>

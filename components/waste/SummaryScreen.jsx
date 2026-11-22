@@ -205,7 +205,7 @@ export default function SummaryScreen({ direction, data, roleId, refresh }) {
   const shown = summary?.days === days ? summary : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-[960px] flex-col gap-4 p-4">
+    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
           {t('summary.title')}

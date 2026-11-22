@@ -9,6 +9,8 @@ import {
   ClipboardList,
   Gauge,
   LayoutDashboard,
+  LogIn,
+  LogOut,
   Map as MapIcon,
   MapPin,
   MessagesSquare,
@@ -93,20 +95,26 @@ function DirectionHeader({
   showDemoRoles,
   overdue,
   onRoleChange,
+  account,
+  withSideNav,
 }) {
+  // With the side menu on a computer, the name and the screens live there.
+  const lgHidden = withSideNav ? 'lg:hidden' : '';
   const router = useRouter();
   const { t, localized } = useI18n();
   const { onLinkClick } = useDirectionNav();
 
   return (
     <header className="glass-bar sticky top-0 z-40 flex items-center gap-2 border-b border-city-border bg-white px-3 py-2 sm:static sm:flex-wrap sm:gap-x-4 sm:gap-y-0 sm:px-5 sm:pb-0 sm:pt-2.5 lg:sticky lg:min-h-16 lg:px-8 lg:py-3">
-      <div className="lg:hidden">
+      <div className={lgHidden}>
         <HeaderLogo />
       </div>
 
       {/* One site per pilot: its direction is fixed, so there is nothing to switch. */}
       {SITE_DIRECTION ? (
-        <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-city-text sm:flex-none lg:hidden">
+        <span
+          className={`min-w-0 flex-1 truncate text-[14px] font-semibold text-city-text sm:flex-none ${lgHidden}`}
+        >
           {localized(direction, 'name')} · {localized(direction, 'region')}
         </span>
       ) : (
@@ -160,7 +168,37 @@ function DirectionHeader({
         <DemoRoleSelect value={demoRoleId} onChange={onRoleChange} roles={directionModule.roles} />
       )}
       <LanguageSwitch />
+      <AccountButton account={account} />
     </header>
+  );
+}
+
+/** Staff sign in here; once in, the same place signs out. */
+function AccountButton({ account }) {
+  const { t } = useI18n();
+  if (account.signedIn) {
+    return (
+      <button
+        type="button"
+        onClick={account.logout}
+        aria-label={t('account.signOut')}
+        className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border border-city-border bg-white px-3 text-[13px] text-city-text hover:border-gov-600 lg:hidden"
+      >
+        <LogOut size={15} aria-hidden="true" />
+        <span className="hidden sm:inline">{t('account.signOut')}</span>
+      </button>
+    );
+  }
+  return (
+    <Link
+      href="/auth/sign-in"
+      prefetch={false}
+      aria-label={t('account.signIn')}
+      className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-md bg-gov-600 px-3 text-[13px] font-semibold text-white hover:bg-gov-700"
+    >
+      <LogIn size={15} aria-hidden="true" />
+      <span className="hidden sm:inline">{t('account.signIn')}</span>
+    </Link>
   );
 }
 
@@ -251,7 +289,7 @@ export default function DirectionWorkspace() {
 }
 
 function DirectionBody({ direction, directions, screenId: initialScreenId }) {
-  const { user } = useCityEye();
+  const { user, logout } = useCityEye();
   const { t, localized } = useI18n();
   const directionModule = getDirectionModule(direction.module);
   const {
@@ -295,6 +333,11 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
   }, [signedIn, direction.slug]);
 
   const showDemoRoles = DEMO_AUTH_ENABLED && !signedIn;
+  const account = {
+    signedIn,
+    name: signedIn ? user.name || user.full_name || user.email : null,
+    logout,
+  };
   const roleId = signedIn ? (accountRole ?? 'resident') : showDemoRoles ? demoRoleId : 'resident';
   const roleLoading = signedIn && !accountRole;
   const allowed = canSeeScreen(screen, roleId);
@@ -339,12 +382,15 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
         className="glass-scope flex min-h-dvh"
         style={{ '--tabbar-h': hasTabs ? TABBAR_HEIGHT : '0px' }}
       >
-        <SideNav
-          title={localized(direction, 'name')}
-          subtitle={localized(direction, 'region')}
-          items={tabs}
-        />
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
+        {hasTabs && (
+          <SideNav
+            title={localized(direction, 'name')}
+            subtitle={localized(direction, 'region')}
+            items={tabs}
+            account={account}
+          />
+        )}
+        <div className={`flex min-w-0 flex-1 flex-col print:pl-0 ${hasTabs ? 'lg:pl-64' : ''}`}>
           <DirectionHeader
             direction={direction}
             directions={directions}
@@ -355,6 +401,8 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
             showDemoRoles={showDemoRoles}
             overdue={overdue}
             onRoleChange={changeRole}
+            account={account}
+            withSideNav={hasTabs}
           />
           <main className="flex flex-1 flex-col pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom))] sm:pb-0">
             {!screen && (
