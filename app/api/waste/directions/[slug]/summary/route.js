@@ -18,7 +18,7 @@ export async function GET(request, { params }) {
   try {
     const rows = await readWasteSummaryRows(slug, days);
     if (!rows) return NextResponse.json({ error: 'Направление не найдено' }, { status: 404 });
-    return NextResponse.json({ days, ...buildWasteSummary({ ...rows, lang }) });
+    return NextResponse.json({ days, ...buildWasteSummary({ ...rows, lang, days }) });
   } catch (error) {
     console.error('[waste] summary failed:', error.message);
     return NextResponse.json({ error: 'Не удалось построить сводку' }, { status: 500 });

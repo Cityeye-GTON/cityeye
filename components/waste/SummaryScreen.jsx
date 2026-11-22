@@ -5,6 +5,7 @@ import { CircleAlert, CircleCheck, CircleHelp, Download } from 'lucide-react';
 import { getDirectionCarriers, getWasteSummary } from '../../lib/client/api';
 import { rateCarriers } from '../../lib/waste/ratings';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
+import { ControlBoard, DailyChart } from './LeaderBoard';
 import { useI18n } from '../../lib/i18n/useI18n';
 import {
   buildSummarySheets,
@@ -168,7 +169,7 @@ function CarrierRating({ direction, data, roleId }) {
   );
 }
 
-export default function SummaryScreen({ direction, data, roleId }) {
+export default function SummaryScreen({ direction, data, roleId, refresh }) {
   const { lang, t, localized } = useI18n();
   const [days, setDays] = useState(DEFAULT_PERIOD_DAYS);
   const [exporting, setExporting] = useState(false);
@@ -272,6 +273,8 @@ export default function SummaryScreen({ direction, data, roleId }) {
               <KpiTile key={kpi.id} kpi={kpi} />
             ))}
           </div>
+          <ControlBoard data={data} roleId={roleId} onDone={refresh} />
+          <DailyChart daily={shown.daily} />
           <section className="rounded-xl border border-city-border bg-white p-4">
             <h2 className="text-[14px] font-semibold text-city-text">
               {t('summary.weekdaysTitle')}

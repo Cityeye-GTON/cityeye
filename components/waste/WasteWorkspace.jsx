@@ -977,6 +977,12 @@ function TaskCard({
         <ExtensionRequest request={extension} roleId={roleId} onDone={onExtensionDone} />
       )}
 
+      {task.status !== 'done' && task.leader_note && (
+        <p className="mt-2 rounded-lg border border-gov-100 bg-gov-50 px-3 py-2 text-[13px] text-city-text">
+          <span className="font-semibold">{t('task.leaderNote')}</span> {task.leader_note}
+        </p>
+      )}
+
       {task.status === 'open' && task.review_note && (
         <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
           {t('task.returned', { reason: task.review_note })}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { getVoiceForecast } from '../../lib/client/api';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { useI18n } from '../../lib/i18n/useI18n';
@@ -16,13 +16,47 @@ function formatDate(value) {
   return new Date(value).toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
 }
 
-/** What needs doing now in a district: deadlines first, then what's growing. */
-export default function VoiceToday({ direction, overview, days }) {
+const SERVICE_KEY = (slug) => `cityeye_my_service:${slug}`;
+
+const SERVICE_TEXT = {
+  ru: {
+    label: 'Моя служба',
+    all: 'Все службы',
+    hint: 'Выбор запоминается на этом устройстве. Ниже — проблемы вашей службы, сначала самые срочные.',
+    title: 'Проблемы моей службы',
+    empty: 'У службы сейчас нет открытых проблем.',
+  },
+  kk: {
+    label: 'Менің қызметім',
+    all: 'Барлық қызмет',
+    hint: 'Таңдау осы құрылғыда сақталады. Төменде қызметіңіздің мәселелері, алдымен ең шұғылдары.',
+    title: 'Қызметімнің мәселелері',
+    empty: 'Қызметте қазір ашық мәселе жоқ.',
+  },
+};
+
+function readMyService(slug) {
+  if (typeof window === 'undefined') return '';
+  return window.localStorage.getItem(SERVICE_KEY(slug)) ?? '';
+}
+
+/**
+ * What needs doing now in a district: deadlines first, then what's growing.
+ * A service picks itself once and sees its own problems in full, with the
+ * actions on them; this is a view for convenience, not a limit on access.
+ */
+export default function VoiceToday({ direction, overview, days, roleId, renderProblem }) {
   const { lang, t, localized } = useI18n();
   const { goTo } = useDirectionNav();
+  const isService = roleId === 'service';
+  const [myService, setMyService] = useState(() => readMyService(direction.slug));
+  const serviceText = (key) => SERVICE_TEXT[lang]?.[key] ?? SERVICE_TEXT.ru[key];
+  const ownService =
+    isService && overview.services.some((service) => service.id === myService) ? myService : '';
 
   const open = overview.problems
     .filter((problem) => problem.status === 'open')
+    .filter((problem) => !ownService || problem.service_id === ownService)
     .sort((a, b) => Date.parse(a.due_at) - Date.parse(b.due_at));
   const overdue = open.filter((problem) => problem.overdue);
   const growing = overview.analytics.topics
@@ -50,6 +84,30 @@ export default function VoiceToday({ direction, overview, days }) {
       </h1>
       <TelegramLinkCard />
 
+      {isService && (
+        <div className="rounded-xl border border-city-border bg-white p-4">
+          <label className="block text-[13px] font-medium text-city-text">
+            {serviceText('label')}
+            <select
+              value={ownService}
+              onChange={(event) => {
+                setMyService(event.target.value);
+                window.localStorage.setItem(SERVICE_KEY(direction.slug), event.target.value);
+              }}
+              className="mt-1 block min-h-11 w-full max-w-[420px] rounded-md border border-city-border bg-white px-2 text-[14px] text-city-text"
+            >
+              <option value="">{serviceText('all')}</option>
+              {overview.services.map((service) => (
+                <option key={service.id} value={service.id}>
+                  {localized(service, 'name')}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="mt-1.5 text-[12px] text-city-muted">{serviceText('hint')}</p>
+        </div>
+      )}
+
       <div className="grid grid-cols-3 gap-3">
         <TodayTile
           label={t('today.overdueProblems')}
@@ -69,24 +127,39 @@ export default function VoiceToday({ direction, overview, days }) {
         />
       </div>
 
-      <TodayList title={t('today.firstProblems')} empty={t('today.noProblems')}>
-        {open.slice(0, TOP_PROBLEMS).map((problem) => (
-          <TodayRow
-            key={problem.id}
-            title={problem.topicName}
-            detail={[
-              problem.districtName ?? t('voice.noDistrict'),
-              problem.serviceName,
-              ...(problem.in_progress_at ? [t('problem.inProgress')] : []),
-              t(problem.overdue ? 'voice.overdueOn' : 'voice.dueOn', {
-                date: formatDate(problem.due_at),
-              }),
-            ].join(' · ')}
-            urgent={problem.overdue}
-            onClick={() => goTo('topics')}
-          />
-        ))}
-      </TodayList>
+      {ownService && renderProblem ? (
+        <section aria-label={serviceText('title')} className="flex flex-col gap-3">
+          <h2 className="text-[16px] font-semibold text-city-text">
+            {serviceText('title')} <span className="text-city-muted">{open.length}</span>
+          </h2>
+          {open.length === 0 ? (
+            <p className="rounded-xl border border-city-border bg-white p-4 text-[14px] text-city-muted">
+              {serviceText('empty')}
+            </p>
+          ) : (
+            open.map((problem) => <div key={problem.id}>{renderProblem(problem)}</div>)
+          )}
+        </section>
+      ) : (
+        <TodayList title={t('today.firstProblems')} empty={t('today.noProblems')}>
+          {open.slice(0, TOP_PROBLEMS).map((problem) => (
+            <TodayRow
+              key={problem.id}
+              title={problem.topicName}
+              detail={[
+                problem.districtName ?? t('voice.noDistrict'),
+                problem.serviceName,
+                ...(problem.in_progress_at ? [t('problem.inProgress')] : []),
+                t(problem.overdue ? 'voice.overdueOn' : 'voice.dueOn', {
+                  date: formatDate(problem.due_at),
+                }),
+              ].join(' · ')}
+              urgent={problem.overdue}
+              onClick={() => goTo('topics')}
+            />
+          ))}
+        </TodayList>
+      )}
 
       {near.length > 0 && (
         <TodayList title={t('forecast.near')} note={t('forecast.nearNote')}>

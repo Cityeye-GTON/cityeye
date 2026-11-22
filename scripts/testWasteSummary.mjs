@@ -126,5 +126,28 @@ assert(
 assert(sheets[1].data.length === 8, 'header and seven days');
 assert(sheets[2].data.length === 3, 'header and two sites');
 
+console.log('\nper day');
+{
+  const s = buildWasteSummary({
+    sites: [],
+    tasks: [
+      { site_id: 'a', created_at: ago(30), due_at: ago(20), after_photo_at: ago(2) },
+      { site_id: 'a', created_at: ago(30), due_at: ago(20), after_photo_at: null },
+    ],
+    reports: [
+      { site_id: 'a', status: 'overflowing', created_at: ago(1) },
+      { site_id: 'a', status: 'full', created_at: ago(1) },
+      { site_id: 'a', status: 'overflowing', created_at: ago(24 * 40) },
+    ],
+    settings: {},
+    now: NOW,
+    days: 7,
+  });
+  assert(s.daily.length === 7, 'one row per day');
+  assert(s.daily.at(-1).date === '2026-11-05', 'last row is today, local time');
+  assert(s.daily.reduce((n, d) => n + d.overflows, 0) === 1, 'only overflows in the period');
+  assert(s.daily.reduce((n, d) => n + d.closed, 0) === 1, 'finished tasks counted by photo day');
+}
+
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

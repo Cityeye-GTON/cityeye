@@ -1093,7 +1093,15 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
   return (
     <>
       <KeepAlive active={screenId === 'today'}>
-        <VoiceToday direction={direction} overview={overview} days={days} />
+        <VoiceToday
+          direction={direction}
+          overview={overview}
+          days={days}
+          roleId={roleId}
+          renderProblem={(problem) => (
+            <ProblemCard problem={problem} roleId={roleId} onDone={refresh} />
+          )}
+        />
       </KeepAlive>
       <KeepAlive active={screenId === 'dashboard'}>
         <VoiceDashboard

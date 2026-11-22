@@ -34,20 +34,22 @@ const TEXT = {
  * The leadership's word on a problem: a note to the service and, if needed, a
  * new deadline. Closing the problem stays with the service and the akimat.
  */
-export function InstructionForm({ problem, roleId, onDone }) {
+export function InstructionForm({ problem, roleId, onDone, send, active, hint, label }) {
   const { lang } = useI18n();
   const text = (key) => TEXT[lang]?.[key] ?? TEXT.ru[key];
   const [note, setNote] = useState('');
   const [dueAt, setDueAt] = useState('');
   const [state, setState] = useState({ busy: false, error: null, sent: false });
 
-  if (!INSTRUCTING_ROLES.includes(roleId) || problem.status !== 'open') return null;
+  const isActive = active ?? problem.status === 'open';
+  if (!INSTRUCTING_ROLES.includes(roleId) || !isActive) return null;
 
   async function submit(event) {
     event.preventDefault();
     setState({ busy: true, error: null, sent: false });
     try {
-      await instructVoiceProblem(problem.id, note, dueAt || null, roleId);
+      if (send) await send(note, dueAt || null);
+      else await instructVoiceProblem(problem.id, note, dueAt || null, roleId);
       setNote('');
       setDueAt('');
       setState({ busy: false, error: null, sent: true });
@@ -64,7 +66,7 @@ export function InstructionForm({ problem, roleId, onDone }) {
   return (
     <form onSubmit={submit} className="mt-3 border-t border-city-border pt-3">
       <label className="block text-[13px] font-medium text-city-text">
-        {text('label')}
+        {label ?? text('label')}
         <textarea
           rows={2}
           required
@@ -94,7 +96,7 @@ export function InstructionForm({ problem, roleId, onDone }) {
           {state.busy ? text('sending') : text('send')}
         </button>
       </div>
-      <p className="mt-1 text-[11px] text-city-muted">{text('note')}</p>
+      <p className="mt-1 text-[11px] text-city-muted">{hint ?? text('note')}</p>
       {state.sent && (
         <p role="status" className="mt-1 text-[12px] text-emerald-700">
           {text('sent')}
