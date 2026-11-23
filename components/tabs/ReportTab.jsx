@@ -539,6 +539,8 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   const [selectedType, setSelectedType] = useState('');
   const [address, setAddress] = useState('');
   const [comment, setComment] = useState('');
+  // Residents agree to the processing of personal data before sending (Law of RK).
+  const [consent, setConsent] = useState(false);
   const [location, setLocation] = useState(null);
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
@@ -598,9 +600,11 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     Boolean(result) && Boolean(analyzedSignature) && analyzedSignature !== contextSignature;
   const canManualAnalyze = hasAnalyzablePhoto && hasContext && !loading;
   const successDossier = result ? getAIDossier(result) : null;
-  const canSubmit = AI_PIPELINE_ENABLED
-    ? !saving && !loading && isResultFresh
-    : !saving && hasPhoto && Boolean(selectedType);
+  const canSubmit =
+    (!IS_PUBLIC_SITE || consent) &&
+    (AI_PIPELINE_ENABLED
+      ? !saving && !loading && isResultFresh
+      : !saving && hasPhoto && Boolean(selectedType));
 
   useEffect(() => {
     let active = true;
@@ -852,6 +856,10 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         setError('Отметьте место на карте.');
         return;
       }
+      if (!consent) {
+        setError('Подтвердите согласие на обработку персональных данных.');
+        return;
+      }
       setSaving(true);
       setError(null);
       try {
@@ -864,6 +872,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           address: address.trim() || null,
           comment: comment.trim() || null,
           image_url: imageUrl,
+          consent: true,
         });
         onNewReport?.();
         setSubmitted(true);
@@ -1506,6 +1515,40 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
                 </button>
               )}
             </div>
+          )}
+
+          {IS_PUBLIC_SITE && (
+            <label
+              style={{
+                display: 'flex',
+                gap: 10,
+                alignItems: 'flex-start',
+                fontSize: 14,
+                lineHeight: 1.5,
+                color: '#111827',
+                marginBottom: 12,
+                cursor: 'pointer',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(event) => setConsent(event.target.checked)}
+                style={{ width: 20, height: 20, marginTop: 2, flexShrink: 0 }}
+              />
+              <span>
+                Даю согласие на обработку моих персональных данных (фото, место, текст обращения) в
+                соответствии с Законом РК «О персональных данных и их защите».{' '}
+                <a
+                  href="/privacy"
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ color: '#0b4ea2', textDecoration: 'underline' }}
+                >
+                  Как мы обрабатываем данные
+                </a>
+              </span>
+            </label>
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>

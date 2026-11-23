@@ -106,6 +106,13 @@ export async function POST(request) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     return NextResponse.json({ error: 'Отметьте место на карте' }, { status: 400 });
   }
+  // Personal data are processed only with the resident's consent (Law of RK).
+  if (body?.consent !== true) {
+    return NextResponse.json(
+      { error: 'Нужно согласие на обработку персональных данных' },
+      { status: 400 },
+    );
+  }
   if (!PHOTO_URL.test(photoUrl)) {
     return NextResponse.json({ error: 'Добавьте фото' }, { status: 400 });
   }
