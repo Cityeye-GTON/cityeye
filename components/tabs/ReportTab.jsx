@@ -1093,7 +1093,9 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           <p style={{ margin: '0 0 20px', fontSize: 14, color: '#64748b', lineHeight: 1.7 }}>
             {isBusinessAuthor
               ? 'Заявка подрядчика оформлена и направлена на совместную обработку с акиматом.'
-              : 'Обращение принято и направлено в работу.'}
+              : ticket
+                ? 'Сохраните номер: по нему видно, как идёт работа.'
+                : 'Обращение принято и направлено в работу.'}
           </p>
 
           {successDossier?.hasTriage && (

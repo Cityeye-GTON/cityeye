@@ -19,6 +19,7 @@ const NAV_ITEMS = [
   { href: '/map', label: 'Карта' },
   { href: '/feed', label: 'Лента' },
   { href: '/report', label: 'Обращение' },
+  { href: '/my', label: 'Мои обращения', publicOnly: true },
   { href: '/gov', label: 'Панель акимата', managed: 'government' },
   { href: '/contractor', label: 'Подрядчик', managed: 'business' },
 ];
@@ -31,6 +32,7 @@ export function AppNavbar({ floating = false }) {
   const { slug, territory, territories, setTerritory } = useTerritory();
 
   const visibleItems = NAV_ITEMS.filter((item) => {
+    if (item.publicOnly) return IS_PUBLIC_SITE;
     if (!item.managed) return true;
     if (IS_PUBLIC_SITE) return false;
     return user?.role === item.managed && user?.status === 'active';
