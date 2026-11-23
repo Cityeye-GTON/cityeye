@@ -15,6 +15,7 @@ declare
   c_d constant bigint := 900000000004;
   c_e constant bigint := 900000000005;
   c_f constant bigint := 900000000006;
+  c_g constant bigint := 900000000007;
   v_waste_dir uuid;
   v_site uuid;
   v_task_old uuid;
@@ -45,7 +46,7 @@ begin
   where t.direction_id = v_voice_dir and t.service_id is not null
   limit 1;
   assert v_topic is not null, 'voice-abai has a topic with a service';
-  assert not exists (select 1 from public.telegram_outbox where chat_id in (c_a, c_b, c_c, c_d, c_e, c_f)),
+  assert not exists (select 1 from public.telegram_outbox where chat_id in (c_a, c_b, c_c, c_d, c_e, c_f, c_g)),
     'test chats have no outbox rows before the test';
 
   -- A real (non-demo) appeal and a demo one, each with a ticket.
@@ -180,11 +181,13 @@ begin
     'late subscriber hears about the reopen once';
 
   ------------------------------------------- waste «Нет» with an active task
-  -- Answered from the bot: the old task is not reopened, and last_stage is the
-  -- stage the notifier computes, so no echo message follows.
+  -- Answered from the bot: the old task is not reopened, the stage is
+  -- 'reopened' everywhere, last_stage is what the notifier computes, so no echo
+  -- message follows; another subscriber hears about the reopen exactly once.
   select id into v_waste_dir from public.directions where slug = 'waste-konaev';
   insert into public.waste_sites (direction_id, code, address, lat, lng, is_demo)
-  values (v_waste_dir, 'TEST-SUBS', 'ТЕСТ', 43.862, 77.062, true)
+  -- Not demo, so the notifier handles the ticket (all rolled back).
+  values (v_waste_dir, 'TEST-SUBS', 'ТЕСТ', 43.862, 77.062, false)
   returning id into v_site;
   insert into public.waste_tasks (site_id, before_photo_url, due_at, created_at)
   values (v_site, 'https://example.test/b.jpg', now() + interval '1 day', now() - interval '2 days')
@@ -196,13 +199,21 @@ begin
   insert into public.waste_tasks (site_id, before_photo_url, due_at, created_at)
   values (v_site, 'https://example.test/b2.jpg', now() + interval '1 day', now() - interval '1 hour');
   v_w := public.ticket_issue('waste-konaev', 'waste_report', v_report);
-  insert into public.ticket_subscriptions (code, chat_id, last_stage) values (v_w ->> 'code', c_f, 'resolved');
+  insert into public.ticket_subscriptions (code, chat_id, last_stage)
+  values (v_w ->> 'code', c_f, 'resolved'), (v_w ->> 'code', c_g, 'resolved');
   v_r := public.ticket_confirm_by_chat(v_w ->> 'code', c_f, false);
-  assert v_r = '{"stage": "assigned"}'::jsonb, 'bot «Нет» with an active task: ' || v_r::text;
+  assert v_r = '{"stage": "reopened"}'::jsonb, 'bot «Нет» with an active task: ' || v_r::text;
   assert (select status from public.waste_tasks where id = v_task_old) = 'done', 'old task stays done';
-  assert (select last_stage from public.ticket_subscriptions where chat_id = c_f)
-       = public.ticket_status(v_w ->> 'code', null) ->> 'stage',
+  assert public.ticket_status(v_w ->> 'code', null) ->> 'stage' = 'reopened', 'status page: reopened';
+  assert (select last_stage from public.ticket_subscriptions where chat_id = c_f) = 'reopened',
     'last_stage is what the notifier computes (no echo)';
+  perform public.ticket_notify_changes();
+  perform public.ticket_notify_changes();
+  assert not exists (select 1 from public.telegram_outbox where chat_id = c_f),
+    'no echo message to the answering chat';
+  assert (select count(*) from public.telegram_outbox where chat_id = c_g) = 1
+     and (select count(*) from public.telegram_outbox where chat_id = c_g and body like '%Возвращено в работу%') = 1,
+    'the other subscriber gets exactly one reopened message';
 
   ------------------------------------------------------- notify isolation
   -- One ticket whose processing fails must not stop the others.

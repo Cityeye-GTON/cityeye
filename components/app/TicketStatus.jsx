@@ -149,11 +149,12 @@ export function TicketStatus({ code }) {
         }
       }
       if (s && data.steps) {
-        rememberTicket({ code: data.code, secret: s });
-        // The secret is remembered on this device: keep it out of the address bar
-        // (history, screenshots, a shared link), keep the path.
+        // Once the secret is remembered on this device, keep it out of the address
+        // bar (history, screenshots, a shared link), keep the path. If storage
+        // failed, the link with ?s= is the only way back: leave it.
+        const stored = rememberTicket({ code: data.code, secret: s });
         const url = new URL(window.location.href);
-        if (url.searchParams.has('s')) {
+        if (stored && url.searchParams.has('s')) {
           url.searchParams.delete('s');
           window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
         }

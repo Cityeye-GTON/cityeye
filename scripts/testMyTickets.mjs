@@ -75,6 +75,19 @@ const code = (n) => `АБ-${String(n).padStart(4, '0')}`;
   assert(importTicketsFromHash('#x=1', t) === 0, 'foreign hash imports nothing');
 }
 {
+  const ok = memoryStorage();
+  assert(rememberTicket({ code: code(1), secret: uuid(1) }, ok) === true, 'remember: true when written');
+  assert(rememberTicket({ code: code(1), secret: uuid(1) }, ok) === true, 'remember: true when already stored');
+  const full = {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error('QuotaExceededError');
+    },
+  };
+  assert(rememberTicket({ code: code(2), secret: uuid(2) }, full) === false, 'remember: false when the write fails');
+  assert(rememberTicket({ code: code(2), secret: uuid(2) }, null) === false, 'remember: false without storage');
+}
+{
   const s = '1a2b3c4d-5e6f-4000-8000-000000000000';
   assert(
     ticketDeepLink({ code: 'АБ-0001', secret: s }, 'cityeye_bot') ===

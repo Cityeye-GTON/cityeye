@@ -278,6 +278,17 @@ begin
     'waste: automation_log has resident_reopened';
   v_s := public.ticket_status(v_t1 ->> 'code', (v_t1 ->> 'secret')::uuid);
   assert v_s ->> 'stage' = 'reopened' and v_s ->> 'photo_after' is null, 'first waste ticket sees the reopen';
+  -- The normal reopen keeps its single 'reopened' step (from the log).
+  v_s := public.ticket_status(v_t2 ->> 'code', (v_t2 ->> 'secret')::uuid);
+  assert (select count(*) from jsonb_array_elements(v_s -> 'steps') e where e ->> 'stage' = 'reopened') = 1,
+    'normal waste reopen: one reopened step, got ' || (v_s -> 'steps')::text;
+  -- Done again (closed at the same moment as the answer inside this
+  -- transaction): «решено» again, no extra step for the earlier «Нет».
+  update public.waste_tasks set status = 'done', closed_at = now() where id = v_task;
+  v_s := public.ticket_status(v_t2 ->> 'code', (v_t2 ->> 'secret')::uuid);
+  assert v_s ->> 'stage' = 'resolved', 'reopened task done again: resolved, got ' || (v_s ->> 'stage');
+  assert (select count(*) from jsonb_array_elements(v_s -> 'steps') e where e ->> 'stage' = 'reopened') = 1,
+    'done again: still one reopened step';
 
   -- «Нет» on an old done task while the site already has a newer active task:
   -- no reopen (one active task per site), the answer is kept, staff see it on
@@ -304,7 +315,19 @@ begin
   v_site_before := (select to_jsonb(s) from public.waste_sites s where id = v_site2);
 
   v_t := public.ticket_confirm(v_t3 ->> 'code', (v_t3 ->> 'secret')::uuid, false);
-  assert v_t = '{"stage": "assigned"}'::jsonb, '«Нет» with an active task: active task stage, got ' || v_t::text;
+  assert v_t = '{"stage": "reopened"}'::jsonb, '«Нет» with an active task: reopened, got ' || v_t::text;
+  v_s := public.ticket_status(v_t3 ->> 'code', (v_t3 ->> 'secret')::uuid);
+  assert v_s ->> 'stage' = 'reopened', 'status page: reopened, got ' || (v_s ->> 'stage');
+  assert not (v_s ->> 'can_confirm')::boolean, 'status page: no second question';
+  assert v_s -> 'due_at' = 'null'::jsonb, 'the old task''s deadline is not shown';
+  assert v_s -> 'steps' -> -1 ->> 'stage' = 'reopened'
+     and v_s -> 'steps' -> -1 ->> 'note' = 'Ваш ответ учтён. На площадке уже есть новое задание в работе.'
+     and (v_s -> 'steps' -> -1 ->> 'at')::timestamptz
+       = (select reopened_at from public.public_tickets where code = v_t3 ->> 'code'),
+    'last step is the answer: ' || (v_s -> 'steps')::text;
+  assert (select count(*) from jsonb_array_elements(v_s -> 'steps') e where e ->> 'stage' = 'reopened') = 1,
+    'one reopened step';
+  assert public.ticket_status(v_t3 ->> 'code', null) ->> 'stage' = 'reopened', 'open view: reopened';
   assert (select status = 'done' and closed_at is not null from public.waste_tasks where id = v_task_old), 'old task stays done';
   assert (select status <> 'done' from public.waste_tasks where id = v_task_new), 'new task still active';
   assert (select count(*) from public.waste_tasks where site_id = v_site2 and status <> 'done') = 1, 'still one active task';
