@@ -51,6 +51,8 @@ begin
   assert public.ticket_normalize_code(' AB-1 ') = 'АБ-0001', 'normalize: short number, spaces';
   assert public.ticket_normalize_code('kn-0315') = 'КН-0315', 'normalize: Latin KN';
   assert public.ticket_normalize_code('КН12345') = 'КН-12345', 'normalize: five digits';
+  assert public.ticket_normalize_code('KH-0315') = 'КН-0315', 'normalize: Latin H as Н';
+  assert public.ticket_normalize_code('kh0315') = 'КН-0315', 'normalize: Latin kh';
   assert public.ticket_normalize_code('XX-0001') is null, 'normalize: unknown prefix';
   assert public.ticket_normalize_code('АБ-') is null, 'normalize: no number';
   assert public.ticket_normalize_code(null) is null, 'normalize: null';
@@ -194,6 +196,32 @@ begin
   insert into public.voice_problem_updates (problem_id, note, started, author_role, created_at)
   values (v_problem, 'Переделываем', false, 'service', now() + interval '1 minute');
   assert public.ticket_status(v_t1 ->> 'code', null) ->> 'stage' = 'in_progress', 'service comment after reopen: in progress';
+
+  -------------------------------------------------- dismissed problem
+  insert into public.voice_appeals (direction_id, topic_id, lat, lng, body, source, is_demo, created_at)
+  values (v_voice_dir, v_topic, 50.42, 80.23, 'отклонённое', 'web', true, now() - interval '2 days')
+  returning id into v_appeal;
+  insert into public.voice_problems (direction_id, topic_id, service_id, center_lat, center_lng, appeal_count, is_demo,
+                                     due_at, created_at, status, dismissed_at, dismiss_reason)
+  values (v_voice_dir, v_topic, v_service, 50.42, 80.23, 1, true, now() + interval '10 days',
+          now() - interval '1 day', 'dismissed', now() - interval '1 hour', 'ТЕСТ-ПРИЧИНА СЛУЖЕБНАЯ')
+  returning id into v_problem;
+  update public.voice_appeals set problem_id = v_problem where id = v_appeal;
+  v_t := public.ticket_issue('voice-abai', 'voice_appeal', v_appeal);
+  v_s := public.ticket_status(v_t ->> 'code', (v_t ->> 'secret')::uuid);
+  assert v_s ->> 'stage' = 'closed', 'dismissed problem: closed, got ' || (v_s ->> 'stage');
+  assert not (v_s ->> 'can_confirm')::boolean, 'dismissed problem: no question';
+  assert not (v_s -> 'steps' @> '[{"stage": "resolved"}]'::jsonb), 'dismissed problem: no resolved step';
+  assert v_s::text not like '%ТЕСТ-ПРИЧИНА%', 'dismiss reason stays with staff';
+  assert public.ticket_status(v_t ->> 'code', null) ->> 'stage' = 'closed', 'dismissed problem: closed without secret';
+  begin
+    perform public.ticket_confirm(v_t ->> 'code', (v_t ->> 'secret')::uuid, false);
+    v_state := null;
+  exception when others then
+    v_state := sqlstate;
+  end;
+  assert v_state = 'P0001', 'confirm on a dismissed problem: P0001, got ' || coalesce(v_state, 'no error');
+  assert (select status from public.voice_problems where id = v_problem) = 'dismissed', 'dismissed problem stays dismissed';
 
   ------------------------------------------------------------------ waste
   insert into public.waste_sites (direction_id, code, address, lat, lng, is_demo)
