@@ -241,6 +241,9 @@ export default function MapPageClient() {
               </div>
               <div className="truncate text-[16px] font-semibold text-city-text">
                 {formatReportCount(filteredReports.length).replace(' в обзоре', '')}
+                {filteredReports.some((report) => report.is_demo) && (
+                  <span className="ml-2 text-[12px] font-normal text-city-muted">примеры</span>
+                )}
               </div>
             </div>
             <button

@@ -24,7 +24,7 @@ export async function GET(request, { params }) {
 
   let query = supabase
     .from('voice_appeals')
-    .select('id,address,body,source,created_at')
+    .select('id,address,body,source,created_at,photo_url')
     .eq('problem_id', id)
     .order('created_at', { ascending: false })
     .limit(APPEALS_LIMIT);

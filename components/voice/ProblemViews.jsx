@@ -226,6 +226,21 @@ export function ProblemAppeals({ problem, roleId, startOpen = false }) {
               </span>
               {appeal.address && <span className="block text-city-text">{appeal.address}</span>}
               {appeal.body && <span className="block text-city-muted">{appeal.body}</span>}
+              {appeal.photo_url && (
+                <a
+                  href={appeal.photo_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-1.5 block w-fit overflow-hidden rounded-md border border-city-border"
+                >
+                  <img
+                    src={appeal.photo_url}
+                    alt=""
+                    loading="lazy"
+                    className="h-24 w-32 object-cover"
+                  />
+                </a>
+              )}
             </li>
           ))}
         </ul>

@@ -50,11 +50,6 @@ const MODULE_WORKSPACES = {
   }),
 };
 
-// The residents' site, when this build is the public one.
-const PublicSite = dynamic(() => import('../public/PublicSite'), {
-  ssr: false,
-  loading: () => <div className="min-h-dvh animate-pulse bg-city-surface2" />,
-});
 
 const YandexMap = dynamic(() => import('../YandexMap'), {
   ssr: false,
@@ -404,15 +399,6 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
     onClick: (event) => navValue.onLinkClick(event, item.id),
   }));
   const hasTabs = tabs.length > 1;
-
-  // The residents' site: every visitor is a resident, whatever their account.
-  if (IS_PUBLIC_SITE) {
-    return (
-      <DirectionNavProvider value={navValue}>
-        <PublicSite direction={direction} directions={directions} screenId={screenId} />
-      </DirectionNavProvider>
-    );
-  }
 
   // A staff site is for staff only: a visitor is asked to sign in, and an
   // account without a role here is told so.

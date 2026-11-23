@@ -517,6 +517,12 @@ function ReportThread({
                 Совместный кейс
               </span>
             ) : null}
+            {/* Demo rows are shown as examples, so nobody takes them for real appeals. */}
+            {report.is_demo ? (
+              <span className="rounded-full border border-dashed border-slate-300 px-3 py-1 text-[11px] font-semibold text-slate-500">
+                Пример
+              </span>
+            ) : null}
           </div>
 
           <div className="mt-4 text-[15px] leading-7 text-slate-700">
