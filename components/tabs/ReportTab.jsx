@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { analyzeImage, analyzeImageStream, createReport } from '../../lib/client/api';
+import {
+  analyzeImage,
+  analyzeImageStream,
+  createReport,
+  submitPublicReport,
+} from '../../lib/client/api';
+import { IS_PUBLIC_SITE } from '../../lib/site';
+import { useTerritory } from '../../lib/client/territory';
 import { AI_PIPELINE_ENABLED } from '../../lib/client/flags';
 import { uploadPhoto } from '../../lib/client/photoUpload';
 import { AITriagePanel } from '../AITriagePanel';
@@ -521,6 +528,7 @@ async function buildAnalyzePreview(file) {
 }
 
 export default function ReportTab({ onNewReport, user, onRequireAuth }) {
+  const { slug: territorySlug, territory } = useTerritory();
   const [selectedType, setSelectedType] = useState('');
   const [address, setAddress] = useState('');
   const [comment, setComment] = useState('');
@@ -583,7 +591,11 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
 
       mapInstance.current = new window.ymaps.Map(
         mapRef.current,
-        { center: [43.238949, 76.889709], zoom: 13, controls: ['zoomControl'] },
+        {
+          center: territory ? [territory.map_lat, territory.map_lng] : [43.238949, 76.889709],
+          zoom: territory?.map_zoom ?? 13,
+          controls: ['zoomControl'],
+        },
         { suppressMapOpenBlock: true },
       );
 
@@ -809,6 +821,39 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   }
 
   async function handleSubmit() {
+    // The residents' site: no account; the report goes straight to staff.
+    if (IS_PUBLIC_SITE) {
+      if (!photoFile) {
+        setError('Добавьте фото для отправки обращения.');
+        return;
+      }
+      if (!location) {
+        setError('Отметьте место на карте.');
+        return;
+      }
+      setSaving(true);
+      setError(null);
+      try {
+        const imageUrl = await uploadPhoto(photoFile);
+        await submitPublicReport({
+          territory: territorySlug,
+          category: selectedType || result?.type || 'other',
+          lat: location.lat,
+          lng: location.lng,
+          address: address.trim() || null,
+          comment: comment.trim() || null,
+          image_url: imageUrl,
+        });
+        onNewReport?.();
+        setSubmitted(true);
+      } catch (err) {
+        setError(err.message || 'Не удалось отправить обращение.');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
     if (!user) {
       setError('Чтобы отправить обращение, сначала войдите в аккаунт.');
       onRequireAuth?.('sign-in', 'citizen');
@@ -1212,7 +1257,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           </svg>
           <input
             type="text"
-            placeholder="ул. Абая 10, Алматы"
+            placeholder="Улица и дом или ориентир"
             value={address}
             onChange={(event) => setAddress(event.target.value)}
             style={inputStyle}
@@ -1378,7 +1423,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
 
       {(result || loading || !AI_PIPELINE_ENABLED) && (
         <div className="report-card" style={{ ...cardStyle, padding: 18 }}>
-          {AI_PIPELINE_ENABLED && (
+          {AI_PIPELINE_ENABLED && !IS_PUBLIC_SITE && (
             <LivePipelineTrace
               steps={pipelineSteps}
               loading={loading}

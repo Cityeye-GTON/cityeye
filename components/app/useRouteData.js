@@ -1,7 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getAnalyticsOverview, getReportsPage } from '../../lib/client/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getAnalyticsOverview, getPublicReports, getReportsPage } from '../../lib/client/api';
+import { IS_PUBLIC_SITE } from '../../lib/site';
+import { useTerritorySlug } from '../../lib/client/territory';
 import { supabase } from '../../lib/client/supabase';
 
 function buildChannelId(prefix, value) {
@@ -14,7 +16,12 @@ function buildChannelId(prefix, value) {
 }
 
 export function useReportsResource(params = {}, { enabled = true, realtime = true } = {}) {
-  const queryKey = JSON.stringify(params ?? {});
+  // On the residents' site the reports are the chosen territory's.
+  const territorySlug = useTerritorySlug();
+  const queryKey = JSON.stringify({
+    ...(params ?? {}),
+    ...(IS_PUBLIC_SITE ? { territory: territorySlug } : {}),
+  });
   const stableParams = useMemo(() => JSON.parse(queryKey), [queryKey]);
   const [page, setPage] = useState({
     items: [],
@@ -26,23 +33,32 @@ export function useReportsResource(params = {}, { enabled = true, realtime = tru
   });
   const [loading, setLoading] = useState(Boolean(enabled));
   const [error, setError] = useState('');
+  // Only the latest request may fill the page: an older answer that arrives
+  // late (another territory, say) is dropped.
+  const latestRequest = useRef(0);
 
   const refresh = useCallback(
     async ({ silent = false } = {}) => {
       if (!enabled) return null;
 
+      const requestId = latestRequest.current + 1;
+      latestRequest.current = requestId;
       if (!silent) setLoading(true);
       setError('');
 
       try {
-        const nextPage = await getReportsPage(stableParams);
-        setPage(nextPage);
+        const nextPage = IS_PUBLIC_SITE
+          ? await getPublicReports(stableParams.territory)
+          : await getReportsPage(stableParams);
+        if (requestId === latestRequest.current) setPage(nextPage);
         return nextPage;
       } catch (nextError) {
-        setError(nextError.message || 'Не удалось загрузить обращения.');
+        if (requestId === latestRequest.current) {
+          setError(nextError.message || 'Не удалось загрузить обращения.');
+        }
         throw nextError;
       } finally {
-        setLoading(false);
+        if (requestId === latestRequest.current) setLoading(false);
       }
     },
     [enabled, stableParams],
@@ -55,7 +71,8 @@ export function useReportsResource(params = {}, { enabled = true, realtime = tru
   }, [enabled, queryKey, refresh]);
 
   useEffect(() => {
-    if (!enabled || !realtime) return undefined;
+    // The residents' site reads the pilots' data, not this table.
+    if (!enabled || !realtime || IS_PUBLIC_SITE) return undefined;
 
     const channel = supabase
       .channel(buildChannelId('reports-route', queryKey))

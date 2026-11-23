@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { IS_PUBLIC_SITE } from '../../lib/site';
+import { useTerritory } from '../../lib/client/territory';
 import { AnimatePresence, motion } from 'framer-motion';
 import { getAIDossier, normalizeConfidenceLabel } from '../../lib/client/aiTriage';
 import {
@@ -21,7 +23,8 @@ import {
 
 const VIEW_TABS = [
   { id: 'reports', label: 'Обращения' },
-  { id: 'news', label: 'Новости акимата' },
+  // The news are the hackathon's examples; the residents' site shows none yet.
+  ...(IS_PUBLIC_SITE ? [] : [{ id: 'news', label: 'Новости акимата' }]),
 ];
 
 const STATUS_FILTERS = [
@@ -275,7 +278,7 @@ function buildViewer(user) {
       ? 'Сотрудник акимата'
       : role === 'business'
         ? 'Представитель подрядчика'
-        : 'Житель Алматы');
+        : 'Житель');
 
   const initials =
     String(name)
@@ -752,6 +755,7 @@ function NewsThread({
 }
 
 export default function FeedTab({ reports = [], onTabChange, user, onOpenReportOnMap }) {
+  const { territory } = useTerritory();
   const [view, setView] = useState('reports');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
@@ -880,7 +884,7 @@ export default function FeedTab({ reports = [], onTabChange, user, onOpenReportO
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-[24px] font-bold tracking-[-0.05em] text-slate-950">
-                  Лента Алматы
+                  {IS_PUBLIC_SITE && territory ? `Лента: ${territory.region}` : 'Лента Алматы'}
                 </h1>
                 <span className="glass-chip border-white/80 bg-white/75 px-3 py-1.5 text-[11px] font-semibold text-slate-500 shadow-none">
                   {view === 'reports'

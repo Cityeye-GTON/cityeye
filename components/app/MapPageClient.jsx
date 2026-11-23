@@ -19,6 +19,8 @@ import { getAIDossier } from '../../lib/client/aiTriage';
 import { AppNavbar } from './AppNavbar';
 import { useCityEye } from './CityEyeProvider';
 import { useAnalyticsOverview, useReportsResource } from './useRouteData';
+import { IS_PUBLIC_SITE } from '../../lib/site';
+import { useTerritory } from '../../lib/client/territory';
 
 const YandexMap = dynamic(() => import('../YandexMap'), {
   ssr: false,
@@ -140,6 +142,7 @@ export default function MapPageClient() {
   const searchParams = useSearchParams();
   const { user } = useCityEye();
   const { reports, page } = useReportsResource({ limit: 260, view: 'map' });
+  const { territory } = useTerritory();
   const { analyticsOverview } = useAnalyticsOverview();
   const [activeFilter, setActiveFilter] = useState('all');
   const [mapLayerMode, setMapLayerMode] = useState(
@@ -166,11 +169,23 @@ export default function MapPageClient() {
   );
 
   const filteredHeatmapPoints = useMemo(() => {
+    // On the residents' site the heat comes from the territory's own reports:
+    // a problem many people wrote about is hotter.
+    if (IS_PUBLIC_SITE) {
+      return filteredReports
+        .filter((report) => report.status !== 'resolved')
+        .map((report) => ({
+          id: report.id,
+          lat: report.lat,
+          lng: report.lng,
+          weight: Math.min(1.8, 0.5 + (report.appeal_count ?? 1) * 0.15),
+        }));
+    }
     const points =
       analyticsOverview?.geo_heatmap_points ?? analyticsOverview?.geoHeatmapPoints ?? [];
     if (!Array.isArray(points)) return [];
     return points.filter((point) => filteredReportIds.has(String(point.id)));
-  }, [analyticsOverview, filteredReportIds]);
+  }, [analyticsOverview, filteredReportIds, filteredReports]);
 
   const filteredHotspots = useMemo(
     () => buildGeoHotspotsFromPoints(filteredHeatmapPoints),
@@ -196,6 +211,9 @@ export default function MapPageClient() {
     <div className="glass-shell h-[100dvh] min-h-[100svh] bg-[#dfe6df]">
       <main className="absolute inset-0">
         <YandexMap
+          key={territory?.slug ?? 'map'}
+          center={territory ? [territory.map_lat, territory.map_lng] : undefined}
+          zoom={territory?.map_zoom}
           reports={filteredReports}
           heatmapPoints={filteredHeatmapPoints}
           hotspots={filteredHotspots}
@@ -213,7 +231,7 @@ export default function MapPageClient() {
             <div>
               <div className="flex items-center gap-2 text-[11px] font-bold text-city-subtle">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.12)]" />
-                Карта Алматы
+                {IS_PUBLIC_SITE && territory ? `Карта: ${territory.region}` : 'Карта Алматы'}
               </div>
               <div className="mt-1 text-[16px] font-bold tracking-[-0.02em] text-city-text">
                 {formatReportCount(filteredReports.length)}
@@ -279,7 +297,7 @@ export default function MapPageClient() {
                     {getReportTitle(selectedReport)}
                   </div>
                   <div className="mt-1 text-[12px] text-city-muted">
-                    {selectedReport.address || 'Алматы'} ·{' '}
+                    {selectedReport.address || territory?.region || ''} ·{' '}
                     {formatRelativeTime(selectedReport.created_at)}
                   </div>
                 </div>
@@ -364,7 +382,7 @@ export default function MapPageClient() {
                     {getReportTitle(selectedReport)}
                   </div>
                   <div className="mt-1 text-[12px] text-city-muted">
-                    {selectedReport.address || 'Алматы'}
+                    {selectedReport.address || territory?.region || ''}
                   </div>
                 </div>
                 <button

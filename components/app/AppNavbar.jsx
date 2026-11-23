@@ -3,7 +3,10 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useCityEye } from './CityEyeProvider';
 import { buildDemoUser, DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
+import { LogIn } from 'lucide-react';
 import { DemoRoleSelect, HeaderLogo, HeaderNavLink } from '../ui/HeaderParts';
+import { IS_PUBLIC_SITE, staffSignInUrl } from '../../lib/site';
+import { useTerritory } from '../../lib/client/territory';
 
 const DEMO_ROLES = [
   { id: 'citizen', label: 'Житель', href: '/map' },
@@ -23,10 +26,12 @@ export function AppNavbar({ floating = false }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout, switchDemoRole } = useCityEye();
-  const showDemoRoles = DEMO_AUTH_ENABLED && (!user || user.demo);
+  const showDemoRoles = DEMO_AUTH_ENABLED && (!user || user.demo) && !IS_PUBLIC_SITE;
+  const { slug, territory, territories, setTerritory } = useTerritory();
 
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (!item.managed) return true;
+    if (IS_PUBLIC_SITE) return false;
     return user?.role === item.managed && user?.status === 'active';
   });
 
@@ -39,9 +44,26 @@ export function AppNavbar({ floating = false }) {
       }`}
     >
       <HeaderLogo />
-      <span className="hidden text-[13px] text-city-muted sm:inline">
-        Городские обращения · Алматы
-      </span>
+      {IS_PUBLIC_SITE ? (
+        <label className="flex min-w-0 items-center">
+          <span className="sr-only">Территория</span>
+          <select
+            value={slug}
+            onChange={(event) => setTerritory(event.target.value)}
+            className="!w-auto min-w-0 rounded-md border border-city-border bg-white px-2 py-1.5 text-[13px] font-medium text-city-text"
+          >
+            {territories.map((item) => (
+              <option key={item.slug} value={item.slug}>
+                {item.region}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <span className="hidden text-[13px] text-city-muted sm:inline">
+          Городские обращения · Алматы
+        </span>
+      )}
 
       <nav
         aria-label="Разделы"
@@ -54,7 +76,16 @@ export function AppNavbar({ floating = false }) {
         ))}
       </nav>
 
-      {showDemoRoles ? (
+      {IS_PUBLIC_SITE ? (
+        <a
+          href={staffSignInUrl(territory?.slug ?? slug)}
+          aria-label="Вход для сотрудников"
+          className="ml-auto flex min-h-10 items-center gap-1.5 rounded-md border border-city-border bg-white px-3 text-[13px] font-medium text-city-text hover:border-gov-600"
+        >
+          <LogIn size={15} aria-hidden="true" />
+          <span className="hidden sm:inline">Вход для сотрудников</span>
+        </a>
+      ) : showDemoRoles ? (
         <DemoRoleSelect
           value={user?.role ?? 'citizen'}
           roles={DEMO_ROLES}

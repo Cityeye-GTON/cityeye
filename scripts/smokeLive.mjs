@@ -76,7 +76,10 @@ await checkPage('Голос района', ABAI);
 await checkPage('Сайт для жителей', PUBLIC);
 {
   const home = await get(PUBLIC, { redirect: 'follow' });
-  check(new URL(home.res.url).pathname.endsWith('/map'), 'home opens a territory map', home.res.url);
+  check(new URL(home.res.url).pathname === '/map', 'home opens the map', home.res.url);
+  const reports = await get(`${PUBLIC}/api/public/reports?territory=waste-konaev`);
+  check(reports.res.status === 200 && Array.isArray(reports.json?.items), 'territory reports load', String(reports.res.status));
+  check(!hasKeyDeep(reports.json, ['body', 'chat_id', 'reporter_name', 'email']), 'no personal data in public reports');
   const staffScreen = await get(`${PUBLIC}/d/voice-abai/topics`, { redirect: 'follow' });
   check(!staffScreen.res.url.includes('/topics'), 'staff screens are not on the residents site', staffScreen.res.url);
   const signIn = await get(`${PUBLIC}/auth/sign-in`, { redirect: 'follow' });
