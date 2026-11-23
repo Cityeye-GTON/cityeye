@@ -21,6 +21,9 @@ import { useCityEye } from './CityEyeProvider';
 import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 import { IS_PUBLIC_SITE } from '../../lib/site';
 import { DOT_STAGES, dotStage } from '../../lib/client/yandexMapVisuals';
+
+// The list puts what burns first.
+const LIST_ORDER = ['overdue', 'soon', 'new', 'work', 'resolved'];
 import { useCurrentPlace, useTerritory } from '../../lib/client/territory';
 
 const YandexMap = dynamic(() => import('../YandexMap'), {
@@ -147,6 +150,7 @@ export default function MapPageClient() {
   const { place } = useCurrentPlace();
   const { analyticsOverview } = useAnalyticsOverview();
   const [activeFilter, setActiveFilter] = useState('all');
+  const [listOpen, setListOpen] = useState(true);
   const [mapLayerMode, setMapLayerMode] = useState(
     user?.role === 'government' || user?.role === 'business' ? 'both' : 'pins',
   );
@@ -237,6 +241,70 @@ export default function MapPageClient() {
       </main>
 
       <AppNavbar floating />
+
+      {/* The residents' list next to the map: what is found, the most urgent first. */}
+      {IS_PUBLIC_SITE && (
+        <aside
+          className={`absolute left-4 top-[96px] z-20 hidden w-[340px] flex-col ${listOpen ? 'bottom-[176px]' : ''} overflow-hidden rounded-[16px] border border-city-border bg-white shadow-[0_8px_28px_rgba(15,23,42,0.12)] lg:flex`}
+        >
+          <div className="flex items-center justify-between gap-2 border-b border-city-border px-4 py-3">
+            <div className="text-[15px] font-semibold text-city-text">
+              Найдено: {filteredReports.length}
+            </div>
+            <button
+              type="button"
+              onClick={() => setListOpen((value) => !value)}
+              aria-expanded={listOpen}
+              className="h-8 rounded-[10px] border border-city-border px-3 text-[13px] text-city-muted hover:border-gov-600 hover:text-city-text"
+            >
+              {listOpen ? 'Свернуть' : 'Список'}
+            </button>
+          </div>
+          {listOpen && (
+            <ul className="min-h-0 flex-1 overflow-y-auto">
+              {[...filteredReports]
+                .sort(
+                  (a, b) =>
+                    LIST_ORDER.indexOf(dotStage(a)) - LIST_ORDER.indexOf(dotStage(b)) ||
+                    Date.parse(b.created_at) - Date.parse(a.created_at),
+                )
+                .slice(0, 200)
+                .map((report) => {
+                  const stage = DOT_STAGES.find((item) => item.id === dotStage(report));
+                  const selected = String(report.id) === String(selectedReportId);
+                  return (
+                    <li key={report.id} className="border-b border-city-border last:border-b-0">
+                      <button
+                        type="button"
+                        onClick={() => selectReport(report)}
+                        className={`flex w-full items-start gap-3 px-4 py-3 text-left ${selected ? 'bg-gov-50' : 'hover:bg-city-surface2'}`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: stage.color }}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14px] font-medium text-city-text">
+                            {getReportTitle(report)}
+                          </span>
+                          {report.address && (
+                            <span className="block truncate text-[12px] text-city-muted">
+                              {report.address}
+                            </span>
+                          )}
+                          <span className="mt-0.5 block text-[12px]" style={{ color: stage.color }}>
+                            {stage.label}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+            </ul>
+          )}
+        </aside>
+      )}
 
       {/* One panel, two even rows: what is shown and the main action; then filters and layers. */}
       <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] left-2 right-2 z-20 sm:bottom-4 sm:left-4 sm:right-4 lg:left-1/2 lg:w-[min(1060px,calc(100%-40px))] lg:-translate-x-1/2">

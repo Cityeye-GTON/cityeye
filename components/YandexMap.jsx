@@ -300,6 +300,10 @@ function YandexMapClassic({
         );
 
         mapRef.current = map;
+        // On the residents' map the list sits on the left: zoom moves to the right.
+        if (markerStyle === 'dot') {
+          map.controls.get('zoomControl')?.options.set('position', { right: 16, bottom: 200 });
+        }
         setMapState('ready');
 
         if (!interactive) return;
@@ -376,7 +380,7 @@ function YandexMapClassic({
       hotspotObjectsRef.current = [];
       userPlacemarkRef.current = null;
     };
-  }, [interactive, onLocationSelect]);
+  }, [interactive, markerStyle, onLocationSelect]);
 
   useEffect(() => {
     if (!mapRef.current || typeof window === 'undefined' || mapState !== 'ready') return;
