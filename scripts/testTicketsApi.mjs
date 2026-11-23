@@ -16,94 +16,46 @@
  * code and are not exercised here, since they need the limits on.
  */
 import { randomBytes } from 'node:crypto';
-import { createClient } from '@supabase/supabase-js';
+import {
+  NOBODY,
+  admin,
+  caller,
+  checker,
+  deleteAppeals,
+  leaksIn,
+  readCounter,
+  removePhoto,
+  restoreCounter,
+  ticketPath,
+  uploadTinyPhoto,
+} from './ticketTestKit.mjs';
 
-const ORIGIN = (process.env.E2E_ORIGIN ?? 'http://localhost:3000').replace(/\/$/, '');
+const ORIGIN = process.env.E2E_ORIGIN ?? 'http://localhost:3000';
 const TERRITORY = 'voice-abai';
-const BUCKET = 'reports-images';
-const NOBODY = '00000000-0000-4000-8000-000000000000';
 const COMMENT = `PRIVATE-TEXT-${randomBytes(4).toString('hex')}`;
 const ADDRESS = `PRIVATE-ADDRESS-${randomBytes(4).toString('hex')}`;
 
-const admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
-  auth: { persistSession: false },
-});
-
-let failed = 0;
-function check(ok, label, extra = '') {
-  console.log(`  ${ok ? '✓' : '✗'} ${label}${ok ? '' : ` ${extra}`}`);
-  if (!ok) failed += 1;
-}
-
-async function call(method, path, body) {
-  const res = await fetch(`${ORIGIN}${path}`, {
-    method,
-    headers: { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await res.text();
-  let json = null;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    // not JSON
-  }
-  return { res, text, json };
-}
-
-const ticketPath = (code, query = '') => `/api/public/tickets/${encodeURIComponent(code)}${query}`;
-const FORBIDDEN = ['body', 'address', 'chat_id'];
-const leaks = (text) =>
-  [...FORBIDDEN.map((key) => `"${key}"`), COMMENT, ADDRESS].filter((needle) =>
-    text.includes(needle),
-  );
+const { check, fail, failures } = checker();
+const call = caller(ORIGIN);
+const leaks = (text) => leaksIn(text, [COMMENT, ADDRESS]);
 
 const created = { appealIds: [], photo: null, counterBefore: null };
 
 async function cleanup() {
-  const ids = created.appealIds;
-  if (ids.length) {
-    const { data: appeals } = await admin.from('voice_appeals').select('problem_id').in('id', ids);
-    const problemIds = [...new Set((appeals ?? []).map((a) => a.problem_id).filter(Boolean))];
-    await admin.from('public_tickets').delete().in('ref_id', ids);
-    await admin.from('voice_appeals').delete().in('id', ids);
-    for (const id of problemIds) {
-      await admin.from('voice_problem_updates').delete().eq('problem_id', id);
-      await admin.from('automation_log').delete().eq('entity_id', id);
-      await admin.from('notification_events').delete().eq('metadata->>problem_id', id);
-      await admin.from('voice_problems').delete().eq('id', id);
-    }
-  }
-  if (created.photo) await admin.storage.from(BUCKET).remove([created.photo]);
-  // Give the burned numbers back, only if nobody took a number since.
+  await deleteAppeals(created.appealIds);
+  if (created.photo) await removePhoto(created.photo);
   if (created.counterBefore !== null) {
-    await admin
-      .from('ticket_counters')
-      .update({ last: created.counterBefore.last })
-      .eq('territory', TERRITORY)
-      .eq('last', created.counterBefore.last + created.appealIds.length);
+    await restoreCounter(TERRITORY, created.counterBefore, created.appealIds.length);
   }
 }
 
 async function main() {
-  const { data: counter } = await admin
-    .from('ticket_counters')
-    .select('last')
-    .eq('territory', TERRITORY)
-    .maybeSingle();
-  created.counterBefore = { last: counter?.last ?? 0 };
+  created.counterBefore = await readCounter(TERRITORY);
 
   // One tiny image for all submissions.
-  const png = Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
-    'base64',
-  );
-  created.photo = `test-tickets-${randomBytes(4).toString('hex')}.png`;
-  const up = await admin.storage
-    .from(BUCKET)
-    .upload(created.photo, png, { contentType: 'image/png' });
-  if (up.error) throw new Error(`photo upload: ${up.error.message}`);
-  const photoUrl = `${process.env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${created.photo}`;
+  const photo = await uploadTinyPhoto();
+  created.photo = photo.name;
+  const photoUrl = photo.url;
 
   const { data: any } = await admin
     .from('voice_appeals')
@@ -256,13 +208,13 @@ try {
   await main();
 } catch (error) {
   console.log(`  ✗ ${error.message}`);
-  failed += 1;
+  fail();
 } finally {
   await cleanup().catch((error) => {
     console.log(`  ✗ cleanup failed: ${error.message}`);
-    failed += 1;
+    fail();
   });
 }
 
-console.log(failed ? `\n${failed} failed` : '\nAll tickets API checks passed');
-process.exit(failed ? 1 : 0);
+console.log(failures() ? `\n${failures()} failed` : '\nAll tickets API checks passed');
+process.exit(failures() ? 1 : 0);
