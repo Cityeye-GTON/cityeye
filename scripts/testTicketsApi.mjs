@@ -17,15 +17,18 @@
  */
 import { randomBytes } from 'node:crypto';
 import {
+  BUCKET,
   NOBODY,
   admin,
   caller,
   checker,
+  counterOk,
   deleteAppeals,
   leaksIn,
   readCounter,
   removePhoto,
   restoreCounter,
+  runSteps,
   ticketPath,
   uploadTinyPhoto,
 } from './ticketTestKit.mjs';
@@ -42,11 +45,55 @@ const leaks = (text) => leaksIn(text, [COMMENT, ADDRESS]);
 const created = { appealIds: [], photo: null, counterBefore: null };
 
 async function cleanup() {
-  await deleteAppeals(created.appealIds);
-  if (created.photo) await removePhoto(created.photo);
-  if (created.counterBefore !== null) {
-    await restoreCounter(TERRITORY, created.counterBefore, created.appealIds.length);
+  console.log('\nCleanup');
+  const errors = [];
+  errors.push(...(await deleteAppeals(created.appealIds)));
+  let counter = null;
+  errors.push(
+    ...(await runSteps([
+      ['photo', async () => created.photo && (await removePhoto(created.photo))],
+      [
+        'counter',
+        async () => {
+          if (created.counterBefore === null) return;
+          counter = await restoreCounter(TERRITORY, created.counterBefore, created.appealIds.length);
+        },
+      ],
+      [
+        'leftovers',
+        async () => {
+          const left = {};
+          if (created.appealIds.length) {
+            const a = await admin
+              .from('voice_appeals')
+              .select('id', { count: 'exact', head: true })
+              .in('id', created.appealIds);
+            const t = await admin
+              .from('public_tickets')
+              .select('code', { count: 'exact', head: true })
+              .in('ref_id', created.appealIds);
+            if (a.error || t.error) throw new Error((a.error ?? t.error).message);
+            left.voice_appeals = a.count;
+            left.public_tickets = t.count;
+          }
+          if (created.photo) {
+            const { data, error } = await admin.storage
+              .from(BUCKET)
+              .list('', { search: created.photo });
+            if (error) throw error;
+            left.photo = (data ?? []).filter((o) => o.name === created.photo).length;
+          }
+          console.log(`  left: ${JSON.stringify(left)}`);
+          check(Object.values(left).every((n) => n === 0), 'nothing of the test remains');
+        },
+      ],
+    ])),
+  );
+  if (counter) {
+    console.log(`  АБ counter: ${JSON.stringify(counter)}`);
+    check(counterOk(counter), `counter: ${counter.reason}`, JSON.stringify(counter));
   }
+  for (const e of errors) check(false, `cleanup step failed: ${e}`);
 }
 
 async function main() {
@@ -202,6 +249,21 @@ async function main() {
   );
   check(new Set(codes).size === 5, 'five distinct codes', codes.join());
   check(!codes.includes(code), 'none repeats the first');
+
+  console.log('\nNo real problem touched');
+  const { data: joined, error: joinedError } = await admin
+    .from('voice_appeals')
+    .select('id,problem_id')
+    .in('id', created.appealIds);
+  if (joinedError) throw new Error(`appeals read: ${joinedError.message}`);
+  // The test creates no problem, so every test appeal must stay alone.
+  const real = (joined ?? []).filter((a) => a.problem_id);
+  if (real.length) {
+    throw new Error(
+      `test appeals joined real problems ${real.map((a) => a.problem_id).join()}: stop; cleanup detaches them`,
+    );
+  }
+  check(true, 'no test appeal joined a problem');
 }
 
 try {

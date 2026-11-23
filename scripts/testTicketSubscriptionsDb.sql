@@ -12,6 +12,16 @@ declare
   c_a constant bigint := 900000000001;
   c_b constant bigint := 900000000002;
   c_c constant bigint := 900000000003;
+  c_d constant bigint := 900000000004;
+  c_e constant bigint := 900000000005;
+  c_f constant bigint := 900000000006;
+  v_waste_dir uuid;
+  v_site uuid;
+  v_task_old uuid;
+  v_report uuid;
+  v_w jsonb;
+  v_bad jsonb;
+  v_good jsonb;
   v_voice_dir uuid;
   v_topic uuid;
   v_service uuid;
@@ -35,7 +45,7 @@ begin
   where t.direction_id = v_voice_dir and t.service_id is not null
   limit 1;
   assert v_topic is not null, 'voice-abai has a topic with a service';
-  assert not exists (select 1 from public.telegram_outbox where chat_id in (c_a, c_b, c_c)),
+  assert not exists (select 1 from public.telegram_outbox where chat_id in (c_a, c_b, c_c, c_d, c_e, c_f)),
     'test chats have no outbox rows before the test';
 
   -- A real (non-demo) appeal and a demo one, each with a ticket.
@@ -64,7 +74,8 @@ begin
   assert v_r ->> 'code' = v_t ->> 'code', 'returns the canonical code';
   assert v_r ->> 'stage' = 'received', 'returns the current stage';
   assert (select array_agg(k order by k) from jsonb_object_keys(v_r) k)
-    = array['code', 'stage', 'subscribed', 'updated_at'], 'only code, stage, date: ' || v_r::text;
+    = array['can_confirm', 'code', 'stage', 'subscribed', 'updated_at'], 'only code, stage, date, can_confirm: ' || v_r::text;
+  assert v_r -> 'can_confirm' = 'false'::jsonb, 'not resolved yet: can_confirm false';
   assert v_r::text not like '%ТЕСТ-ПОДПИСКА%' and v_r::text not like '%' || (v_t ->> 'secret') || '%',
     'no appeal text, no secret';
 
@@ -129,6 +140,11 @@ begin
     'buttons «Решено» / «Не решено»: ' || coalesce(v_row.reply_markup::text, 'null');
   assert octet_length('tc:' || v_latin || ':n') <= 64, 'callback data fits 64 bytes';
 
+  -- Subscribing after «Решено»: the answer says can_confirm, so the bot shows the buttons.
+  v_r := public.ticket_subscribe(v_latin, v_prefix, c_d);
+  assert v_r ->> 'stage' = 'resolved' and v_r -> 'can_confirm' = 'true'::jsonb,
+    'subscribe after resolved: stage resolved, can_confirm true: ' || coalesce(v_r::text, 'null');
+
   ------------------------------------------------------ confirm by chat
   begin
     perform public.ticket_confirm_by_chat(v_latin, c_b, false);
@@ -156,6 +172,76 @@ begin
     v_state := sqlstate || ' ' || sqlerrm;
   end;
   assert v_state = 'P0001 Ответ уже принят', 'second answer refused: ' || coalesce(v_state, 'no error');
+
+  -- The chat that subscribed after «Решено» was told the stage then; after the
+  -- other chat's «Нет» it gets the reopen once.
+  perform public.ticket_notify_changes();
+  assert (select count(*) from public.telegram_outbox where chat_id = c_d and body like '%Возвращено в работу%') = 1,
+    'late subscriber hears about the reopen once';
+
+  ------------------------------------------- waste «Нет» with an active task
+  -- Answered from the bot: the old task is not reopened, and last_stage is the
+  -- stage the notifier computes, so no echo message follows.
+  select id into v_waste_dir from public.directions where slug = 'waste-konaev';
+  insert into public.waste_sites (direction_id, code, address, lat, lng, is_demo)
+  values (v_waste_dir, 'TEST-SUBS', 'ТЕСТ', 43.862, 77.062, true)
+  returning id into v_site;
+  insert into public.waste_tasks (site_id, before_photo_url, due_at, created_at)
+  values (v_site, 'https://example.test/b.jpg', now() + interval '1 day', now() - interval '2 days')
+  returning id into v_task_old;
+  insert into public.waste_status_reports (site_id, status, reporter_role, photo_url, created_at)
+  values (v_site, 'overflowing', 'resident', 'https://example.test/b.jpg', now() - interval '47 hours')
+  returning id into v_report;
+  update public.waste_tasks set status = 'done', closed_at = now() - interval '25 hours' where id = v_task_old;
+  insert into public.waste_tasks (site_id, before_photo_url, due_at, created_at)
+  values (v_site, 'https://example.test/b2.jpg', now() + interval '1 day', now() - interval '1 hour');
+  v_w := public.ticket_issue('waste-konaev', 'waste_report', v_report);
+  insert into public.ticket_subscriptions (code, chat_id, last_stage) values (v_w ->> 'code', c_f, 'resolved');
+  v_r := public.ticket_confirm_by_chat(v_w ->> 'code', c_f, false);
+  assert v_r = '{"stage": "assigned"}'::jsonb, 'bot «Нет» with an active task: ' || v_r::text;
+  assert (select status from public.waste_tasks where id = v_task_old) = 'done', 'old task stays done';
+  assert (select last_stage from public.ticket_subscriptions where chat_id = c_f)
+       = public.ticket_status(v_w ->> 'code', null) ->> 'stage',
+    'last_stage is what the notifier computes (no echo)';
+
+  ------------------------------------------------------- notify isolation
+  -- One ticket whose processing fails must not stop the others.
+  insert into public.voice_appeals (direction_id, topic_id, body, source, is_demo, problem_id)
+  values (v_voice_dir, v_topic, 'ТЕСТ-ИЗОЛЯЦИЯ', 'web', false, null)
+  returning id into v_appeal;
+  v_bad := public.ticket_issue('voice-abai', 'voice_appeal', v_appeal);
+  insert into public.voice_appeals (direction_id, topic_id, body, source, is_demo, problem_id)
+  values (v_voice_dir, v_topic, 'ТЕСТ-ИЗОЛЯЦИЯ', 'web', false, null)
+  returning id into v_appeal;
+  v_good := public.ticket_issue('voice-abai', 'voice_appeal', v_appeal);
+  assert v_bad ->> 'code' < v_good ->> 'code', 'the failing ticket is handled first';
+  -- Both chats think the stage is something else, so both would be told.
+  insert into public.ticket_subscriptions (code, chat_id, last_stage)
+  values (v_bad ->> 'code', c_e, 'assigned'), (v_good ->> 'code', c_e, 'assigned');
+  -- A trigger (rolled back with the test) makes the first ticket fail.
+  execute format($f$
+    create function public.test_subs_fail() returns trigger language plpgsql as $b$
+    begin
+      if new.code = %L then raise exception 'test failure'; end if;
+      return new;
+    end $b$;
+    create trigger test_subs_fail before update on public.ticket_subscriptions
+      for each row execute function public.test_subs_fail();
+  $f$, v_bad ->> 'code');
+  perform public.ticket_notify_changes();
+  assert not exists (select 1 from public.telegram_outbox where chat_id = c_e and body like '%' || (v_bad ->> 'code') || '%'),
+    'failing ticket: nothing queued';
+  assert exists (select 1 from public.telegram_outbox where chat_id = c_e and body like '%' || (v_good ->> 'code') || '%'),
+    'the next ticket is still notified';
+  assert exists (select 1 from public.automation_log
+                 where rule = 'ticket_notify_failed' and details ->> 'code' = v_bad ->> 'code'),
+    'the failure is logged';
+  perform public.ticket_notify_changes();
+  assert (select count(*) from public.automation_log
+          where rule = 'ticket_notify_failed' and details ->> 'code' = v_bad ->> 'code') = 1,
+    'logged once a day, not every run';
+  drop trigger test_subs_fail on public.ticket_subscriptions;
+  drop function public.test_subs_fail();
 
   ----------------------------------------------------------------- limit
   for i in 1..21 loop

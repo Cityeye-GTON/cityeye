@@ -73,37 +73,143 @@ export async function removePhoto(name) {
 }
 
 export async function readCounter(territory) {
-  const { data } = await admin
+  const { data, error } = await admin
     .from('ticket_counters')
     .select('last')
     .eq('territory', territory)
     .maybeSingle();
+  if (error) throw new Error(`counter read: ${error.message}`);
   return data?.last ?? 0;
 }
 
-/** Gives the burned numbers back, only if nobody took a number since. */
+/**
+ * Gives the burned numbers back, only if nobody took a number since.
+ * Returns { restored, before, after, reason } so the caller can assert it.
+ */
 export async function restoreCounter(territory, before, used) {
-  if (!used) return;
-  await admin
+  if (!used) {
+    const after = await readCounter(territory);
+    return { restored: after === before, before, after, reason: 'no numbers used' };
+  }
+  const { error } = await admin
     .from('ticket_counters')
     .update({ last: before })
     .eq('territory', territory)
     .eq('last', before + used);
+  if (error) throw new Error(`counter restore: ${error.message}`);
+  const after = await readCounter(territory);
+  if (after === before) return { restored: true, before, after, reason: 'restored' };
+  return {
+    restored: false,
+    before,
+    after,
+    // Someone else took a number during the run: leave the counter alone.
+    reason: after > before + used ? 'someone else took a number since' : 'unexpected value',
+  };
 }
 
-/** Removes test appeals, their tickets, and the problems they formed with their traces. */
-export async function deleteAppeals(ids, problemIds = []) {
-  if (!ids.length) return;
-  const { data: appeals } = await admin.from('voice_appeals').select('problem_id').in('id', ids);
-  const problems = [
-    ...new Set([...problemIds, ...(appeals ?? []).map((a) => a.problem_id).filter(Boolean)]),
-  ];
-  await admin.from('public_tickets').delete().in('ref_id', ids);
-  await admin.from('voice_appeals').delete().in('id', ids);
-  for (const id of problems) {
-    await admin.from('voice_problem_updates').delete().eq('problem_id', id);
-    await admin.from('automation_log').delete().eq('entity_id', id);
-    await admin.from('notification_events').delete().eq('metadata->>problem_id', id);
-    await admin.from('voice_problems').delete().eq('id', id);
+/** True when the counter is back, or was rightly left because someone else took a number. */
+export const counterOk = (r) => r.restored || r.reason === 'someone else took a number since';
+
+/**
+ * Runs cleanup steps one by one; a failing step does not skip the rest.
+ * Returns the list of error messages.
+ */
+export async function runSteps(steps) {
+  const errors = [];
+  for (const [label, fn] of steps) {
+    try {
+      await fn();
+    } catch (error) {
+      errors.push(`${label}: ${error.message}`);
+    }
   }
+  return errors;
+}
+
+const must = async (label, promise) => {
+  const { error } = await promise;
+  if (error) throw new Error(`${label}: ${error.message}`);
+};
+
+/**
+ * Removes test appeals and their tickets. Only the problems passed in
+ * `problemIds` (made by the test itself) are deleted with their traces; any
+ * other problem a test appeal joined is real: the appeal is detached from it,
+ * its appeal_count goes down by one and the log row about the appeal is removed.
+ * Returns the list of error messages (each step runs even if another failed).
+ */
+export async function deleteAppeals(ids, problemIds = []) {
+  if (!ids.length && !problemIds.length) return [];
+  const own = new Set(problemIds);
+  let appeals = [];
+  const errors = await runSteps([
+    [
+      'read appeals',
+      async () => {
+        if (!ids.length) return;
+        const { data, error } = await admin
+          .from('voice_appeals')
+          .select('id,problem_id')
+          .in('id', ids);
+        if (error) throw error;
+        appeals = data ?? [];
+      },
+    ],
+  ]);
+
+  const steps = [];
+  for (const appeal of appeals) {
+    if (!appeal.problem_id || own.has(appeal.problem_id)) continue;
+    const real = appeal.problem_id;
+    steps.push([
+      `detach appeal ${appeal.id} from real problem ${real}`,
+      async () => {
+        await must(
+          'detach',
+          admin.from('voice_appeals').update({ problem_id: null }).eq('id', appeal.id),
+        );
+        const { data: p, error } = await admin
+          .from('voice_problems')
+          .select('appeal_count')
+          .eq('id', real)
+          .single();
+        if (error) throw error;
+        await must(
+          'appeal_count',
+          admin
+            .from('voice_problems')
+            .update({ appeal_count: Math.max(0, (p?.appeal_count ?? 1) - 1) })
+            .eq('id', real),
+        );
+        await must(
+          'log',
+          admin
+            .from('automation_log')
+            .delete()
+            .eq('entity_id', real)
+            .eq('details->>appeal_id', appeal.id),
+        );
+      },
+    ]);
+  }
+  if (ids.length) {
+    steps.push(['tickets', () => must('tickets', admin.from('public_tickets').delete().in('ref_id', ids))]);
+    steps.push(['appeals', () => must('appeals', admin.from('voice_appeals').delete().in('id', ids))]);
+  }
+  for (const id of problemIds) {
+    steps.push([
+      `test problem ${id}`,
+      async () => {
+        await must('updates', admin.from('voice_problem_updates').delete().eq('problem_id', id));
+        await must('log', admin.from('automation_log').delete().eq('entity_id', id));
+        await must(
+          'notifications',
+          admin.from('notification_events').delete().eq('metadata->>problem_id', id),
+        );
+        await must('problem', admin.from('voice_problems').delete().eq('id', id));
+      },
+    ]);
+  }
+  return [...errors, ...(await runSteps(steps))];
 }

@@ -21,6 +21,12 @@ declare
   v_report2 uuid;
   v_task uuid;
   v_had_counter boolean;
+  v_site2 uuid;
+  v_report3 uuid;
+  v_task_old uuid;
+  v_task_new uuid;
+  v_t3 jsonb;
+  v_site_before jsonb;
   v_t1 jsonb;
   v_t2 jsonb;
   v_t jsonb;
@@ -272,6 +278,53 @@ begin
     'waste: automation_log has resident_reopened';
   v_s := public.ticket_status(v_t1 ->> 'code', (v_t1 ->> 'secret')::uuid);
   assert v_s ->> 'stage' = 'reopened' and v_s ->> 'photo_after' is null, 'first waste ticket sees the reopen';
+
+  -- «Нет» on an old done task while the site already has a newer active task:
+  -- no reopen (one active task per site), the answer is kept, staff see it on
+  -- the active task, the site itself is not changed.
+  insert into public.waste_sites (direction_id, code, address, lat, lng, is_demo)
+  values (v_waste_dir, 'TEST-TICKET-2', 'ТЕСТ-ПЛОЩАДКА-2', 43.861, 77.061, true)
+  returning id into v_site2;
+  insert into public.waste_tasks (site_id, before_photo_url, due_at, created_at)
+  values (v_site2, 'https://example.test/before.jpg', now() + interval '1 day', now() - interval '2 days')
+  returning id into v_task_old;
+  insert into public.waste_status_reports (site_id, status, reporter_role, photo_url, created_at)
+  values (v_site2, 'overflowing', 'resident', 'https://example.test/before.jpg', now() - interval '47 hours')
+  returning id into v_report3;
+  update public.waste_tasks
+  set status = 'done', after_photo_url = 'https://example.test/after.jpg', after_photo_at = now() - interval '26 hours',
+      closed_at = now() - interval '25 hours'
+  where id = v_task_old;
+  insert into public.waste_tasks (site_id, before_photo_url, due_at, created_at)
+  values (v_site2, 'https://example.test/before2.jpg', now() + interval '1 day', now() - interval '1 hour')
+  returning id into v_task_new;
+  v_t3 := public.ticket_issue('waste-konaev', 'waste_report', v_report3);
+  v_s := public.ticket_status(v_t3 ->> 'code', (v_t3 ->> 'secret')::uuid);
+  assert v_s ->> 'stage' = 'resolved' and (v_s ->> 'can_confirm')::boolean, 'old-task ticket: resolved, can confirm';
+  v_site_before := (select to_jsonb(s) from public.waste_sites s where id = v_site2);
+
+  v_t := public.ticket_confirm(v_t3 ->> 'code', (v_t3 ->> 'secret')::uuid, false);
+  assert v_t = '{"stage": "assigned"}'::jsonb, '«Нет» with an active task: active task stage, got ' || v_t::text;
+  assert (select status = 'done' and closed_at is not null from public.waste_tasks where id = v_task_old), 'old task stays done';
+  assert (select status <> 'done' from public.waste_tasks where id = v_task_new), 'new task still active';
+  assert (select count(*) from public.waste_tasks where site_id = v_site2 and status <> 'done') = 1, 'still one active task';
+  assert (select confirm_answer = false and confirmed_at is not null from public.public_tickets where code = v_t3 ->> 'code'),
+    'the answer «Нет» is recorded on the ticket';
+  assert exists (select 1 from public.automation_log
+                 where rule = 'resident_says_unsolved' and entity_type = 'waste_task' and entity_id = v_task_new
+                   and details ->> 'code' = v_t3 ->> 'code' and details ->> 'old_task_id' = v_task_old::text),
+    'waste: automation_log has resident_says_unsolved on the active task';
+  assert not exists (select 1 from public.automation_log
+                     where rule = 'resident_reopened' and entity_id in (v_task_old, v_task_new)),
+    'no resident_reopened for this site';
+  assert (select to_jsonb(s) from public.waste_sites s where id = v_site2) = v_site_before, 'site row (map status) unchanged';
+  v_state := null;
+  begin
+    perform public.ticket_confirm(v_t3 ->> 'code', (v_t3 ->> 'secret')::uuid, false);
+  exception when others then
+    v_state := sqlstate;
+  end;
+  assert v_state = 'P0001', 'second answer refused: P0001, got ' || coalesce(v_state, 'no error');
 
   --------------------------------------------------------------- hygiene
   assert (select count(*) from public.telegram_outbox) = v_outbox_before, 'nothing queued for Telegram';

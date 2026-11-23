@@ -61,7 +61,9 @@ function Confirm({ code, secret, onDone }) {
         body: JSON.stringify({ s: secret, solved }),
       });
       if (res.status === 409) {
-        setError('Ответ уже принят.');
+        // The database says why: «Ответ уже принят» or that it is not resolved yet.
+        const body = await res.json().catch(() => null);
+        setError(typeof body?.error === 'string' && body.error ? body.error : 'Ответ уже принят.');
       } else if (res.status === 429) {
         setError('Слишком много попыток. Повторите позже.');
       } else if (!res.ok) {
@@ -148,6 +150,13 @@ export function TicketStatus({ code }) {
       }
       if (s && data.steps) {
         rememberTicket({ code: data.code, secret: s });
+        // The secret is remembered on this device: keep it out of the address bar
+        // (history, screenshots, a shared link), keep the path.
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('s')) {
+          url.searchParams.delete('s');
+          window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+        }
         setState({ phase: 'full', data });
       } else {
         setState({ phase: 'minimal', data });
@@ -265,7 +274,7 @@ export function TicketStatus({ code }) {
       <div className="flex flex-wrap gap-3">
         {tg ? (
           <a href={tg} target="_blank" rel="noreferrer" className={button}>
-            Следить в Telegram
+            Подписаться в Telegram
           </a>
         ) : null}
         <Link href="/my" className={button}>

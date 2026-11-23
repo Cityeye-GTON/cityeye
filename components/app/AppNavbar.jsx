@@ -57,8 +57,9 @@ export function AppNavbar({ floating = false }) {
 
       <nav
         aria-label="Разделы"
-        className="order-last flex w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:order-none sm:w-auto"
+        className="order-last flex w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] after:block after:h-px after:w-4 after:shrink-0 after:content-[''] sm:order-none sm:w-auto sm:after:hidden"
       >
+        {/* The spacer after the last item keeps «Мои обращения» clear of the edge when it scrolls. */}
         {visibleItems.map((item) => (
           <HeaderNavLink key={item.href} href={item.href} active={pathname === item.href}>
             {item.label}

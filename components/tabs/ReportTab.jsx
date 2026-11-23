@@ -1021,14 +1021,14 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       ? ticketDeepLink(ticket, process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME)
       : null;
     async function copyTicketLink() {
+      const link = `${window.location.origin}/status/${encodeURIComponent(ticket.code)}?s=${ticket.secret}`;
       try {
-        await navigator.clipboard.writeText(
-          `${window.location.origin}/status/${encodeURIComponent(ticket.code)}?s=${ticket.secret}`,
-        );
+        await navigator.clipboard.writeText(link);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       } catch {
-        // clipboard blocked: the number on screen is still enough
+        // Clipboard blocked: show the link so it can be copied by hand.
+        window.prompt('Скопируйте ссылку', link);
       }
     }
     return (

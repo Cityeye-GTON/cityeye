@@ -324,6 +324,8 @@ console.log('ticket subscription');
   const tickets = {
     AB0001: { prefix: '1a2b3c4d', code: 'АБ-0001', stage: 'assigned' },
     AB0002: { prefix: '2b3c4d5e', code: 'АБ-0002', stage: 'received', demo: true },
+    AB0003: { prefix: '3c4d5e6f', code: 'АБ-0003', stage: 'resolved', canConfirm: true },
+    AB0004: { prefix: '4d5e6f70', code: 'АБ-0004', stage: 'resolved', canConfirm: false },
   };
   function ticketSetup() {
     const b = setup();
@@ -334,7 +336,13 @@ console.log('ticket subscription');
       const ticket = tickets[code];
       if (!ticket || ticket.prefix !== prefix) return null;
       if (ticket.demo) return { subscribed: false, reason: 'demo' };
-      return { subscribed: true, code: ticket.code, stage: ticket.stage, updated_at: null };
+      return {
+        subscribed: true,
+        code: ticket.code,
+        stage: ticket.stage,
+        updated_at: null,
+        can_confirm: Boolean(ticket.canConfirm),
+      };
     };
     b.store.confirmTicketByChat = async (code, chatId, solved) => {
       calls.confirm.push({ code, chatId, solved });
@@ -380,6 +388,25 @@ console.log('ticket subscription');
       b.last().text.includes('Пришлю сообщение, когда статус изменится.'),
       'promises a message on change',
     );
+  }
+  {
+    const b = ticketSetup();
+    await b.send(start('t_AB0001_1a2b3c4d'));
+    assert(!b.last().extra?.reply_markup, 'no buttons before «Решено»');
+    await b.send(start('t_AB0003_3c4d5e6f'));
+    assert(b.last().text.includes('Решено'), 'subscribed after «Решено»: says so');
+    const keys = b.last().extra?.reply_markup?.inline_keyboard?.flat() ?? [];
+    assert(
+      JSON.stringify(keys) ===
+        JSON.stringify([
+          { text: 'Решено', callback_data: 'tc:AB0003:y' },
+          { text: 'Не решено', callback_data: 'tc:AB0003:n' },
+        ]),
+      'subscribed after «Решено»: the same tc: buttons as the notifier',
+      JSON.stringify(keys),
+    );
+    await b.send(start('t_AB0004_4d5e6f70'));
+    assert(!b.last().extra?.reply_markup, 'already answered (can_confirm false): no buttons');
   }
   {
     const b = ticketSetup();

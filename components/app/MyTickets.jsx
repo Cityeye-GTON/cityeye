@@ -10,16 +10,18 @@ const panel = 'rounded-[16px] border border-city-border bg-white p-5 sm:p-6';
 const button =
   'inline-flex min-h-11 items-center justify-center rounded-[10px] border border-city-border bg-white px-5 text-[14px] font-medium text-city-text hover:border-gov-600';
 
+/** The ticket's status, or {failed: 'missing' | 'error'} so the row never waits forever. */
 async function fetchStatus({ code, secret }) {
   try {
     const res = await fetch(
       `/api/public/tickets/${encodeURIComponent(code)}?s=${encodeURIComponent(secret)}`,
       { cache: 'no-store' },
     );
-    if (!res.ok) return null;
+    if (res.status === 404) return { failed: 'missing' };
+    if (!res.ok) return { failed: 'error' };
     return await res.json();
   } catch {
-    return null;
+    return { failed: 'error' };
   }
 }
 
@@ -109,13 +111,17 @@ export function MyTickets() {
                   >
                     <div>
                       <div className="text-[17px] font-semibold text-city-text">{ticket.code}</div>
-                      {status ? (
+                      {status && !status.failed ? (
                         <div className="text-[13px] text-city-subtle">
                           {formatDate(status.updated_at ?? status.steps?.at(-1)?.at)}
                         </div>
                       ) : null}
                     </div>
-                    {status ? (
+                    {status?.failed ? (
+                      <span className="text-[13px] text-city-muted">
+                        {status.failed === 'missing' ? 'Не найдено' : 'Не удалось загрузить'}
+                      </span>
+                    ) : status ? (
                       <StagePill stage={status.stage} />
                     ) : (
                       <span className="text-[13px] text-city-subtle">…</span>

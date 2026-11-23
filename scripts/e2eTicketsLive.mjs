@@ -28,11 +28,13 @@ import {
   admin,
   caller,
   checker,
+  counterOk,
   deleteAppeals,
   leaksIn,
   readCounter,
   removePhoto,
   restoreCounter,
+  runSteps,
   ticketPath,
   uploadTinyPhoto,
 } from './ticketTestKit.mjs';
@@ -87,6 +89,15 @@ async function main() {
   check(/^[0-9a-f-]{36}$/.test(secret ?? ''), 'secret is a uuid');
   check(!sent.json.problem_id, 'the test appeal joined no real problem', sent.json.problem_id);
   if (created.joined) throw new Error('joined a real problem: stop before touching it');
+  const { data: fresh, error: freshError } = await admin
+    .from('voice_appeals')
+    .select('problem_id')
+    .eq('id', created.appealId)
+    .single();
+  if (freshError) throw new Error(`appeal read: ${freshError.message}`);
+  if (!check(!fresh.problem_id, 'in the database too, no problem yet', fresh.problem_id)) {
+    throw new Error('joined a real problem: stop before touching it (cleanup detaches it)');
+  }
 
   console.log('\n2. Status');
   const full = await call('GET', ticketPath(code, `?s=${secret}`));
@@ -200,63 +211,79 @@ async function main() {
 
 async function cleanup() {
   console.log('\n6. Cleanup');
-  if (created.joined && created.appealId) {
-    // Leave the real problem as it was: detach the test appeal first.
-    await admin.from('voice_appeals').update({ problem_id: null }).eq('id', created.appealId);
-    const { data: p } = await admin
-      .from('voice_problems')
-      .select('appeal_count')
-      .eq('id', created.joined)
-      .single();
-    await admin
-      .from('voice_problems')
-      .update({ appeal_count: Math.max(0, (p?.appeal_count ?? 1) - 1) })
-      .eq('id', created.joined);
-    await admin
-      .from('automation_log')
-      .delete()
-      .eq('entity_id', created.joined)
-      .eq('details->>appeal_id', created.appealId);
-  }
   const ids = created.appealId ? [created.appealId] : [];
-  await deleteAppeals(ids, created.problemId ? [created.problemId] : []);
-  if (created.photo) await removePhoto(created.photo);
-  if (created.counter !== null) await restoreCounter(TERRITORY, created.counter, ids.length);
+  // A real problem the appeal may have joined is only detached, never deleted.
+  const errors = await deleteAppeals(ids, created.problemId ? [created.problemId] : []);
+  let counter = null;
 
   const count = async (table, column, value) => {
     if (!value) return 0;
-    const { count: n } = await admin
+    const { count: n, error } = await admin
       .from(table)
       .select('*', { count: 'exact', head: true })
       .eq(column, value);
+    if (error) throw new Error(`${table}: ${error.message}`);
     return n;
   };
-  const left = {
-    public_tickets: await count('public_tickets', 'ref_id', created.appealId),
-    voice_appeals: await count('voice_appeals', 'id', created.appealId),
-    voice_problems: await count('voice_problems', 'id', created.problemId),
-    voice_problem_updates: await count('voice_problem_updates', 'problem_id', created.problemId),
-    automation_log: await count('automation_log', 'entity_id', created.problemId),
-    notification_events: await count(
-      'notification_events',
-      'metadata->>problem_id',
-      created.problemId,
-    ),
-  };
-  if (created.photo) {
-    const { data } = await admin.storage.from(BUCKET).list('', { search: created.photo });
-    left.photo = (data ?? []).filter((o) => o.name === created.photo).length;
-  }
-  console.log(`  left: ${JSON.stringify(left)}`);
-  check(
-    Object.values(left).every((n) => n === 0),
-    'nothing of the test remains',
+
+  errors.push(
+    ...(await runSteps([
+      ['photo', async () => created.photo && (await removePhoto(created.photo))],
+      [
+        'counter',
+        async () => {
+          if (created.counter === null) return;
+          counter = await restoreCounter(TERRITORY, created.counter, ids.length);
+        },
+      ],
+      [
+        'leftovers',
+        async () => {
+          const left = {
+            public_tickets: await count('public_tickets', 'ref_id', created.appealId),
+            voice_appeals: await count('voice_appeals', 'id', created.appealId),
+            voice_problems: await count('voice_problems', 'id', created.problemId),
+            voice_problem_updates: await count(
+              'voice_problem_updates',
+              'problem_id',
+              created.problemId,
+            ),
+            automation_log: await count('automation_log', 'entity_id', created.problemId),
+            notification_events: await count(
+              'notification_events',
+              'metadata->>problem_id',
+              created.problemId,
+            ),
+          };
+          if (created.photo) {
+            const { data, error } = await admin.storage
+              .from(BUCKET)
+              .list('', { search: created.photo });
+            if (error) throw error;
+            left.photo = (data ?? []).filter((o) => o.name === created.photo).length;
+          }
+          console.log(`  left: ${JSON.stringify(left)}`);
+          check(
+            Object.values(left).every((n) => n === 0),
+            'nothing of the test remains',
+          );
+        },
+      ],
+      [
+        'outbox',
+        async () => {
+          const outbox = await outboxSince();
+          console.log(`  telegram_outbox rows since start: ${outbox}`);
+          check(outbox === 0, 'no Telegram message queued during the run');
+        },
+      ],
+    ])),
   );
-  const counter = await readCounter(TERRITORY);
-  console.log(`  АБ counter: before ${created.counter}, now ${counter}`);
-  const outbox = await outboxSince();
-  console.log(`  telegram_outbox rows since start: ${outbox}`);
-  check(outbox === 0, 'no Telegram message queued during the run');
+  if (counter) {
+    console.log(`  АБ counter: ${JSON.stringify(counter)}`);
+    check(counterOk(counter), `counter: ${counter.reason}`, JSON.stringify(counter));
+  }
+  for (const e of errors) check(false, `cleanup step failed: ${e}`);
 }
 
 try {
