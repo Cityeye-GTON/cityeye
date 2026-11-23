@@ -225,62 +225,82 @@ export default function MapPageClient() {
 
       <AppNavbar floating />
 
-      <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] left-2 right-2 z-20 max-h-[40dvh] overflow-y-auto sm:bottom-4 sm:left-4 sm:right-4 lg:left-1/2 lg:max-h-none lg:w-[min(1060px,calc(100%-40px))] lg:-translate-x-1/2 lg:overflow-visible">
-        <div className="glass-panel-matte rounded-2xl px-3 py-3 shadow-matte-xl sm:rounded-2xl sm:px-4 sm:py-4 lg:px-5 lg:py-[18px]">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <div className="flex items-center gap-2 text-[11px] font-bold text-city-subtle">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.12)]" />
-                {IS_PUBLIC_SITE && territory ? `Карта: ${territory.region}` : 'Карта Алматы'}
+      {/* One panel, two even rows: what is shown and the main action; then filters and layers. */}
+      <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] left-2 right-2 z-20 sm:bottom-4 sm:left-4 sm:right-4 lg:left-1/2 lg:w-[min(1060px,calc(100%-40px))] lg:-translate-x-1/2">
+        <div className="rounded-lg border border-city-border bg-white p-3 shadow-matte-xl sm:p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-[12px] text-city-muted">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                />
+                <span className="truncate">
+                  {IS_PUBLIC_SITE && territory ? territory.region : 'Алматы'}
+                </span>
               </div>
-              <div className="mt-1 text-[16px] font-bold tracking-[-0.02em] text-city-text">
-                {formatReportCount(filteredReports.length)}
+              <div className="truncate text-[16px] font-semibold text-city-text">
+                {formatReportCount(filteredReports.length).replace(' в обзоре', '')}
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => router.push('/report')}
+              className="inline-flex h-10 shrink-0 items-center rounded-md bg-gov-600 px-4 text-[14px] font-semibold text-white hover:bg-gov-700"
+            >
+              Подать обращение
+            </button>
+          </div>
 
-            <div className="flex flex-wrap gap-2 pb-1">
+          <div className="mt-3 flex flex-col gap-2 border-t border-city-border pt-3 md:flex-row md:items-center md:justify-between">
+            <div
+              role="group"
+              aria-label="Фильтр"
+              className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:px-0"
+            >
               {FILTERS.map((filter) => {
                 const Icon = filter.icon;
                 const active = activeFilter === filter.id;
                 return (
                   <button
                     key={filter.id}
+                    type="button"
+                    aria-pressed={active}
                     onClick={() => setActiveFilter(filter.id)}
-                    className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-[12px] font-semibold transition ${
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-[13px] font-medium ${
                       active
-                        ? 'border-gov-600 bg-gov-600 text-white shadow-matte'
-                        : 'border-city-border bg-white/72 text-city-text hover:bg-white'
+                        ? 'border-gov-600 bg-gov-600 text-white'
+                        : 'border-city-border bg-white text-city-text hover:border-gov-600'
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2">
-                      <Icon size={13} strokeWidth={2.2} color={active ? '#ffffff' : filter.color} />
-                      {filter.label}
-                    </span>
+                    <Icon size={14} strokeWidth={2.2} color={active ? '#ffffff' : filter.color} />
+                    {filter.label}
                   </button>
                 );
               })}
             </div>
 
-            <div className="flex flex-wrap gap-2 pb-1">
-              {MAP_LAYER_MODES.map((mode) => (
-                <button
-                  key={mode.id}
-                  onClick={() => setMapLayerMode(mode.id)}
-                  className={`min-h-10 shrink-0 whitespace-nowrap rounded-full border px-3 py-2 text-[12px] font-semibold transition ${
-                    mapLayerMode === mode.id
-                      ? 'border-gov-600 bg-gov-600 text-white shadow-matte'
-                      : 'border-city-border bg-white/72 text-city-text hover:bg-white'
-                  }`}
-                >
-                  {mode.label}
-                </button>
-              ))}
-              <button
-                onClick={() => router.push('/report')}
-                className="glass-button-primary min-h-10 shrink-0 whitespace-nowrap px-4 py-2 text-[13px]"
-              >
-                Подать обращение
-              </button>
+            <div
+              role="group"
+              aria-label="Слои карты"
+              className="inline-flex h-9 shrink-0 self-start overflow-hidden rounded-md border border-city-border md:self-auto"
+            >
+              {MAP_LAYER_MODES.map((mode, index) => {
+                const active = mapLayerMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setMapLayerMode(mode.id)}
+                    className={`whitespace-nowrap px-3 text-[13px] font-medium ${
+                      index > 0 ? 'border-l border-city-border' : ''
+                    } ${active ? 'bg-gov-600 text-white' : 'bg-white text-city-text hover:bg-city-surface2'}`}
+                  >
+                    {mode.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -289,7 +309,7 @@ export default function MapPageClient() {
       {selectedReport ? (
         <>
           <div className="absolute right-5 top-[92px] z-20 hidden w-[390px] lg:block">
-            <div className="glass-panel-matte max-h-[calc(100vh-112px)] overflow-y-auto rounded-2xl p-5 shadow-matte-xl">
+            <div className="rounded-lg border border-city-border bg-white max-h-[calc(100vh-112px)] overflow-y-auto  p-5 shadow-matte-xl">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-[11px] font-bold text-city-subtle">Выбранное обращение</div>
@@ -374,7 +394,7 @@ export default function MapPageClient() {
           </div>
 
           <div className="absolute inset-x-4 top-[88px] z-20 lg:hidden">
-            <div className="glass-panel-matte rounded-2xl p-4 shadow-matte-xl">
+            <div className="rounded-lg border border-city-border bg-white  p-4 shadow-matte-xl">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-[11px] font-bold text-city-subtle">Выбрано на карте</div>

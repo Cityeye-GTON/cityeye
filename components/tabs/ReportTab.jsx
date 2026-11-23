@@ -252,13 +252,13 @@ function PipelineStepCard({ step, compact = false }) {
   return (
     <div
       style={{
-        borderRadius: 14,
+        borderRadius: 8,
         border: `1px solid ${palette.border}`,
         background: palette.bg,
         padding: compact ? '10px 12px' : '12px 14px',
         minHeight: compact ? 84 : 96,
         transition: 'all 0.24s ease',
-        boxShadow: isRunning ? '0 12px 28px rgba(11,78,162,0.14)' : 'none',
+        boxShadow: 'none',
         position: 'relative',
         overflow: 'hidden',
       }}
@@ -281,7 +281,7 @@ function PipelineStepCard({ step, compact = false }) {
           style={{
             width: 30,
             height: 30,
-            borderRadius: 10,
+            borderRadius: 6,
             background: palette.badge,
             display: 'flex',
             alignItems: 'center',
@@ -353,12 +353,12 @@ function LivePipelineTrace({ steps, loading, totalLatency, streamMode, fallbackN
   return (
     <div
       style={{
-        borderRadius: 20,
+        borderRadius: 8,
         background: 'linear-gradient(145deg, rgba(255,255,255,0.96), rgba(239,244,255,0.94))',
         border: '1px solid #dbe4ff',
         padding: 18,
         marginBottom: 16,
-        boxShadow: '0 16px 40px rgba(15,23,42,0.06)',
+        boxShadow: 'none',
       }}
     >
       <div
@@ -400,7 +400,7 @@ function LivePipelineTrace({ steps, loading, totalLatency, streamMode, fallbackN
         <div
           style={{
             marginBottom: 12,
-            borderRadius: 12,
+            borderRadius: 8,
             border: '1px solid #fde68a',
             background: '#fffbeb',
             color: '#92400e',
@@ -549,6 +549,18 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   const fileInputRef = useRef(null);
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
+  // The territory may arrive after the map is made: read it when making the map,
+  // and move the map when it changes.
+  const territoryRef = useRef(territory);
+  useEffect(() => {
+    territoryRef.current = territory;
+    if (mapInstance.current && territory) {
+      mapInstance.current.setCenter(
+        [territory.map_lat, territory.map_lng],
+        territory.map_zoom ?? 13,
+      );
+    }
+  }, [territory]);
   const placemarkRef = useRef(null);
   const pendingAnalyzeSignature = useRef('');
   const analyzeAbortRef = useRef(null);
@@ -592,8 +604,10 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       mapInstance.current = new window.ymaps.Map(
         mapRef.current,
         {
-          center: territory ? [territory.map_lat, territory.map_lng] : [43.238949, 76.889709],
-          zoom: territory?.map_zoom ?? 13,
+          center: territoryRef.current
+            ? [territoryRef.current.map_lat, territoryRef.current.map_lng]
+            : [43.238949, 76.889709],
+          zoom: territoryRef.current?.map_zoom ?? 13,
           controls: ['zoomControl'],
         },
         { suppressMapOpenBlock: true },
@@ -1019,7 +1033,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
                 margin: '0 auto 24px',
                 maxWidth: 440,
                 padding: '16px 18px',
-                borderRadius: 14,
+                borderRadius: 8,
                 background: '#eef4fc',
                 border: '1px solid #b9d3f2',
                 textAlign: 'left',
@@ -1079,7 +1093,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           style={{
             background: '#eef4fc',
             border: '1px solid #b9d3f2',
-            borderRadius: 14,
+            borderRadius: 8,
             padding: '14px 16px',
           }}
         >
@@ -1109,7 +1123,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           onClick={() => fileInputRef.current?.click()}
           style={{
             border: '2px dashed #e5e8ef',
-            borderRadius: 14,
+            borderRadius: 8,
             padding: photoPreview ? 0 : 32,
             textAlign: 'center',
             cursor: 'pointer',
@@ -1130,7 +1144,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
                 style={{
                   width: 56,
                   height: 56,
-                  borderRadius: 14,
+                  borderRadius: 8,
                   background: '#f1f5f9',
                   display: 'flex',
                   alignItems: 'center',
@@ -1205,7 +1219,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
               style={{
                 padding: '16px 12px',
                 border: selectedType === type.id ? '2px solid #0f172a' : '1.5px solid #e5e8ef',
-                borderRadius: 12,
+                borderRadius: 8,
                 textAlign: 'center',
                 cursor: 'pointer',
                 background: selectedType === type.id ? '#f1f5f9' : 'rgba(255,255,255,0.85)',
@@ -1280,7 +1294,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             ref={mapRef}
             style={{
               height: 220,
-              borderRadius: 12,
+              borderRadius: 8,
               overflow: 'hidden',
               border: '1px solid #e5e8ef',
             }}
@@ -1440,7 +1454,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
               style={{
                 marginTop: 12,
                 padding: '10px 14px',
-                borderRadius: 10,
+                borderRadius: 6,
                 border: '1px solid',
                 borderColor: offlineQueue.isOnline ? '#bae6fd' : '#fed7aa',
                 background: offlineQueue.isOnline ? '#f0f9ff' : '#fff7ed',
@@ -1551,7 +1565,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
                 color: '#92400e',
                 background: '#fffbeb',
                 border: '1px solid #fde68a',
-                borderRadius: 10,
+                borderRadius: 6,
                 padding: '10px 12px',
               }}
             >
@@ -1650,7 +1664,7 @@ function InfoBanner({ tone, title, text }) {
   return (
     <div
       style={{
-        borderRadius: 14,
+        borderRadius: 8,
         border: `1px solid ${palette.border}`,
         background: palette.bg,
         padding: '14px 16px',
@@ -1677,7 +1691,7 @@ const pageStyle = {
 const cardStyle = {
   background: 'rgba(255,255,255,0.85)',
   border: '1px solid #e5e8ef',
-  borderRadius: 14,
+  borderRadius: 8,
   padding: 24,
   backdropFilter: 'blur(12px)',
   WebkitBackdropFilter: 'blur(12px)',
@@ -1688,7 +1702,7 @@ const inputStyle = {
   paddingLeft: 36,
   paddingRight: 14,
   height: 44,
-  borderRadius: 10,
+  borderRadius: 6,
   border: '1px solid #e5e8ef',
   fontSize: 14,
   boxSizing: 'border-box',
@@ -1701,7 +1715,7 @@ const inputStyle = {
 const textareaStyle = {
   width: '100%',
   padding: '12px 14px',
-  borderRadius: 10,
+  borderRadius: 6,
   border: '1px solid #e5e8ef',
   fontSize: 14,
   resize: 'vertical',
@@ -1716,7 +1730,7 @@ const btnPrimary = {
   background: '#0b4ea2',
   color: '#fff',
   border: 'none',
-  borderRadius: 10,
+  borderRadius: 6,
   padding: '12px 24px',
   fontSize: 14,
   fontWeight: 700,
@@ -1728,7 +1742,7 @@ const btnSecondary = {
   background: '#fff',
   color: '#64748b',
   border: '1px solid #e5e8ef',
-  borderRadius: 10,
+  borderRadius: 6,
   padding: '10px 16px',
   fontSize: 13,
   fontWeight: 600,
@@ -1738,7 +1752,7 @@ const btnSecondary = {
 const errorStyle = {
   background: '#fef2f2',
   border: '1px solid #fecaca',
-  borderRadius: 10,
+  borderRadius: 6,
   padding: '10px 14px',
   fontSize: 13,
   color: '#ef4444',

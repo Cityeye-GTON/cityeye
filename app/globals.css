@@ -136,15 +136,15 @@ select {
   }
 
   .glass-chip {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-city-border bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-matte;
+    @apply inline-flex items-center gap-1.5 rounded-md border border-city-border bg-white px-2 py-0.5 text-[12px] font-medium text-city-muted;
   }
 
   .glass-button-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl bg-gov-600 px-4 py-3 text-sm font-semibold text-white shadow-matte transition hover:bg-gov-700;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-gov-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-gov-700;
   }
 
   .glass-button-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl border border-city-border bg-white px-4 py-3 text-sm font-semibold text-city-text transition hover:border-city-border-hover hover:bg-city-surface2;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-city-border bg-white px-4 py-2 text-sm font-semibold text-city-text transition hover:border-gov-600;
   }
 
   .glass-drawer {
