@@ -14,6 +14,7 @@ import { LanguageSwitch } from '../../ui/LanguageSwitch';
 import PublicFeed from './PublicFeed';
 import PublicReport from './PublicReport';
 import { publicText } from './publicText';
+import { IS_PUBLIC_SITE, staffSignInUrl } from '../../../lib/site';
 
 const PublicMap = dynamic(() => import('./PublicMap'), {
   ssr: false,
@@ -29,8 +30,32 @@ const NAV = [
 ];
 
 /** One header for every screen. Over the map it floats, elsewhere it sits on top. */
-function PublicHeader({ direction, screenId, floating, demo }) {
-  const { lang } = useI18n();
+/** The territories of the residents' site; switching opens the other one's map. */
+function TerritorySwitch({ direction, directions }) {
+  const { lang, localized } = useI18n();
+  if (!IS_PUBLIC_SITE || !directions || directions.length < 2) return null;
+  return (
+    <label className="flex min-w-0 items-center">
+      <span className="sr-only">{lang === 'kk' ? 'Аумақ' : 'Территория'}</span>
+      <select
+        value={direction.slug}
+        onChange={(event) => {
+          window.location.href = `/d/${event.target.value}/map`;
+        }}
+        className="!w-auto min-w-0 rounded-md border border-city-border bg-white px-2 py-1.5 text-[13px] font-medium text-city-text"
+      >
+        {directions.map((item) => (
+          <option key={item.slug} value={item.slug}>
+            {localized(item, 'region')}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function PublicHeader({ direction, directions, screenId, floating, demo, nav = NAV }) {
+  const { lang, localized } = useI18n();
   const { onLinkClick } = useDirectionNav();
   const href = (id) => `/d/${direction.slug}/${id}`;
 
@@ -43,15 +68,16 @@ function PublicHeader({ direction, screenId, floating, demo }) {
       }`}
     >
       <HeaderLogo />
+      <TerritorySwitch direction={direction} directions={directions} />
       <span className="hidden text-[13px] text-city-muted md:inline">
-        {publicText(lang, 'tagline')}
+        {IS_PUBLIC_SITE ? localized(direction, 'name') : publicText(lang, 'tagline')}
       </span>
 
       <nav
         aria-label={lang === 'kk' ? 'Бөлімдер' : 'Разделы'}
         className="order-last flex w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] sm:order-none sm:w-auto"
       >
-        {NAV.map((item) => (
+        {nav.map((item) => (
           <HeaderNavLink
             key={item.id}
             href={href(item.id)}
@@ -65,7 +91,7 @@ function PublicHeader({ direction, screenId, floating, demo }) {
 
       <div aria-hidden="true" className="flex-1" />
       <Link
-        href="/auth/sign-in"
+        href={staffSignInUrl(direction.slug)}
         prefetch={false}
         aria-label={publicText(lang, 'signIn')}
         className="flex min-h-11 items-center gap-1.5 rounded-md border border-city-border px-3 text-[13px] font-medium text-city-text hover:border-gov-600 hover:text-gov-700"
@@ -91,7 +117,7 @@ function PublicHeader({ direction, screenId, floating, demo }) {
  * problems and how they are being solved, and a form to send an appeal.
  * Staff sign in and get their workspace instead.
  */
-export default function VoicePublicSite({ direction, screenId: rawScreenId }) {
+export default function VoicePublicSite({ direction, directions, screenId: rawScreenId }) {
   const screenId = NAV.some((item) => item.id === rawScreenId) ? rawScreenId : 'map';
   const { lang, localized, t } = useI18n();
   const { goTo, onLinkClick } = useDirectionNav();
@@ -131,6 +157,7 @@ export default function VoicePublicSite({ direction, screenId: rawScreenId }) {
       className={onMap ? 'relative h-dvh overflow-hidden' : 'glass-scope flex min-h-dvh flex-col'}
     >
       <PublicHeader
+        directions={directions}
         direction={direction}
         screenId={screenId}
         floating={onMap}

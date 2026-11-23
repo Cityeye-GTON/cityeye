@@ -5,7 +5,8 @@
  * Run: npm run smoke:live
  */
 const ABAI = process.env.ABAI_URL ?? 'https://abai.cityeye-mvp.workers.dev';
-const KONAEV = process.env.KONAEV_URL ?? 'https://cityeye.cityeye-mvp.workers.dev';
+const KONAEV = process.env.KONAEV_URL ?? 'https://konaev.cityeye-mvp.workers.dev';
+const PUBLIC = process.env.PUBLIC_URL ?? 'https://cityeye.cityeye-mvp.workers.dev';
 const NOBODY = '00000000-0000-4000-8000-000000000000';
 
 let failed = 0;
@@ -72,7 +73,17 @@ await checkPage('Голос района', ABAI);
   check(status.res.status === 200 && Array.isArray(status.json?.items), 'resident status lookup works');
 }
 
-await checkPage('Мусорные площадки', KONAEV);
+await checkPage('Сайт для жителей', PUBLIC);
+{
+  const home = await get(PUBLIC, { redirect: 'follow' });
+  check(new URL(home.res.url).pathname.endsWith('/map'), 'home opens a territory map', home.res.url);
+  const staffScreen = await get(`${PUBLIC}/d/voice-abai/topics`, { redirect: 'follow' });
+  check(!staffScreen.res.url.includes('/topics'), 'staff screens are not on the residents site', staffScreen.res.url);
+  const signIn = await get(`${PUBLIC}/auth/sign-in`, { redirect: 'follow' });
+  check(!signIn.res.url.includes('/auth/'), 'no staff sign-in on the residents site', signIn.res.url);
+}
+
+await checkPage('Мусорные площадки (сотрудники)', KONAEV);
 {
   const { res } = await get(`${KONAEV}/api/waste/directions/waste-konaev`);
   check(res.status === 200, 'waste workspace data loads', String(res.status));

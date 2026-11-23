@@ -22,7 +22,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { getMyDirectionRole } from '../../lib/client/api';
 import { DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
 import { useI18n } from '../../lib/i18n/useI18n';
-import { SITE_DIRECTION, SITE_HOME } from '../../lib/site';
+import { IS_PUBLIC_SITE, SITE_DIRECTION, SITE_HOME } from '../../lib/site';
 import {
   canSeeAlerts,
   canSeeScreen,
@@ -50,8 +50,8 @@ const MODULE_WORKSPACES = {
   }),
 };
 
-// Residents of «Голос района» get their own site: map, feed and the appeal form.
-const VoicePublicSite = dynamic(() => import('../voice/public/VoicePublicSite'), {
+// The residents' site, when this build is the public one.
+const PublicSite = dynamic(() => import('../public/PublicSite'), {
   ssr: false,
   loading: () => <div className="min-h-dvh animate-pulse bg-city-surface2" />,
 });
@@ -202,6 +202,38 @@ function AccountButton({ account }) {
   );
 }
 
+function StaffOnly({ signedIn, onSignOut }) {
+  const { t } = useI18n();
+  return (
+    <main className="glass-scope flex min-h-dvh flex-col">
+      <CenteredMessage
+        title={t('account.staffTitle')}
+        text={signedIn ? t('account.noRoleHere') : t('account.staffText')}
+      >
+        {signedIn ? (
+          <button
+            type="button"
+            onClick={onSignOut}
+            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md border border-city-border bg-white px-4 text-[14px] font-medium text-city-text hover:border-gov-600"
+          >
+            <LogOut size={16} aria-hidden="true" />
+            {t('account.signOut')}
+          </button>
+        ) : (
+          <Link
+            href="/auth/sign-in"
+            prefetch={false}
+            className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-gov-600 px-4 text-[14px] font-semibold text-white hover:bg-gov-700"
+          >
+            <LogIn size={16} aria-hidden="true" />
+            {t('account.signIn')}
+          </Link>
+        )}
+      </CenteredMessage>
+    </main>
+  );
+}
+
 function CenteredMessage({ title, text, children }) {
   return (
     <div className="flex flex-1 items-center justify-center px-5 py-16 text-center">
@@ -332,7 +364,7 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
     };
   }, [signedIn, direction.slug]);
 
-  const showDemoRoles = DEMO_AUTH_ENABLED && !signedIn;
+  const showDemoRoles = DEMO_AUTH_ENABLED && !signedIn && !IS_PUBLIC_SITE;
   const account = {
     signedIn,
     name: signedIn ? user.name || user.full_name || user.email : null,
@@ -373,12 +405,19 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
   }));
   const hasTabs = tabs.length > 1;
 
-  if (direction.module === 'district_voice' && roleId === 'resident' && !roleLoading) {
+  // The residents' site: every visitor is a resident, whatever their account.
+  if (IS_PUBLIC_SITE) {
     return (
       <DirectionNavProvider value={navValue}>
-        <VoicePublicSite direction={direction} screenId={screenId} />
+        <PublicSite direction={direction} directions={directions} screenId={screenId} />
       </DirectionNavProvider>
     );
+  }
+
+  // A staff site is for staff only: a visitor is asked to sign in, and an
+  // account without a role here is told so.
+  if (roleId === 'resident' && !roleLoading) {
+    return <StaffOnly signedIn={signedIn} onSignOut={logout} />;
   }
 
   return (

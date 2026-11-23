@@ -107,7 +107,7 @@ function MapRuntimeOverlay({ mapState }) {
     <div
       role={mapState === 'error' ? 'alert' : undefined}
       aria-busy={mapState !== 'error'}
-      className="absolute inset-0 z-30 flex items-center justify-center bg-city-surface2 p-6 text-center text-[14px] text-city-muted"
+      className="absolute inset-0 z-[5] flex items-center justify-center bg-city-surface2 p-6 text-center text-[14px] text-city-muted"
     >
       {mapState === 'error' ? 'Карта не загрузилась. Обновите страницу.' : 'Загружаем карту…'}
     </div>
