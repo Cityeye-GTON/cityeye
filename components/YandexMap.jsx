@@ -3,6 +3,8 @@ import { createMap, MAP_ENGINE } from '../lib/client/mapEngine';
 import { loadYmapsModule, waitForYmaps } from '../lib/client/yandexMapLoader';
 import {
   buildHeatmapLayerConfig,
+  dotColor,
+  dotSvg,
   getHotspotStyle,
   getPinVisualMeta,
   hotspotBadgeSvg,
@@ -41,9 +43,24 @@ function getCoords(pin) {
   return hasValidCoords(lat, lng) ? [lat, lng] : null;
 }
 
-function createPinPlacemark(ymaps, pin, selectedReportId) {
+function createPinPlacemark(ymaps, pin, selectedReportId, markerStyle = 'pin') {
   const coords = getCoords(pin);
   if (!coords) return null;
+
+  if (markerStyle === 'dot') {
+    const count = Number(pin.appeal_count) > 1 ? String(pin.appeal_count) : '';
+    const dot = dotSvg(dotColor(pin), count, String(pin.id) === String(selectedReportId));
+    return new ymaps.Placemark(
+      coords,
+      { hintContent: pin.detected_issue_title ?? pin.title ?? 'Проблема' },
+      {
+        iconLayout: 'default#image',
+        iconImageHref: `data:image/svg+xml,${encodeURIComponent(dot.svg)}`,
+        iconImageSize: dot.size,
+        iconImageOffset: [-dot.anchor[0], -dot.anchor[1]],
+      },
+    );
+  }
 
   const { severity, type, typeColor, isSelected, severityKey } = getPinVisualMeta(
     pin,
@@ -234,6 +251,7 @@ function SelectedAddressOverlay({ interactive, selectedAddress }) {
 }
 
 function YandexMapClassic({
+  markerStyle = 'pin',
   reports = [],
   heatmapPoints = [],
   hotspots = [],
@@ -370,7 +388,7 @@ function YandexMapClassic({
     const ymaps = window.ymaps;
 
     reports.forEach((pin) => {
-      const placemark = createPinPlacemark(ymaps, pin, selectedReportId);
+      const placemark = createPinPlacemark(ymaps, pin, selectedReportId, markerStyle);
       if (!placemark) return;
 
       if (onReportSelect) {
@@ -382,7 +400,15 @@ function YandexMapClassic({
       mapRef.current.geoObjects.add(placemark);
       pinsRef.current.push({ id: pin.id, placemark, report: pin });
     });
-  }, [heatmapMode, heatmapStatus, mapState, onReportSelect, reports, selectedReportId]);
+  }, [
+    heatmapMode,
+    heatmapStatus,
+    markerStyle,
+    mapState,
+    onReportSelect,
+    reports,
+    selectedReportId,
+  ]);
 
   useEffect(() => {
     if (!mapRef.current || typeof window === 'undefined' || mapState !== 'ready') return undefined;
@@ -528,6 +554,7 @@ const HEAT_COLOR = '#dc2626';
  * drawn as soft circles that grow with the weight of each point.
  */
 function TwoGisMap({
+  markerStyle = 'pin',
   reports = [],
   heatmapPoints = [],
   hotspots = [],
@@ -614,6 +641,22 @@ function TwoGisMap({
         selectedReportId,
       );
       const offset = pinOffset(isSelected);
+      if (markerStyle === 'dot') {
+        const count = Number(pin.appeal_count) > 1 ? String(pin.appeal_count) : '';
+        const dot = dotSvg(dotColor(pin), count, isSelected);
+        objects.push(
+          map.icon({
+            lat: coords[0],
+            lng: coords[1],
+            svg: dot.svg,
+            size: dot.size,
+            anchor: dot.anchor,
+            zIndex: isSelected ? 15 : 10,
+            onClick: () => handlersRef.current.onReportSelect?.(pin),
+          }),
+        );
+        continue;
+      }
       objects.push(
         map.icon({
           lat: coords[0],
@@ -632,7 +675,7 @@ function TwoGisMap({
       );
     }
     return () => objects.forEach((object) => object.remove());
-  }, [mapState, reports, selectedReportId, showPins]);
+  }, [markerStyle, mapState, reports, selectedReportId, showPins]);
 
   useEffect(() => {
     const map = mapRef.current;

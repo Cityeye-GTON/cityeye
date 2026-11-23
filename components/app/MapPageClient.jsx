@@ -20,7 +20,7 @@ import { AppNavbar } from './AppNavbar';
 import { useCityEye } from './CityEyeProvider';
 import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 import { IS_PUBLIC_SITE } from '../../lib/site';
-import { useTerritory } from '../../lib/client/territory';
+import { useCurrentPlace, useTerritory } from '../../lib/client/territory';
 
 const YandexMap = dynamic(() => import('../YandexMap'), {
   ssr: false,
@@ -143,6 +143,7 @@ export default function MapPageClient() {
   const { user } = useCityEye();
   const { reports, page } = useReportsResource({ limit: 260, view: 'map' });
   const { territory } = useTerritory();
+  const { place } = useCurrentPlace();
   const { analyticsOverview } = useAnalyticsOverview();
   const [activeFilter, setActiveFilter] = useState('all');
   const [mapLayerMode, setMapLayerMode] = useState(
@@ -172,14 +173,16 @@ export default function MapPageClient() {
     // On the residents' site the heat comes from the territory's own reports:
     // a problem many people wrote about is hotter.
     if (IS_PUBLIC_SITE) {
-      return filteredReports
-        .filter((report) => report.status !== 'resolved')
-        .map((report) => ({
-          id: report.id,
-          lat: report.lat,
-          lng: report.lng,
-          weight: Math.min(1.8, 0.5 + (report.appeal_count ?? 1) * 0.15),
-        }));
+      return filteredReports.map((report) => ({
+        id: report.id,
+        lat: report.lat,
+        lng: report.lng,
+        // Open problems burn; solved ones leave a faint trace of where it was hot.
+        weight:
+          report.status === 'resolved'
+            ? 0.25
+            : Math.min(1.8, 0.6 + (report.appeal_count ?? 1) * 0.15),
+      }));
     }
     const points =
       analyticsOverview?.geo_heatmap_points ?? analyticsOverview?.geoHeatmapPoints ?? [];
@@ -211,12 +214,20 @@ export default function MapPageClient() {
     <div className="glass-shell h-[100dvh] min-h-[100svh] bg-[#dfe6df]">
       <main className="absolute inset-0">
         <YandexMap
-          key={territory?.slug ?? 'map'}
-          center={territory ? [territory.map_lat, territory.map_lng] : undefined}
-          zoom={territory?.map_zoom}
+          key={`${territory?.slug ?? 'map'}:${place?.id ?? ''}`}
+          markerStyle={IS_PUBLIC_SITE ? 'dot' : 'pin'}
+          center={
+            place
+              ? [place.lat, place.lng]
+              : territory
+                ? [territory.map_lat, territory.map_lng]
+                : undefined
+          }
+          zoom={place?.zoom ?? territory?.map_zoom}
           reports={filteredReports}
           heatmapPoints={filteredHeatmapPoints}
-          hotspots={filteredHotspots}
+          // Hotspot captions belong to the staff view; residents see the heat itself.
+          hotspots={IS_PUBLIC_SITE ? [] : filteredHotspots}
           heatmapMode={mapLayerMode}
           selectedReportId={selectedReportId}
           onReportSelect={selectReport}
@@ -227,7 +238,7 @@ export default function MapPageClient() {
 
       {/* One panel, two even rows: what is shown and the main action; then filters and layers. */}
       <div className="absolute bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] left-2 right-2 z-20 sm:bottom-4 sm:left-4 sm:right-4 lg:left-1/2 lg:w-[min(1060px,calc(100%-40px))] lg:-translate-x-1/2">
-        <div className="rounded-lg border border-city-border bg-white p-3 shadow-matte-xl sm:p-4">
+        <div className="rounded-[16px] border border-city-border bg-white p-3 shadow-[0_8px_28px_rgba(15,23,42,0.12)] sm:p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-[12px] text-city-muted">
@@ -236,7 +247,7 @@ export default function MapPageClient() {
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
                 />
                 <span className="truncate">
-                  {IS_PUBLIC_SITE && territory ? territory.region : 'Алматы'}
+                  {IS_PUBLIC_SITE && territory ? (place?.name ?? territory.region) : 'Алматы'}
                 </span>
               </div>
               <div className="truncate text-[16px] font-semibold text-city-text">
@@ -245,11 +256,30 @@ export default function MapPageClient() {
                   <span className="ml-2 text-[12px] font-normal text-city-muted">примеры</span>
                 )}
               </div>
+              {IS_PUBLIC_SITE && (
+                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-city-muted">
+                  {[
+                    ['#ef4444', 'Новые'],
+                    ['#d97706', 'В работе'],
+                    ['#2563eb', 'На проверке'],
+                    ['#16a34a', 'Решено'],
+                  ].map(([color, label]) => (
+                    <span key={label} className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ background: color }}
+                      />
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
             <button
               type="button"
               onClick={() => router.push('/report')}
-              className="inline-flex h-10 shrink-0 items-center rounded-md bg-gov-600 px-4 text-[14px] font-semibold text-white hover:bg-gov-700"
+              className="inline-flex h-10 shrink-0 items-center rounded-[10px] bg-gov-600 px-4 text-[14px] font-semibold text-white hover:bg-gov-700"
             >
               Подать обращение
             </button>
@@ -270,7 +300,7 @@ export default function MapPageClient() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setActiveFilter(filter.id)}
-                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 text-[13px] font-medium ${
+                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-3 text-[13px] font-medium ${
                       active
                         ? 'border-gov-600 bg-gov-600 text-white'
                         : 'border-city-border bg-white text-city-text hover:border-gov-600'
@@ -286,7 +316,7 @@ export default function MapPageClient() {
             <div
               role="group"
               aria-label="Слои карты"
-              className="inline-flex h-9 shrink-0 self-start overflow-hidden rounded-md border border-city-border md:self-auto"
+              className="inline-flex h-9 shrink-0 self-start overflow-hidden rounded-[10px] border border-city-border md:self-auto"
             >
               {MAP_LAYER_MODES.map((mode, index) => {
                 const active = mapLayerMode === mode.id;

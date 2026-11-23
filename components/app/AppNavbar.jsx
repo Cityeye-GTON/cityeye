@@ -7,6 +7,7 @@ import { LogIn } from 'lucide-react';
 import { DemoRoleSelect, HeaderLogo, HeaderNavLink } from '../ui/HeaderParts';
 import { IS_PUBLIC_SITE, staffSignInUrl } from '../../lib/site';
 import { useTerritory } from '../../lib/client/territory';
+import { LocationPicker } from './LocationPicker';
 
 const DEMO_ROLES = [
   { id: 'citizen', label: 'Житель', href: '/map' },
@@ -39,26 +40,13 @@ export function AppNavbar({ floating = false }) {
     <header
       className={`flex flex-wrap items-center gap-x-4 gap-y-2 bg-white px-3 py-2.5 sm:px-5 ${
         floating
-          ? 'absolute inset-x-2 top-2 z-30 rounded-card border border-city-border shadow-matte sm:inset-x-4 sm:top-4'
+          ? 'absolute inset-x-2 top-2 z-30 rounded-[16px] border border-city-border shadow-[0_8px_28px_rgba(15,23,42,0.1)] sm:inset-x-4 sm:top-4'
           : 'border-b border-city-border'
       }`}
     >
       <HeaderLogo />
       {IS_PUBLIC_SITE ? (
-        <label className="flex min-w-0 items-center">
-          <span className="sr-only">Территория</span>
-          <select
-            value={slug}
-            onChange={(event) => setTerritory(event.target.value)}
-            className="!w-auto min-w-0 rounded-md border border-city-border bg-white px-2 py-1.5 text-[13px] font-medium text-city-text"
-          >
-            {territories.map((item) => (
-              <option key={item.slug} value={item.slug}>
-                {item.region}
-              </option>
-            ))}
-          </select>
-        </label>
+        <LocationPicker />
       ) : (
         <span className="hidden text-[13px] text-city-muted sm:inline">
           Городские обращения · Алматы
@@ -80,7 +68,7 @@ export function AppNavbar({ floating = false }) {
         <a
           href={staffSignInUrl(territory?.slug ?? slug)}
           aria-label="Вход для сотрудников"
-          className="ml-auto flex min-h-10 items-center gap-1.5 rounded-md border border-city-border bg-white px-3 text-[13px] font-medium text-city-text hover:border-gov-600"
+          className="ml-auto flex min-h-10 items-center gap-1.5 rounded-[10px] border border-city-border bg-white px-3 text-[13px] font-medium text-city-text hover:border-gov-600"
         >
           <LogIn size={15} aria-hidden="true" />
           <span className="hidden sm:inline">Вход для сотрудников</span>
