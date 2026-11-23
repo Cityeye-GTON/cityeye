@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createMap, MAP_ENGINE } from '../lib/client/mapEngine';
 import { loadYmapsModule, waitForYmaps } from '../lib/client/yandexMapLoader';
 import {
   buildHeatmapLayerConfig,
@@ -99,57 +100,16 @@ async function resolveAddress(ymaps, coords) {
   }
 }
 
-function MapRuntimeOverlay({ mapState, mapError }) {
+/** While the map loads, a plain grey field; if it fails, one line saying so. */
+function MapRuntimeOverlay({ mapState }) {
   if (mapState === 'ready') return null;
-
   return (
     <div
-      style={{
-        position: 'absolute',
-        inset: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: mapState === 'error' ? 'rgba(248,250,252,0.92)' : 'rgba(241,245,249,0.72)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        zIndex: 30,
-      }}
+      role={mapState === 'error' ? 'alert' : undefined}
+      aria-busy={mapState !== 'error'}
+      className="absolute inset-0 z-30 flex items-center justify-center bg-city-surface2 p-6 text-center text-[14px] text-city-muted"
     >
-      <div
-        style={{
-          width: 'min(420px, calc(100% - 32px))',
-          borderRadius: 14,
-          border: '1px solid rgba(226,232,240,0.95)',
-          background: 'rgba(255,255,255,0.94)',
-          padding: '22px 24px',
-          boxShadow: '0 24px 80px rgba(15,23,42,0.08)',
-        }}
-      >
-        <div
-          style={{
-            fontSize: 11,
-            fontWeight: 800,
-            letterSpacing: '0.08em',
-            color: '#64748b',
-          }}
-        >
-          {mapState === 'error' ? 'Карта недоступна' : 'Загрузка карты'}
-        </div>
-        <div
-          style={{ marginTop: 8, fontSize: 18, fontWeight: 800, lineHeight: 1.2, color: '#0f172a' }}
-        >
-          {mapState === 'error'
-            ? 'Не удалось загрузить слой Яндекс Карт'
-            : 'Подключаем карту и тепловой слой'}
-        </div>
-        <div style={{ marginTop: 10, fontSize: 13, lineHeight: 1.6, color: '#475569' }}>
-          {mapState === 'error'
-            ? mapError ||
-              'Обновите страницу или проверьте доступность network script для Yandex Maps.'
-            : 'Геослой и пины загружаются. Если состояние зависло, выполните жёсткое обновление страницы.'}
-        </div>
-      </div>
+      {mapState === 'error' ? 'Карта не загрузилась. Обновите страницу.' : 'Загружаем карту…'}
     </div>
   );
 }
@@ -273,7 +233,7 @@ function SelectedAddressOverlay({ interactive, selectedAddress }) {
   );
 }
 
-export default function YandexMap({
+function YandexMapClassic({
   reports = [],
   heatmapPoints = [],
   hotspots = [],
@@ -559,4 +519,185 @@ export default function YandexMap({
       <SelectedAddressOverlay interactive={interactive} selectedAddress={selectedAddress} />
     </div>
   );
+}
+
+const HEAT_COLOR = '#dc2626';
+
+/**
+ * The same map on 2GIS. 2GIS has no heat layer of its own here, so heat is
+ * drawn as soft circles that grow with the weight of each point.
+ */
+function TwoGisMap({
+  reports = [],
+  heatmapPoints = [],
+  hotspots = [],
+  heatmapMode = 'pins',
+  interactive = false,
+  onLocationSelect,
+  selectedReportId = null,
+  onReportSelect,
+  center = DEFAULT_CENTER,
+  zoom = DEFAULT_ZOOM,
+}) {
+  const initialViewRef = useRef({ center, zoom });
+  const containerRef = useRef(null);
+  const mapRef = useRef(null);
+  const handlersRef = useRef({ onLocationSelect, onReportSelect });
+  const [selectedAddress, setSelectedAddress] = useState('');
+  const [mapState, setMapState] = useState('loading');
+  const [mapError, setMapError] = useState('');
+
+  useEffect(() => {
+    handlersRef.current = { onLocationSelect, onReportSelect };
+  }, [onLocationSelect, onReportSelect]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let userPin = null;
+    let stopClicks = null;
+
+    createMap(containerRef.current, initialViewRef.current)
+      .then((map) => {
+        if (cancelled) {
+          map.destroy();
+          return;
+        }
+        mapRef.current = map;
+        setMapState('ready');
+        if (!interactive) return;
+
+        stopClicks = map.onClick(async (point) => {
+          userPin?.remove();
+          userPin = map.icon({
+            ...point,
+            svg: pinSvg('#64748b', '#0f172a', false, {
+              type: 'other',
+              selected: true,
+              motionKey: 'interactive-pin',
+            }),
+            size: [44, 56],
+            anchor: [22, 50],
+            zIndex: 20,
+          });
+          const address = await map.address(point);
+          if (cancelled) return;
+          setSelectedAddress(address);
+          handlersRef.current.onLocationSelect?.({ ...point, address });
+        });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setMapState('error');
+        setMapError(error?.message || 'Карта не загрузилась. Обновите страницу.');
+      });
+
+    return () => {
+      cancelled = true;
+      stopClicks?.();
+      mapRef.current?.destroy();
+      mapRef.current = null;
+    };
+  }, [interactive]);
+
+  const showPins = heatmapMode !== 'heatmap' || heatmapPoints.length === 0;
+  const showHeat = heatmapMode !== 'pins';
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mapState !== 'ready' || !showPins) return undefined;
+    const objects = [];
+    for (const pin of reports) {
+      const coords = getCoords(pin);
+      if (!coords) continue;
+      const { severity, type, typeColor, isSelected, severityKey } = getPinVisualMeta(
+        pin,
+        selectedReportId,
+      );
+      const offset = pinOffset(isSelected);
+      objects.push(
+        map.icon({
+          lat: coords[0],
+          lng: coords[1],
+          svg: pinSvg(typeColor, severity.color, severity.pulse, {
+            type,
+            selected: isSelected,
+            resolved: severityKey === 'resolved',
+            motionKey: pin.id ?? coords.join('-'),
+          }),
+          size: pinSize(isSelected),
+          anchor: [-offset[0], -offset[1]],
+          zIndex: isSelected ? 15 : 10,
+          onClick: () => handlersRef.current.onReportSelect?.(pin),
+        }),
+      );
+    }
+    return () => objects.forEach((object) => object.remove());
+  }, [mapState, reports, selectedReportId, showPins]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || mapState !== 'ready' || !showHeat) return undefined;
+    const objects = [];
+    for (const point of heatmapPoints) {
+      const coords = getCoords(point);
+      if (!coords) continue;
+      const weight = Math.max(0.2, Math.min(1.8, Number(point.weight) || 0.2));
+      objects.push(
+        map.circle({
+          lat: coords[0],
+          lng: coords[1],
+          radius: 120 + weight * 220,
+          fill: `${HEAT_COLOR}2e`,
+          stroke: `${HEAT_COLOR}00`,
+        }),
+      );
+    }
+    for (const hotspot of hotspots) {
+      const style = getHotspotStyle(hotspot.route_hint);
+      const lat = Number(hotspot.center_lat);
+      const lng = Number(hotspot.center_lng);
+      if (!hasValidCoords(lat, lng)) continue;
+      objects.push(
+        map.circle({
+          lat,
+          lng,
+          radius: Number(hotspot.radius_m) || 180,
+          fill: style.fill,
+          stroke: style.stroke,
+        }),
+        map.icon({
+          lat,
+          lng,
+          svg: hotspotBadgeSvg(hotspot),
+          size: [124, 54],
+          anchor: [26, 28],
+          zIndex: 12,
+        }),
+      );
+    }
+    return () => objects.forEach((object) => object.remove());
+  }, [mapState, heatmapPoints, hotspots, showHeat]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || interactive || mapState !== 'ready' || selectedReportId == null) return;
+    const coords = getCoords(
+      reports.find((report) => String(report.id) === String(selectedReportId)),
+    );
+    if (coords) map.panTo({ lat: coords[0], lng: coords[1] }, 14);
+  }, [interactive, mapState, reports, selectedReportId]);
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+      <div ref={containerRef} style={{ width: '100%', height: '100%' }} />
+      <MapRuntimeOverlay mapState={mapState} mapError={mapError} />
+      <InteractiveLocationHint interactive={interactive} selectedAddress={selectedAddress} />
+      <SelectedAddressOverlay interactive={interactive} selectedAddress={selectedAddress} />
+    </div>
+  );
+}
+
+/** 2GIS when its key is set, Yandex until then. Same props either way. */
+export default function YandexMap(props) {
+  return MAP_ENGINE === '2gis' ? <TwoGisMap {...props} /> : <YandexMapClassic {...props} />;
 }

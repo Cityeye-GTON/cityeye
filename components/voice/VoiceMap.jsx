@@ -1,17 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { waitForYmaps } from '../../lib/client/yandexMapLoader';
+import { createMap } from '../../lib/client/mapEngine';
 import { useI18n } from '../../lib/i18n/useI18n';
 
 const PHONE_WIDTH_PX = 640;
-
-/** Phones zoom with two fingers; on-screen buttons only cover the map. */
-function mapControls() {
-  return window.innerWidth < PHONE_WIDTH_PX ? [] : ['zoomControl'];
-}
 const OPEN_COLOR = '#dc2626';
 const RESOLVED_COLOR = '#94a3b8';
+const PICKED_COLOR = '#0b4ea2';
 const CELL_RADIUS_M = 250;
 
 export default function VoiceMap({
@@ -38,22 +34,17 @@ export default function VoiceMap({
   useEffect(() => {
     let cancelled = false;
 
-    waitForYmaps()
-      .then((ymaps) => {
-        if (cancelled || mapRef.current) return;
-        const map = new ymaps.Map(
-          containerRef.current,
-          { ...initialViewRef.current, controls: mapControls() },
-          { suppressMapOpenBlock: true, yandexMapAutoSwitch: false, autoFitToViewport: 'always' },
-        );
-        map.events.add('click', (event) => {
-          const [lat, lng] = event.get('coords');
-          handlersRef.current.onPick?.({ lat, lng });
-        });
+    createMap(containerRef.current, initialViewRef.current)
+      .then((map) => {
+        if (cancelled) {
+          map.destroy();
+          return;
+        }
+        map.onClick((point) => handlersRef.current.onPick?.(point));
         // In a form, a finger dragging the map shouldn't trap page scrolling.
         // A tap still places the point.
         if (handlersRef.current.onPick && window.innerWidth < PHONE_WIDTH_PX) {
-          map.behaviors.disable('drag');
+          map.disableDrag();
         }
         mapRef.current = map;
         setReady(true);
@@ -71,51 +62,41 @@ export default function VoiceMap({
 
   useEffect(() => {
     if (!ready || !mapRef.current) return undefined;
-    const { ymaps } = window;
     const map = mapRef.current;
     const objects = [];
 
     for (const cell of cells) {
       objects.push(
-        new ymaps.Circle(
-          [[cell.lat, cell.lng], CELL_RADIUS_M],
-          { hintContent: t('voice.cellHint', { n: cell.count }) },
-          {
-            fillColor: '#33415555',
-            strokeColor: '#334155',
-            strokeOpacity: 0.5,
-            strokeWidth: 1,
-          },
-        ),
+        map.circle({
+          lat: cell.lat,
+          lng: cell.lng,
+          radius: CELL_RADIUS_M,
+          fill: '#33415555',
+          stroke: '#33415580',
+          hint: t('voice.cellHint', { n: cell.count }),
+        }),
       );
     }
 
     for (const problem of problems) {
-      const placemark = new ymaps.Placemark(
-        [problem.lat, problem.lng],
-        {
-          hintContent: t('voice.problemHint', {
-            topic: problem.topicName,
-            n: problem.appeal_count,
-          }),
-        },
-        {
-          preset: 'islands#circleIcon',
-          iconColor: problem.status === 'open' ? OPEN_COLOR : RESOLVED_COLOR,
-        },
+      objects.push(
+        map.dot({
+          lat: problem.lat,
+          lng: problem.lng,
+          color: problem.status === 'open' ? OPEN_COLOR : RESOLVED_COLOR,
+          hint: t('voice.problemHint', { topic: problem.topicName, n: problem.appeal_count }),
+          onClick: () => handlersRef.current.onSelect?.(problem.id),
+        }),
       );
-      placemark.events.add('click', () => handlersRef.current.onSelect?.(problem.id));
-      objects.push(placemark);
     }
 
     if (picked) {
       objects.push(
-        new ymaps.Placemark([picked.lat, picked.lng], {}, { preset: 'islands#blueDotIcon' }),
+        map.dot({ lat: picked.lat, lng: picked.lng, color: PICKED_COLOR, selected: true }),
       );
     }
 
-    objects.forEach((object) => map.geoObjects.add(object));
-    return () => objects.forEach((object) => map.geoObjects.remove(object));
+    return () => objects.forEach((object) => object.remove());
   }, [ready, problems, cells, picked, t]);
 
   return (

@@ -1,16 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { waitForYmaps } from '../../lib/client/yandexMapLoader';
+import { createMap } from '../../lib/client/mapEngine';
 import { useI18n } from '../../lib/i18n/useI18n';
 import { describeSiteStatus } from '../../lib/waste/rules';
 
-const PHONE_WIDTH_PX = 640;
-
-/** Phones zoom with two fingers; on-screen buttons only cover the map. */
-function mapControls() {
-  return window.innerWidth < PHONE_WIDTH_PX ? [] : ['zoomControl'];
-}
+const SELECTED_ZOOM = 15;
 
 export default function SiteMap({ center, zoom, sites, settings, selectedId, onSelect }) {
   const { t, localized } = useI18n();
@@ -28,14 +23,13 @@ export default function SiteMap({ center, zoom, sites, settings, selectedId, onS
   useEffect(() => {
     let cancelled = false;
 
-    waitForYmaps()
-      .then((ymaps) => {
-        if (cancelled || mapRef.current) return;
-        mapRef.current = new ymaps.Map(
-          containerRef.current,
-          { ...initialViewRef.current, controls: mapControls() },
-          { suppressMapOpenBlock: true, yandexMapAutoSwitch: false, autoFitToViewport: 'always' },
-        );
+    createMap(containerRef.current, initialViewRef.current)
+      .then((map) => {
+        if (cancelled) {
+          map.destroy();
+          return;
+        }
+        mapRef.current = map;
         setReady(true);
       })
       .catch(() => {
@@ -51,35 +45,27 @@ export default function SiteMap({ center, zoom, sites, settings, selectedId, onS
 
   useEffect(() => {
     if (!ready || !mapRef.current) return undefined;
-    const { ymaps } = window;
     const map = mapRef.current;
 
-    const placemarks = sites.map((site) => {
+    const dots = sites.map((site) => {
       const status = describeSiteStatus(site, settings);
-      const placemark = new ymaps.Placemark(
-        [site.lat, site.lng],
-        {
-          hintContent: `${site.address}: ${localized(status)}${status.stale ? ` (${t('waste.staleShort')})` : ''}`,
-        },
-        {
-          preset: site.id === selectedId ? 'islands#dotIcon' : 'islands#circleIcon',
-          iconColor: status.color,
-        },
-      );
-      placemark.events.add('click', () => onSelectRef.current?.(site.id));
-      map.geoObjects.add(placemark);
-      return placemark;
+      return map.dot({
+        lat: site.lat,
+        lng: site.lng,
+        color: status.color,
+        selected: site.id === selectedId,
+        hint: `${site.address}: ${localized(status)}${status.stale ? ` (${t('waste.staleShort')})` : ''}`,
+        onClick: () => onSelectRef.current?.(site.id),
+      });
     });
 
-    return () => {
-      placemarks.forEach((placemark) => map.geoObjects.remove(placemark));
-    };
+    return () => dots.forEach((dot) => dot.remove());
   }, [ready, sites, settings, selectedId, t, localized]);
 
   // Keep the chosen site in view when it's picked from a list or by location.
   useEffect(() => {
     const site = sites.find((item) => item.id === selectedId);
-    if (ready && site) mapRef.current?.panTo([site.lat, site.lng], { flying: false });
+    if (ready && site) mapRef.current?.panTo({ lat: site.lat, lng: site.lng }, SELECTED_ZOOM);
   }, [ready, selectedId, sites]);
 
   return (
