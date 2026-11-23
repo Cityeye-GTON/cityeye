@@ -1,5 +1,6 @@
 'use client';
 
+import { InfoHint } from '../ui/kit';
 import { ChevronRight } from 'lucide-react';
 
 export function TodayTile({ label, value, urgent = false, onClick, icon: Icon }) {
@@ -36,8 +37,11 @@ export function TodayList({ title, note, empty, children }) {
   const hasRows = Array.isArray(children) ? children.length > 0 : Boolean(children);
   return (
     <section className="rounded-card border border-city-border bg-white p-4">
-      <h2 className="text-[16px] font-semibold text-city-text">{title}</h2>
-      {note && <p className="mt-0.5 text-[12px] text-city-muted">{note}</p>}
+      <h2 className="flex items-center gap-1.5 text-[16px] font-semibold text-city-text">
+        {title}
+        <InfoHint text={note} />
+      </h2>
+
       {hasRows ? (
         <ul className="mt-2 divide-y divide-city-border">{children}</ul>
       ) : (

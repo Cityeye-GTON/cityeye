@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapLegend } from '../ui/Fold';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { History, LocateFixed, MapPin } from 'lucide-react';
+import { ChevronRight, History, LocateFixed, MapPin, Search } from 'lucide-react';
+import { Drawer, FIELD, PageHeader, Pill, Tabs } from '../ui/kit';
 import { MapPanel } from '../ui/MapPanel';
 import { PhotoPicker } from '../ui/PhotoPicker';
 import { useDirectionNav } from '../directions/DirectionNav';
@@ -885,6 +886,7 @@ function TaskCard({
   onToggle,
   extension,
   onExtensionDone,
+  bare = false,
 }) {
   const { onLinkClick } = useDirectionNav();
   const takenByOther =
@@ -893,7 +895,7 @@ function TaskCard({
   const deadline = describeTaskDeadline(task, undefined, lang);
 
   return (
-    <article className="rounded-xl border border-city-border bg-white p-4">
+    <article className={bare ? '' : 'rounded-xl border border-city-border bg-white p-4'}>
       {onToggle && (
         <label className="-mt-1 mb-1 inline-flex min-h-11 items-center gap-2 text-[13px] text-city-muted">
           <input
@@ -906,10 +908,12 @@ function TaskCard({
         </label>
       )}
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="text-[12px] text-city-muted">{site?.code ?? '—'}</div>
-          <h2 className="text-[15px] font-semibold text-city-text">{site?.address ?? '—'}</h2>
-        </div>
+        {!bare && (
+          <div className="min-w-0">
+            <div className="text-[12px] text-city-muted">{site?.code ?? '—'}</div>
+            <h2 className="text-[15px] font-semibold text-city-text">{site?.address ?? '—'}</h2>
+          </div>
+        )}
         <div className="flex flex-wrap gap-1.5 text-[12px] font-medium">
           <span className="rounded-full bg-city-surface2 px-2.5 py-1 text-city-text">
             {(lang === 'kk' ? TASK_STATUS_LABELS_KK : TASK_STATUS_LABELS)[task.status]}
@@ -998,6 +1002,64 @@ function TaskCard({
         <ReviewButtons task={task} roleId={roleId} onDone={onDone} />
       )}
     </article>
+  );
+}
+
+function taskTone(task, overdue) {
+  if (task.status === 'done') return 'green';
+  if (task.status === 'needs_review') return 'amber';
+  return overdue ? 'red' : 'blue';
+}
+
+function TaskRow({ task, site, selected, onToggle, children }) {
+  const { lang, t } = useI18n();
+  const [open, setOpen] = useState(false);
+  const deadline = describeTaskDeadline(task, undefined, lang);
+  return (
+    <li className="flex items-stretch border-b border-city-border last:border-b-0">
+      {onToggle && (
+        <label className="flex shrink-0 items-center pl-4">
+          <input
+            type="checkbox"
+            checked={selected}
+            onChange={() => onToggle(task.id)}
+            className="h-5 w-5"
+          />
+          <span className="sr-only">{t('task.select')}</span>
+        </label>
+      )}
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left hover:bg-city-surface2"
+      >
+        <span className="w-16 shrink-0 text-[13px] font-semibold text-city-text">
+          {site?.code ?? '—'}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[14px] text-city-text">{site?.address ?? '—'}</span>
+          <span
+            className={`block truncate text-[13px] ${deadline.overdue ? 'text-rose-700' : 'text-city-muted'}`}
+          >
+            {task.status === 'done'
+              ? formatDateTime(task.closed_at ?? task.created_at)
+              : deadline.text}
+          </span>
+        </span>
+        <Pill tone={taskTone(task, deadline.overdue)}>
+          {(lang === 'kk' ? TASK_STATUS_LABELS_KK : TASK_STATUS_LABELS)[task.status]}
+        </Pill>
+        <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-city-subtle" />
+      </button>
+      <Drawer
+        open={open}
+        onClose={() => setOpen(false)}
+        title={site?.address ?? '—'}
+        subtitle={site?.code}
+      >
+        {children}
+      </Drawer>
+    </li>
   );
 }
 
@@ -1106,40 +1168,36 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-3 p-4">
-      <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
-        {t('tasks.title')}
-      </h1>
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 p-4 lg:px-8 lg:py-6">
+      <PageHeader title={t('tasks.title')}>
+        <Tabs
+          label={t('tasks.filter')}
+          value={filterId}
+          onChange={setFilterId}
+          items={filters.map((item) => ({
+            id: item.id,
+            label: t(item.labelKey),
+            count: data.tasks.filter((task) => item.match(task, myId)).length,
+            urgent: item.id === 'overdue',
+          }))}
+        />
+        <label className="relative block max-w-[420px]">
+          <span className="sr-only">{t('tasks.search')}</span>
+          <Search
+            size={16}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-city-subtle"
+          />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('common.searchPlaceholder')}
+            className={`${FIELD} !mt-0 pl-9`}
+          />
+        </label>
+      </PageHeader>
       {roleId === 'carrier' && <TelegramLinkCard />}
-      <input
-        type="search"
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-        aria-label={t('tasks.search')}
-        placeholder={t('common.searchPlaceholder')}
-        className="min-h-12"
-      />
-      <div
-        className="-mx-4 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
-        role="group"
-        aria-label={t('tasks.filter')}
-      >
-        {filters.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={filterId === item.id}
-            onClick={() => setFilterId(item.id)}
-            className={`min-h-11 shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-[14px] ${
-              filterId === item.id
-                ? 'border border-gov-600 bg-gov-600 font-semibold text-white'
-                : 'border border-city-border-hover bg-white text-city-text hover:border-gov-600'
-            }`}
-          >
-            {t(item.labelKey)} ({data.tasks.filter((task) => item.match(task, myId)).length})
-          </button>
-        ))}
-      </div>
       {roleId === 'carrier' && (
         <a
           href={buildDayRouteUrl(sitesForRoute())}
@@ -1205,22 +1263,46 @@ function TasksScreen({ direction, data, roleId, refresh, active, navKey }) {
       {tasks.length === 0 ? (
         <p className="text-[14px] text-city-muted">{t('tasks.none')}</p>
       ) : (
-        (queueMode && filterId === 'review' ? tasks.slice(0, 1) : tasks).map((task) => (
-          <TaskCard
-            key={task.id}
-            direction={direction}
-            carriers={carriers}
-            myId={myId}
-            selected={selectedIds.has(task.id)}
-            onToggle={isStaff && task.status !== 'done' && !queueMode ? toggleSelected : undefined}
-            task={task}
-            site={sitesById.get(task.site_id)}
-            roleId={roleId}
-            onDone={refresh}
-            extension={extensionsByTask.get(task.id)}
-            onExtensionDone={afterExtension}
-          />
-        ))
+        <>
+          {queueMode && filterId === 'review' ? (
+            <TaskCard
+              direction={direction}
+              carriers={carriers}
+              myId={myId}
+              task={tasks[0]}
+              site={sitesById.get(tasks[0].site_id)}
+              roleId={roleId}
+              onDone={refresh}
+              extension={extensionsByTask.get(tasks[0].id)}
+              onExtensionDone={afterExtension}
+            />
+          ) : (
+            <ul className="overflow-hidden rounded-lg border border-city-border bg-white">
+              {tasks.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  site={sitesById.get(task.site_id)}
+                  selected={selectedIds.has(task.id)}
+                  onToggle={isStaff && task.status !== 'done' ? toggleSelected : undefined}
+                >
+                  <TaskCard
+                    bare
+                    direction={direction}
+                    carriers={carriers}
+                    myId={myId}
+                    task={task}
+                    site={sitesById.get(task.site_id)}
+                    roleId={roleId}
+                    onDone={refresh}
+                    extension={extensionsByTask.get(task.id)}
+                    onExtensionDone={afterExtension}
+                  />
+                </TaskRow>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );

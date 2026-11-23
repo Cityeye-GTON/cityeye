@@ -356,7 +356,6 @@ export default function VoiceDashboard({ overview, days, setDays, exportButton, 
           <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text">
             {text('title')}
           </h1>
-          <p className="mt-1 text-[14px] leading-6 text-city-muted">{text('lead')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <span className="text-[13px] text-city-muted">{text('period')}</span>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef } from 'react';
-import { X } from 'lucide-react';
+import { CircleHelp, X } from 'lucide-react';
 import { useI18n } from '../../lib/i18n/useI18n';
 
 /**
@@ -205,6 +205,21 @@ export function Dialog({ open, title, onClose, children }) {
         <div className="mt-3">{children}</div>
       </section>
     </div>
+  );
+}
+
+/** An explanation kept out of the way: a small « ? » that shows it on hover. */
+export function InfoHint({ text }) {
+  if (!text) return null;
+  return (
+    <span
+      title={text}
+      aria-label={text}
+      role="img"
+      className="inline-flex shrink-0 cursor-help align-middle text-city-subtle hover:text-city-muted"
+    >
+      <CircleHelp size={15} aria-hidden="true" />
+    </span>
   );
 }
 

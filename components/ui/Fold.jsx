@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { InfoHint } from './kit';
 
 const STORAGE_PREFIX = 'cityeye_fold:';
 
@@ -79,8 +80,10 @@ export function FoldSection({
     <section id={id} className={`rounded-xl border border-city-border bg-white p-4 ${className}`}>
       <div className="flex items-start justify-between gap-3">
         <button type="button" onClick={toggle} className="min-w-0 flex-1 text-left">
-          <h2 className="text-[15px] font-semibold text-city-text">{title}</h2>
-          {subtitle && <p className="text-[12px] text-city-muted">{subtitle}</p>}
+          <h2 className="flex items-center gap-1.5 text-[15px] font-semibold text-city-text">
+            {title}
+            <InfoHint text={subtitle} />
+          </h2>
         </button>
         {actions}
         <FoldButton folded={folded} onToggle={toggle} label={title} />

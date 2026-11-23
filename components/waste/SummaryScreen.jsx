@@ -6,6 +6,7 @@ import { getDirectionCarriers, getWasteSummary } from '../../lib/client/api';
 import { rateCarriers } from '../../lib/waste/ratings';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { ControlBoard, DailyChart } from './LeaderBoard';
+import { InfoHint } from '../ui/kit';
 import { useI18n } from '../../lib/i18n/useI18n';
 import {
   buildSummarySheets,
@@ -121,8 +122,10 @@ function CarrierRating({ direction, data, roleId }) {
 
   return (
     <section className="rounded-xl border border-city-border bg-white p-4">
-      <h2 className="text-[14px] font-semibold text-city-text">{t('rating.carriers')}</h2>
-      <p className="mt-0.5 text-[12px] text-city-muted">{t('rating.carriersNote')}</p>
+      <h2 className="text-[14px] font-semibold text-city-text">
+        {t('rating.carriers')} <InfoHint text={t('rating.carriersNote')} />
+      </h2>
+
       {rows.length === 0 ? (
         <p className="mt-2 text-[14px] text-city-muted">{t('rating.noCarriers')}</p>
       ) : (
@@ -282,8 +285,10 @@ export default function SummaryScreen({ direction, data, roleId, refresh }) {
             <WeekdayBars weekdays={shown.weekdays} />
           </section>
           <section className="rounded-xl border border-city-border bg-white p-4">
-            <h2 className="text-[14px] font-semibold text-city-text">{t('summary.sitesTitle')}</h2>
-            <p className="mt-0.5 text-[12px] text-city-muted">{t('summary.sitesNote')}</p>
+            <h2 className="text-[14px] font-semibold text-city-text">
+              {t('summary.sitesTitle')} <InfoHint text={t('summary.sitesNote')} />
+            </h2>
+
             <SiteTable sites={shown.sites} />
           </section>
           <CarrierRating direction={direction} data={data} roleId={roleId} />
