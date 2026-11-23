@@ -29,6 +29,7 @@
     "eval:classifier:grid": "node scripts/classifierEval.mjs --threshold-grid",
     "test:photo-key": "node scripts/testPhotoKey.mjs",
     "test:direction-modules": "node scripts/testDirectionModules.mjs",
+    "test:tickets-api": "node --env-file=.env.local scripts/testTicketsApi.mjs",
     "test:waste": "node scripts/testWasteRules.mjs",
     "test:telegram": "node scripts/testTelegramBot.mjs",
     "test:waste-summary": "node scripts/testWasteSummary.mjs",

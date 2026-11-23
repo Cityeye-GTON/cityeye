@@ -12,6 +12,7 @@ import {
 import { submitVoiceAppeal } from '../../../../lib/server/voiceActions.js';
 import { readWasteWorkspace } from '../../../../lib/server/wasteRepository.js';
 import { respondToRule } from '../../../../lib/server/wasteActions.js';
+import { issueTicket, ticketJson } from '../../../../lib/server/publicTickets.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -146,7 +147,12 @@ export async function POST(request) {
         .update({ photo_url: photoUrl })
         .eq('id', result.data.appeal_id);
     }
-    return respondToRule('voice_submit_appeal', result);
+    if (result.error) return respondToRule('voice_submit_appeal', result);
+    // The number and the secret link the resident keeps. Without them the appeal still counts.
+    const ticket = result.data?.appeal_id
+      ? await issueTicket(territory, 'voice_appeal', result.data.appeal_id)
+      : null;
+    return ticketJson({ ...result.data, ...ticket });
   }
 
   if (direction.module === 'waste_sites') {
@@ -176,7 +182,10 @@ export async function POST(request) {
       p_demo_role: null,
     });
     if (result.error) return respondToRule('waste_submit_status', result);
-    return NextResponse.json({ ok: true, site: nearest.site.code });
+    const ticket = result.data?.report_id
+      ? await issueTicket(territory, 'waste_report', result.data.report_id)
+      : null;
+    return ticketJson({ ok: true, site: nearest.site.code, ...ticket });
   }
 
   return NextResponse.json({ error: 'Эта территория не принимает обращения' }, { status: 422 });
