@@ -14,6 +14,8 @@ import { getAIDossier } from '../../lib/client/aiTriage';
 import { buildCollaborationFields } from '../../lib/client/reportCollaboration';
 import { VoiceInput } from '../VoiceInput';
 import { useOfflineReportQueue } from '../../lib/client/useOfflineReportQueue';
+import { rememberTicket } from '../../lib/client/myTickets';
+import { ticketDeepLink } from '../../lib/telegram/deepLink';
 import { waitForYmaps } from '../../lib/client/yandexMapLoader';
 
 const MIN_CONTEXT_COMMENT = 8;
@@ -549,6 +551,8 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   const [error, setError] = useState(null);
   const [result, setResult] = useState(null);
   const [submitted, setSubmitted] = useState(false);
+  const [ticket, setTicket] = useState(null);
+  const [copied, setCopied] = useState(false);
   const [analyzedSignature, setAnalyzedSignature] = useState('');
   const [pipelineSteps, setPipelineSteps] = useState(() => createInitialPipelineState());
   const [pipelineLatency, setPipelineLatency] = useState(null);
@@ -864,7 +868,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       setError(null);
       try {
         const imageUrl = await uploadPhoto(photoFile);
-        await submitPublicReport({
+        const sent = await submitPublicReport({
           territory: territorySlug,
           category: selectedType || result?.type || 'other',
           lat: location.lat,
@@ -874,6 +878,11 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
           image_url: imageUrl,
           consent: true,
         });
+        if (sent?.code && sent?.secret) {
+          const issued = { code: sent.code, secret: sent.secret };
+          rememberTicket(issued);
+          setTicket(issued);
+        }
         onNewReport?.();
         setSubmitted(true);
       } catch (err) {
@@ -999,6 +1008,8 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
     setComment('');
     setLocation(null);
     setSubmitted(false);
+    setTicket(null);
+    setCopied(false);
     setError(null);
     setLoading(false);
     setSaving(false);
@@ -1006,6 +1017,20 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   }
 
   if (submitted) {
+    const telegramLink = ticket
+      ? ticketDeepLink(ticket, process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME)
+      : null;
+    async function copyTicketLink() {
+      try {
+        await navigator.clipboard.writeText(
+          `${window.location.origin}/status/${encodeURIComponent(ticket.code)}?s=${ticket.secret}`,
+        );
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } catch {
+        // clipboard blocked: the number on screen is still enough
+      }
+    }
     return (
       <div className="report-tab-root" style={pageStyle}>
         <div style={{ ...cardStyle, textAlign: 'center', padding: '48px 24px' }}>
@@ -1035,8 +1060,36 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             </svg>
           </div>
           <h2 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 700, color: '#0f172a' }}>
-            Обращение отправлено
+            {ticket ? 'Обращение принято' : 'Обращение отправлено'}
           </h2>
+          {ticket && (
+            <div style={{ margin: '0 0 20px' }}>
+              <div style={{ fontSize: 36, fontWeight: 700, color: '#0b4ea2', letterSpacing: 1 }}>
+                {ticket.code}
+              </div>
+              <p style={{ margin: '6px 0 14px', fontSize: 14, color: '#64748b' }}>
+                Сохраните номер — по нему можно узнать статус
+              </p>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button onClick={copyTicketLink} style={btnSecondary}>
+                  {copied ? 'Скопировано' : 'Скопировать ссылку'}
+                </button>
+                <a href="/my" style={{ ...btnSecondary, textDecoration: 'none' }}>
+                  Мои обращения
+                </a>
+                {telegramLink && (
+                  <a
+                    href={telegramLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ ...btnSecondary, textDecoration: 'none' }}
+                  >
+                    Подписаться в Telegram
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
           <p style={{ margin: '0 0 20px', fontSize: 14, color: '#64748b', lineHeight: 1.7 }}>
             {isBusinessAuthor
               ? 'Заявка подрядчика оформлена и направлена на совместную обработку с акиматом.'
