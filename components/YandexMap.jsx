@@ -269,6 +269,7 @@ function YandexMapClassic({
   const mapRef = useRef(null);
   const userPlacemarkRef = useRef(null);
   const pinsRef = useRef([]);
+  const clustererRef = useRef(null);
   const heatmapRef = useRef(null);
   const hotspotObjectsRef = useRef([]);
   const [selectedAddress, setSelectedAddress] = useState('');
@@ -381,6 +382,10 @@ function YandexMapClassic({
     if (!mapRef.current || typeof window === 'undefined' || mapState !== 'ready') return;
 
     clearPinLayer(mapRef.current, pinsRef);
+    if (clustererRef.current) {
+      mapRef.current.geoObjects.remove(clustererRef.current);
+      clustererRef.current = null;
+    }
 
     const shouldHidePins = heatmapMode === 'heatmap' && heatmapStatus === 'ready';
     if (shouldHidePins) return;
@@ -397,9 +402,24 @@ function YandexMapClassic({
         });
       }
 
-      mapRef.current.geoObjects.add(placemark);
+      if (markerStyle !== 'dot') mapRef.current.geoObjects.add(placemark);
       pinsRef.current.push({ id: pin.id, placemark, report: pin });
     });
+
+    // Close dots gather into a circle with their number and open up on zoom.
+    if (markerStyle === 'dot' && pinsRef.current.length > 0) {
+      const clusterer = new ymaps.Clusterer({
+        preset: 'islands#invertedDarkBlueClusterIcons',
+        gridSize: 64,
+        groupByCoordinates: false,
+        hasBalloon: false,
+        zoomMargin: 40,
+      });
+      clusterer.add(pinsRef.current.map((entry) => entry.placemark));
+      mapRef.current.geoObjects.add(clusterer);
+      clustererRef.current = clusterer;
+      pinsRef.current = [];
+    }
   }, [
     heatmapMode,
     heatmapStatus,

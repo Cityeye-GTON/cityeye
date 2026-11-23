@@ -20,6 +20,7 @@ import { AppNavbar } from './AppNavbar';
 import { useCityEye } from './CityEyeProvider';
 import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 import { IS_PUBLIC_SITE } from '../../lib/site';
+import { DOT_STAGES, dotStage } from '../../lib/client/yandexMapVisuals';
 import { useCurrentPlace, useTerritory } from '../../lib/client/territory';
 
 const YandexMap = dynamic(() => import('../YandexMap'), {
@@ -141,7 +142,7 @@ export default function MapPageClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useCityEye();
-  const { reports, page } = useReportsResource({ limit: 260, view: 'map' });
+  const { reports, page, loading } = useReportsResource({ limit: 260, view: 'map' });
   const { territory } = useTerritory();
   const { place } = useCurrentPlace();
   const { analyticsOverview } = useAnalyticsOverview();
@@ -195,12 +196,13 @@ export default function MapPageClient() {
     [filteredHeatmapPoints],
   );
   useEffect(() => {
-    if (!selectedReportId) return;
+    // Wait for the data: a link to a report is not dropped while it loads.
+    if (!selectedReportId || loading || reports.length === 0) return;
     const exists = reports.some((report) => String(report.id) === String(selectedReportId));
     if (!exists) {
       router.replace('/map');
     }
-  }, [reports, router, selectedReportId]);
+  }, [loading, reports, router, selectedReportId]);
 
   function selectReport(report) {
     router.replace(`/map?report=${encodeURIComponent(report.id)}`, { scroll: false });
@@ -258,21 +260,22 @@ export default function MapPageClient() {
               </div>
               {IS_PUBLIC_SITE && (
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-city-muted">
-                  {[
-                    ['#ef4444', 'Новые'],
-                    ['#d97706', 'В работе'],
-                    ['#2563eb', 'На проверке'],
-                    ['#16a34a', 'Решено'],
-                  ].map(([color, label]) => (
-                    <span key={label} className="inline-flex items-center gap-1.5">
-                      <span
-                        aria-hidden="true"
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ background: color }}
-                      />
-                      {label}
-                    </span>
-                  ))}
+                  {DOT_STAGES.map((stage) => {
+                    const count = filteredReports.filter(
+                      (report) => dotStage(report) === stage.id,
+                    ).length;
+                    if (count === 0) return null;
+                    return (
+                      <span key={stage.id} className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ background: stage.color }}
+                        />
+                        {stage.label} ({count})
+                      </span>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -401,7 +404,8 @@ export default function MapPageClient() {
                 />
               </div>
 
-              {getAIDossier(selectedReport)?.hasTriage ? (
+              {/* The photo-analysis summary belongs to the old reports, not to residents. */}
+              {!IS_PUBLIC_SITE && getAIDossier(selectedReport)?.hasTriage ? (
                 <div className="mt-4">
                   <AITriagePanel data={selectedReport} compact title="Сводка" />
                 </div>
