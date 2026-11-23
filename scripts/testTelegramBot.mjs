@@ -1,7 +1,14 @@
 #!/usr/bin/env node
 /** Tests for the bot conversation, deep links and stickers. Run: node scripts/testTelegramBot.mjs */
 import { handleTelegramUpdate } from '../lib/telegram/bot.js';
-import { buildSiteDeepLink, parseSitePayload } from '../lib/telegram/deepLink.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import {
+  buildSiteDeepLink,
+  parseSitePayload,
+  parseTicketPayload,
+  ticketDeepLink,
+} from '../lib/telegram/deepLink.js';
+import { STAGE_LABELS } from '../lib/tickets/labels.js';
 import { buildStickerDocument } from '../lib/waste/stickers.js';
 
 let failed = 0;
@@ -309,6 +316,120 @@ console.log('stickers');
   const firstQr = doc.content[0].table.body[0][0].stack[1].qr;
   assert(firstQr === 'https://t.me/cityeye_bot?start=site_id-0', 'QR holds the deep link');
   assert(doc.content[1].table.body[0].length === 2, 'odd last row keeps the grid');
+}
+
+console.log('ticket subscription');
+{
+  const SECRET = '1a2b3c4d-0000-4000-8000-000000000000';
+  const tickets = {
+    AB0001: { prefix: '1a2b3c4d', code: 'АБ-0001', stage: 'assigned' },
+    AB0002: { prefix: '2b3c4d5e', code: 'АБ-0002', stage: 'received', demo: true },
+  };
+  function ticketSetup() {
+    const b = setup();
+    const calls = { subscribe: [], confirm: [], cleared: [] };
+    const answers = new Map();
+    b.store.subscribeTicket = async (code, prefix, chatId) => {
+      calls.subscribe.push({ code, prefix, chatId });
+      const ticket = tickets[code];
+      if (!ticket || ticket.prefix !== prefix) return null;
+      if (ticket.demo) return { subscribed: false, reason: 'demo' };
+      return { subscribed: true, code: ticket.code, stage: ticket.stage, updated_at: null };
+    };
+    b.store.confirmTicketByChat = async (code, chatId, solved) => {
+      calls.confirm.push({ code, chatId, solved });
+      if (!tickets[code] || chatId !== CHAT) return { notFound: true };
+      if (answers.has(code)) return { refused: 'Ответ уже принят' };
+      answers.set(code, solved);
+      return { data: { stage: solved ? 'resolved' : 'reopened' } };
+    };
+    return { ...b, calls };
+  }
+  const pressTicket = (data) => ({
+    callback_query: {
+      id: 'q',
+      data,
+      message: { message_id: 7, chat: { id: CHAT, type: 'private' } },
+    },
+  });
+
+  assert(
+    parseTicketPayload(ticketDeepLink({ code: 'АБ-0001', secret: SECRET }, 'b').split('start=')[1])
+      ?.code === 'AB0001',
+    'parses the link the website builds',
+  );
+  assert(
+    JSON.stringify(parseTicketPayload('t_KN0315_ABCDEF12')) ===
+      JSON.stringify({ code: 'KN0315', secretPrefix: 'abcdef12' }),
+    'parses a Қонаев payload, prefix in lower case',
+  );
+  assert(parseTicketPayload('t_AB0001_xyz') === null, 'rejects a short prefix');
+  assert(parseTicketPayload('t_AB0001_1a2b3c4d; drop') === null, 'rejects junk');
+
+  {
+    const b = ticketSetup();
+    await b.send(start('t_AB0001_1a2b3c4d'));
+    const call = b.calls.subscribe[0];
+    assert(
+      call?.code === 'AB0001' && call.prefix === '1a2b3c4d' && call.chatId === CHAT,
+      'start with a ticket subscribes this chat',
+    );
+    assert(b.last().text.includes('АБ-0001'), 'answer names the ticket');
+    assert(b.last().text.includes('Передано службе'), 'answer gives the current stage');
+    assert(
+      b.last().text.includes('Пришлю сообщение, когда статус изменится.'),
+      'promises a message on change',
+    );
+  }
+  {
+    const b = ticketSetup();
+    await b.send(start('t_AB0001_00000000'));
+    assert(b.last().text === 'Обращение не найдено. Проверьте ссылку.', 'wrong prefix: not found');
+    await b.send(start('t_AB0002_2b3c4d5e'));
+    assert(b.last().text === 'Это пример, подписка недоступна.', 'demo ticket is not subscribed');
+    const before = b.calls.subscribe.length;
+    await b.send(start('t_AB0001_xyz'));
+    assert(b.calls.subscribe.length === before, 'a malformed payload never reaches the database');
+  }
+  {
+    const b = ticketSetup();
+    await b.send(pressTicket('tc:AB0001:n'));
+    const call = b.calls.confirm[0];
+    assert(
+      call?.code === 'AB0001' && call.chatId === CHAT && call.solved === false,
+      '«Не решено» calls the confirmation with this chat',
+    );
+    assert(b.last().text === 'Вернули в работу', '«Не решено» answer');
+    await b.send(pressTicket('tc:AB0001:y'));
+    assert(b.last().text === 'Ответ уже принят', 'a second answer is refused');
+  }
+  {
+    const b = ticketSetup();
+    await b.send(pressTicket('tc:AB0001:y'));
+    assert(
+      b.calls.confirm[0]?.solved === true && b.last().text === 'Спасибо, ответ учтён',
+      '«Решено» is recorded',
+    );
+    await b.send(pressTicket('tc:AB0009:n'));
+    assert(
+      b.last().text === 'Обращение не найдено. Проверьте ссылку.',
+      'unsubscribed ticket: not found',
+    );
+    const before = b.calls.confirm.length;
+    await b.send(pressTicket('tc:AB0001:x'));
+    assert(b.calls.confirm.length === before, 'a forged answer never reaches the database');
+  }
+
+  const migration = readdirSync(new URL('../supabase/migrations/', import.meta.url))
+    .filter((name) => name.endsWith('_ticket_subscriptions.sql'))
+    .map((name) => readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8'))
+    .join('\n');
+  assert(
+    Object.entries(STAGE_LABELS).every(([stage, label]) =>
+      migration.includes(`when '${stage}' then '${label}'`),
+    ),
+    'the database messages use the same stage labels',
+  );
 }
 
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);

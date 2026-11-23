@@ -1,12 +1,6 @@
-export const STAGE_LABELS = {
-  received: 'Принято',
-  grouped: 'Объединено в проблему',
-  assigned: 'Передано службе',
-  in_progress: 'В работе',
-  resolved: 'Решено',
-  closed: 'Закрыто без работ',
-  reopened: 'Возвращено в работу',
-};
+import { STAGE_LABELS, stageLabel } from '../../lib/tickets/labels';
+
+export { STAGE_LABELS, stageLabel };
 
 export const KIND_LABELS = {
   voice_appeal: 'Голос района',
@@ -22,10 +16,6 @@ export const STAGE_TONES = {
   closed: 'bg-slate-100 text-slate-700 border-slate-200',
   reopened: 'bg-amber-50 text-amber-900 border-amber-200',
 };
-
-export function stageLabel(stage) {
-  return STAGE_LABELS[stage] ?? stage;
-}
 
 export function formatDate(value) {
   if (!value) return '';
