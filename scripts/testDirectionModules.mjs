@@ -87,7 +87,26 @@ assert(
   !canSeeScreen(screen('waste_sites', 'summary'), 'carrier'),
   'carrier does not see the summary',
 );
-assert(canSeeScreen(screen('district_voice', 'topics'), 'resident'), 'public sees topics');
+// Residents follow problems on their own site (the feed); the staff list is for staff.
+assert(
+  !canSeeScreen(screen('district_voice', 'topics'), 'resident'),
+  'residents see the feed, not the staff problem list',
+);
+for (const [moduleId, roleId] of [
+  ['district_voice', 'leader'],
+  ['district_voice', 'akimat'],
+  ['district_voice', 'service'],
+  ['district_voice', 'operator'],
+  ['waste_sites', 'leader'],
+  ['waste_sites', 'akimat'],
+  ['waste_sites', 'inspector'],
+  ['waste_sites', 'carrier'],
+]) {
+  const main = DIRECTION_MODULES[moduleId].screens.filter(
+    (item) => !item.secondary && canSeeScreen(item, roleId),
+  );
+  assert(main.length <= 4, `${moduleId}/${roleId}: at most 4 main menu items (${main.length})`);
+}
 assert(
   !canSeeScreen(screen('district_voice', 'appeals'), 'resident'),
   'public does not see appeals',

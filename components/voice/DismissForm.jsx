@@ -33,10 +33,10 @@ const TEXT = {
  * Dismiss a systemic problem made of spam or look-alike appeals. Hidden behind
  * a plain link so it is not pressed by accident; the reason is required.
  */
-export function DismissForm({ problem, roleId, onDone }) {
+export function DismissForm({ problem, roleId, onDone, startOpen = false, onCancel }) {
   const { lang } = useI18n();
   const text = (key) => TEXT[lang]?.[key] ?? TEXT.ru[key];
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [reason, setReason] = useState('');
   const [state, setState] = useState({ busy: false, error: null });
 
@@ -70,7 +70,7 @@ export function DismissForm({ problem, roleId, onDone }) {
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 border-t border-city-border pt-3">
+    <form onSubmit={submit} className={startOpen ? '' : 'mt-3 border-t border-city-border pt-3'}>
       <label className="block text-[13px] font-medium text-city-text">
         {text('label')}
         <textarea
@@ -100,7 +100,7 @@ export function DismissForm({ problem, roleId, onDone }) {
         </button>
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={() => (onCancel ? onCancel() : setOpen(false))}
           className="min-h-10 rounded-md border border-city-border bg-white px-3 py-2 text-[13px] text-city-text hover:bg-city-surface2"
         >
           {text('cancel')}

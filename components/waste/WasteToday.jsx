@@ -18,7 +18,7 @@ const TOP_FORECASTS = 5;
 const FORECAST_DAYS = 2;
 
 /** What needs doing now, worked out from the deadlines and statuses. */
-export default function WasteToday({ direction, data }) {
+export default function WasteToday({ direction, data, roleId }) {
   const { lang, t } = useI18n();
   const { goTo } = useDirectionNav();
 
@@ -51,7 +51,9 @@ export default function WasteToday({ direction, data }) {
       forecast.sites.length
     : 0;
   const peak = findPeakWeekday(summary?.weekdays);
-  const openTasks = (filter) => goTo('tasks', { search: `?filter=${filter}` });
+  // The leadership has no task list; its deadline board is on the overview.
+  const openTasks = (filter) =>
+    roleId === 'leader' ? goTo('summary') : goTo('tasks', { search: `?filter=${filter}` });
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">

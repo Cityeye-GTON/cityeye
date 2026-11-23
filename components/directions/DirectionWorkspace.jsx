@@ -356,7 +356,11 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
   const overdue = useOverdueCount(direction.slug, canSeeAlerts(directionModule, roleId));
   const screens = directionModule.screens
     .filter((item) => canSeeScreen(item, roleId))
-    .sort((a, b) => Number(b.id === homeScreen) - Number(a.id === homeScreen));
+    .sort(
+      (a, b) =>
+        Number(b.id === homeScreen) - Number(a.id === homeScreen) ||
+        (a.order ?? 5) - (b.order ?? 5),
+    );
   const tabs = screens.map((item) => ({
     href: screenHref(direction, item),
     label: localized(item, 'shortLabel') ?? localized(item),
@@ -364,6 +368,7 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
     icon: SCREEN_ICONS[item.id] ?? MapIcon,
     active: item.id === screen?.id,
     badge: item.id === directionModule.alerts?.screen ? overdue : 0,
+    secondary: Boolean(item.secondary),
     onClick: (event) => navValue.onLinkClick(event, item.id),
   }));
   const hasTabs = tabs.length > 1;

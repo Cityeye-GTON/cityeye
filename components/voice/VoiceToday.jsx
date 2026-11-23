@@ -46,10 +46,12 @@ function readMyService(slug) {
  * A service picks itself once and sees its own problems in full, with the
  * actions on them; this is a view for convenience, not a limit on access.
  */
-export default function VoiceToday({ direction, overview, days, roleId, renderProblem }) {
+export default function VoiceToday({ direction, overview, days, roleId, renderProblems }) {
   const { lang, t, localized } = useI18n();
   const { goTo } = useDirectionNav();
   const isService = roleId === 'service';
+  // Where a number leads: the problem list, or the overview for the leadership.
+  const listScreen = roleId === 'leader' ? 'dashboard' : 'topics';
   const [myService, setMyService] = useState(() => readMyService(direction.slug));
   const serviceText = (key) => SERVICE_TEXT[lang]?.[key] ?? SERVICE_TEXT.ru[key];
   const ownService =
@@ -115,33 +117,34 @@ export default function VoiceToday({ direction, overview, days, roleId, renderPr
           label={t('today.overdueProblems')}
           value={overdue.length}
           urgent={overdue.length > 0}
-          onClick={() => goTo('topics')}
+          onClick={() => goTo(listScreen)}
         />
         <TodayTile
           icon={FolderOpen}
           label={t('today.openProblems')}
           value={open.length}
-          onClick={() => goTo('topics')}
+          onClick={() => goTo(listScreen)}
         />
         <TodayTile
           icon={MessagesSquare}
           label={t('today.appeals', { n: days })}
           value={overview.analytics.total}
-          onClick={() => goTo('appeals')}
+          onClick={() => goTo(listScreen)}
         />
       </div>
 
-      {ownService && renderProblem ? (
-        <section aria-label={serviceText('title')} className="flex flex-col gap-3">
+      {renderProblems ? (
+        <section className="flex flex-col gap-3">
           <h2 className="text-[16px] font-semibold text-city-text">
-            {serviceText('title')} <span className="text-city-muted">{open.length}</span>
+            {ownService ? serviceText('title') : t('today.firstProblems')}{' '}
+            <span className="text-city-muted">{open.length}</span>
           </h2>
           {open.length === 0 ? (
             <p className="rounded-xl border border-city-border bg-white p-4 text-[14px] text-city-muted">
-              {serviceText('empty')}
+              {ownService ? serviceText('empty') : t('today.noProblems')}
             </p>
           ) : (
-            open.map((problem) => <div key={problem.id}>{renderProblem(problem)}</div>)
+            renderProblems(ownService ? open : open.slice(0, TOP_PROBLEMS))
           )}
         </section>
       ) : (
@@ -159,7 +162,7 @@ export default function VoiceToday({ direction, overview, days, roleId, renderPr
                 }),
               ].join(' · ')}
               urgent={problem.overdue}
-              onClick={() => goTo('topics')}
+              onClick={() => goTo(listScreen)}
             />
           ))}
         </TodayList>
@@ -175,7 +178,7 @@ export default function VoiceToday({ direction, overview, days, roleId, renderPr
                 n: row.appeals,
                 needed: row.needed,
               })}`}
-              onClick={() => goTo('appeals')}
+              onClick={() => goTo(listScreen)}
             />
           ))}
         </TodayList>
@@ -188,7 +191,7 @@ export default function VoiceToday({ direction, overview, days, roleId, renderPr
               key={row.topic_id}
               title={topicName(row.topic_id)}
               detail={`${row.two_weeks_ago} → ${row.last_week} → ${row.this_week}`}
-              onClick={() => goTo('topics')}
+              onClick={() => goTo(listScreen)}
             />
           ))}
         </TodayList>
@@ -201,7 +204,7 @@ export default function VoiceToday({ direction, overview, days, roleId, renderPr
               key={topic.id}
               title={localized(topic, 'name')}
               detail={`${t('voice.appealsCount', { n: topic.current })} · ${describeGrowth(topic, lang)}`}
-              onClick={() => goTo('topics')}
+              onClick={() => goTo(listScreen)}
             />
           ))}
         </TodayList>

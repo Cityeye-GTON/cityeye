@@ -12,6 +12,35 @@ import { SITE_HOME } from '../../lib/site';
  */
 export function SideNav({ title, subtitle, items, account }) {
   const { t } = useI18n();
+  const renderItem = (item) => {
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        prefetch={false}
+        onClick={item.onClick}
+        aria-current={item.active ? 'page' : undefined}
+        className={`flex min-h-10 items-center gap-3 rounded-md border-l-[3px] px-3 text-[14px] ${
+          item.active
+            ? 'border-gov-600 bg-gov-50 font-semibold text-gov-700'
+            : 'border-transparent text-city-text hover:bg-city-surface2'
+        }`}
+      >
+        <Icon
+          size={18}
+          aria-hidden="true"
+          className={`shrink-0 ${item.active ? 'text-gov-600' : 'text-city-muted'}`}
+        />
+        <span className="min-w-0 flex-1 truncate">{item.fullLabel}</span>
+        {item.badge > 0 && (
+          <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+            {item.badge}
+          </span>
+        )}
+      </Link>
+    );
+  };
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-city-border bg-white lg:flex print:hidden">
       <div className="border-b border-city-border px-5 py-4">
@@ -26,35 +55,12 @@ export function SideNav({ title, subtitle, items, account }) {
         aria-label={t('direction.screens')}
         className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-2"
       >
-        {items.map((item) => {
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              prefetch={false}
-              onClick={item.onClick}
-              aria-current={item.active ? 'page' : undefined}
-              className={`flex min-h-10 items-center gap-3 rounded-md border-l-[3px] px-3 text-[14px] ${
-                item.active
-                  ? 'border-gov-600 bg-gov-50 font-semibold text-gov-700'
-                  : 'border-transparent text-city-text hover:bg-city-surface2'
-              }`}
-            >
-              <Icon
-                size={18}
-                aria-hidden="true"
-                className={`shrink-0 ${item.active ? 'text-gov-600' : 'text-city-muted'}`}
-              />
-              <span className="min-w-0 flex-1 truncate">{item.fullLabel}</span>
-              {item.badge > 0 && (
-                <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white">
-                  {item.badge}
-                </span>
-              )}
-            </Link>
-          );
-        })}
+        {items.filter((item) => !item.secondary).map(renderItem)}
+        {items.some((item) => item.secondary) && (
+          <div className="mt-auto border-t border-city-border pt-2">
+            {items.filter((item) => item.secondary).map(renderItem)}
+          </div>
+        )}
       </nav>
 
       <div className="border-t border-city-border p-3">

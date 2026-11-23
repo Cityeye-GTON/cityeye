@@ -34,7 +34,16 @@ const TEXT = {
  * The leadership's word on a problem: a note to the service and, if needed, a
  * new deadline. Closing the problem stays with the service and the akimat.
  */
-export function InstructionForm({ problem, roleId, onDone, send, active, hint, label }) {
+export function InstructionForm({
+  problem,
+  roleId,
+  onDone,
+  send,
+  active,
+  hint,
+  label,
+  bare = false,
+}) {
   const { lang } = useI18n();
   const text = (key) => TEXT[lang]?.[key] ?? TEXT.ru[key];
   const [note, setNote] = useState('');
@@ -64,7 +73,7 @@ export function InstructionForm({ problem, roleId, onDone, send, active, hint, l
   }
 
   return (
-    <form onSubmit={submit} className="mt-3 border-t border-city-border pt-3">
+    <form onSubmit={submit} className={bare ? '' : 'mt-3 border-t border-city-border pt-3'}>
       <label className="block text-[13px] font-medium text-city-text">
         {label ?? text('label')}
         <textarea

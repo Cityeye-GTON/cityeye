@@ -21,14 +21,12 @@ import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
 import { VoiceDirectories } from './VoiceDirectories';
 import VoiceToday from './VoiceToday';
-import { InstructionForm } from './InstructionForm';
-import { DismissForm } from './DismissForm';
+import { ErrorText, formatDate, formatDateTime, ProblemList, ProblemsScreen } from './ProblemViews';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
 import { announceDirectionDataChanged } from '../directions/useOverdueCount';
 import { describeGrowth } from '../../lib/voice/analytics';
-import { rateServices } from '../../lib/waste/ratings';
 import { rowsToAppeals } from '../../lib/voice/importRows';
 import { parseCsv } from '../../lib/waste/importRows';
 
@@ -44,239 +42,8 @@ const VoiceDashboard = dynamic(() => import('./VoiceDashboard'), {
 });
 
 const STAFF_ROLES = ['operator', 'service', 'akimat'];
-const RESOLVING_ROLES = ['service', 'akimat'];
-// Who may read appeal texts: staff and the leadership.
-const READING_ROLES = [...STAFF_ROLES, 'leader'];
 const PERIOD_OPTIONS = [7, 30, 90];
 const DEFAULT_DAYS = 30;
-
-function formatDate(value) {
-  return new Date(value).toLocaleDateString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-}
-
-function formatDateTime(value) {
-  return new Date(value).toLocaleString('ru-RU', {
-    day: '2-digit',
-    month: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
-
-function ErrorText({ children }) {
-  if (!children) return null;
-  return (
-    <p role="alert" className="mt-2 text-[13px] text-rose-700">
-      {children}
-    </p>
-  );
-}
-
-function ProblemStatus({ problem }) {
-  const { t } = useI18n();
-  if (problem.status === 'resolved') {
-    return (
-      <span className="flex items-center gap-1 text-[13px] font-medium text-emerald-700">
-        <CheckCircle2 size={14} aria-hidden="true" />
-        {t('voice.closedOn', { date: formatDate(problem.resolved_at) })}
-      </span>
-    );
-  }
-  const { overdue } = problem;
-  return (
-    <span
-      className={`flex items-center gap-1 text-[13px] font-medium ${overdue ? 'text-rose-700' : 'text-city-text'}`}
-    >
-      {overdue && <AlertTriangle size={14} aria-hidden="true" />}
-      {t(overdue ? 'voice.overdueOn' : 'voice.dueOn', { date: formatDate(problem.due_at) })}
-      {problem.in_progress_at && (
-        <span className="ml-1 rounded-full bg-gov-50 px-2 py-0.5 text-[12px] font-medium text-gov-700">
-          {t('problem.inProgress')}
-        </span>
-      )}
-    </span>
-  );
-}
-
-function ResolveForm({ problem, roleId, onDone }) {
-  const { t, errorText } = useI18n();
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-
-  async function resolve() {
-    setBusy(true);
-    setError(null);
-    try {
-      await resolveVoiceProblem(problem.id, note, roleId);
-      await onDone();
-    } catch (resolveError) {
-      setError(errorText(resolveError, 'resolve.failed'));
-      setBusy(false);
-    }
-  }
-
-  async function addUpdate() {
-    setBusy(true);
-    setError(null);
-    try {
-      await addVoiceProblemUpdate(problem.id, note, roleId);
-      setNote('');
-      await onDone();
-    } catch (updateError) {
-      setError(errorText(updateError, 'problem.updateFailed'));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="mt-3">
-      <label className="block text-[13px] text-city-muted">
-        {t('resolve.note')}
-        <textarea
-          rows={2}
-          value={note}
-          onChange={(event) => setNote(event.target.value)}
-          className="mt-1 w-full rounded-lg border border-city-border p-2 text-[13px] text-city-text"
-        />
-      </label>
-      <div className="mt-1 flex flex-wrap gap-2">
-        <button
-          type="button"
-          disabled={busy || (Boolean(problem.in_progress_at) && !note.trim())}
-          onClick={addUpdate}
-          className="min-h-12 rounded-lg border border-city-border bg-white px-4 py-2 text-[14px] font-semibold text-city-text disabled:opacity-50"
-        >
-          {problem.in_progress_at ? t('problem.addComment') : t('problem.take')}
-        </button>
-        <button
-          type="button"
-          disabled={busy || !note.trim()}
-          onClick={resolve}
-          className="min-h-12 rounded-lg bg-gov-600 px-4 py-2 text-[14px] font-semibold text-white hover:bg-gov-700 disabled:opacity-50"
-        >
-          {t('resolve.close')}
-        </button>
-      </div>
-      <ErrorText>{error}</ErrorText>
-    </div>
-  );
-}
-
-function ProblemUpdates({ problem }) {
-  const { t } = useI18n();
-  if (!problem.updates?.length) return null;
-  return (
-    <ul className="mt-2 border-l-2 border-city-border pl-3">
-      {problem.updates.map((update) => (
-        <li key={update.id} className="py-1 text-[13px]">
-          <span className="block text-[12px] text-city-muted">
-            {formatDateTime(update.created_at)}
-            {update.started ? ` · ${t('problem.taken')}` : ''}
-          </span>
-          {update.note && <span className="block text-city-text">{update.note}</span>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ProblemAppeals({ problem, roleId }) {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const [state, setState] = useState({ items: null, failed: false });
-
-  async function toggle() {
-    const next = !open;
-    setOpen(next);
-    if (!next) return;
-    try {
-      setState({ items: await getProblemAppeals(problem.id, roleId), failed: false });
-    } catch {
-      setState({ items: null, failed: true });
-    }
-  }
-
-  return (
-    <div className="mt-2">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={toggle}
-        className="inline-flex min-h-11 items-center text-[13px] font-medium text-gov-700 underline underline-offset-2"
-      >
-        {t('problem.showAppeals', { n: problem.appeal_count })}
-      </button>
-      {open && state.failed && <ErrorText>{t('problem.appealsFailed')}</ErrorText>}
-      {open && !state.items && !state.failed && (
-        <div className="mt-1 h-16 animate-pulse rounded-lg bg-city-surface2" aria-busy="true" />
-      )}
-      {open && state.items && (
-        <ul className="mt-1 divide-y divide-city-border">
-          {state.items.map((appeal) => (
-            <li key={appeal.id} className="py-2 text-[13px]">
-              <span className="block text-[12px] text-city-muted">
-                {formatDateTime(appeal.created_at)} · {t(`source.${appeal.source}`)}
-              </span>
-              {appeal.address && <span className="block text-city-text">{appeal.address}</span>}
-              {appeal.body && <span className="block text-city-muted">{appeal.body}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function ProblemCard({ problem, roleId, onDone }) {
-  const { t } = useI18n();
-  return (
-    <article className="rounded-xl border border-city-border bg-white p-4">
-      <h3 className="flex flex-wrap items-center gap-2 text-[15px] font-semibold text-city-text">
-        {problem.topicName}
-        {problem.is_demo && (
-          <span className="rounded-full border border-dashed border-city-border-hover px-2 py-0.5 text-[11px] font-medium text-city-muted">
-            {t('voice.demoBadge')}
-          </span>
-        )}
-      </h3>
-      <div className="mt-0.5 text-[13px] text-city-muted">
-        {problem.districtName ?? t('voice.noDistrict')} ·{' '}
-        {t('voice.appealsCount', { n: problem.appeal_count })}
-      </div>
-      <div className="mt-1 text-[13px] text-city-text">
-        {t('voice.responsible', { name: problem.serviceName })}
-      </div>
-      <div className="mt-1">
-        <ProblemStatus problem={problem} />
-      </div>
-      {problem.resolution_note && (
-        <p className="mt-2 rounded-lg bg-city-surface2 px-3 py-2 text-[13px] text-city-text">
-          {problem.resolution_note}
-        </p>
-      )}
-      {problem.ratings && (
-        <p
-          className={`mt-2 text-[13px] ${problem.ratings.unsolved > 0 ? 'font-semibold text-rose-700' : 'text-city-muted'}`}
-        >
-          {t('problem.ratings', { yes: problem.ratings.solved, no: problem.ratings.unsolved })}
-        </p>
-      )}
-      <ProblemUpdates problem={problem} />
-      {READING_ROLES.includes(roleId) && <ProblemAppeals problem={problem} roleId={roleId} />}
-      <InstructionForm problem={problem} roleId={roleId} onDone={onDone} />
-      {problem.status === 'open' && RESOLVING_ROLES.includes(roleId) && (
-        <ResolveForm problem={problem} roleId={roleId} onDone={onDone} />
-      )}
-      <DismissForm problem={problem} roleId={roleId} onDone={onDone} />
-    </article>
-  );
-}
 
 function MapScreen({ direction, overview, roleId, refresh }) {
   const [selectedId, setSelectedId] = useState(null);
@@ -330,19 +97,16 @@ function MapScreen({ direction, overview, roleId, refresh }) {
             {t('voice.showAll')}
           </button>
         )}
-        <div className="mt-1 flex flex-col gap-3">
-          {shown.length === 0 ? (
-            <p className="text-[14px] text-city-muted">
-              {t('voice.noProblems', {
-                min: overview.settings.systemic_min_reports,
-                days: overview.settings.systemic_window_days,
-              })}
-            </p>
-          ) : (
-            shown.map((problem) => (
-              <ProblemCard key={problem.id} problem={problem} roleId={roleId} onDone={refresh} />
-            ))
-          )}
+        <div className="mt-1">
+          <ProblemList
+            problems={shown}
+            roleId={roleId}
+            onDone={refresh}
+            empty={t('voice.noProblems', {
+              min: overview.settings.systemic_min_reports,
+              days: overview.settings.systemic_window_days,
+            })}
+          />
         </div>
       </MapPanel>
     </div>
@@ -714,82 +478,6 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
   );
 }
 
-function CountBars({ rows, valueKey }) {
-  const { localized } = useI18n();
-  const max = Math.max(1, ...rows.map((row) => row[valueKey]));
-  return (
-    <ul className="mt-3 flex flex-col gap-1.5">
-      {rows.map((row) => (
-        <li
-          key={row.id}
-          className="grid grid-cols-[minmax(0,160px)_1fr_32px] items-center gap-2 text-[13px]"
-        >
-          <span className="truncate text-city-muted" title={localized(row, 'name')}>
-            {localized(row, 'name')}
-          </span>
-          <span className="h-3 overflow-hidden rounded-sm bg-city-surface2">
-            {row[valueKey] > 0 && (
-              <span
-                className="block h-full rounded-r bg-gov-600"
-                style={{ width: `${(row[valueKey] / max) * 100}%` }}
-              />
-            )}
-          </span>
-          <span className="text-right font-medium text-city-text">{row[valueKey]}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function ServiceRating({ overview }) {
-  const { t, localized } = useI18n();
-  const rows = rateServices(overview.problems, overview.services);
-  if (rows.length === 0) return null;
-  return (
-    <section className="rounded-xl border border-city-border bg-white p-4">
-      <h2 className="text-[14px] font-semibold text-city-text">{t('rating.services')}</h2>
-      <p className="mt-0.5 text-[12px] text-city-muted">{t('rating.servicesNote')}</p>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full text-left text-[13px]">
-          <thead className="text-city-muted">
-            <tr>
-              <th scope="col" className="py-1.5 pr-3 font-medium">
-                {t('rating.service')}
-              </th>
-              <th scope="col" className="px-2 py-1.5 text-right font-medium">
-                {t('rating.onTime')}
-              </th>
-              <th scope="col" className="px-2 py-1.5 text-right font-medium">
-                {t('rating.open')}
-              </th>
-              <th scope="col" className="py-1.5 pl-2 text-right font-medium">
-                {t('rating.overdue')}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-t border-city-border text-city-text">
-                <td className="py-1.5 pr-3">{localized(row.service, 'name')}</td>
-                <td className="px-2 py-1.5 text-right">
-                  {row.onTimePercent === null ? '—' : `${row.onTimePercent}%`} ({row.resolved})
-                </td>
-                <td className="px-2 py-1.5 text-right">{row.open}</td>
-                <td
-                  className={`py-1.5 pl-2 text-right ${row.overdue > 0 ? 'font-semibold text-rose-700' : ''}`}
-                >
-                  {row.overdue}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
 function VoiceExcelButton({ overview, days }) {
   const { lang, t, localized } = useI18n();
   const [busy, setBusy] = useState(false);
@@ -867,118 +555,6 @@ function VoiceExcelButton({ overview, days }) {
     >
       {busy ? t('summary.preparing') : 'Excel'}
     </button>
-  );
-}
-
-function TopicsScreen({ overview, days, setDays, roleId, refresh }) {
-  const { analytics, problems } = overview;
-  const { lang, t, localized } = useI18n();
-  const open = problems.filter((problem) => problem.status === 'open');
-  const closed = problems.filter((problem) => problem.status !== 'open');
-
-  return (
-    <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
-          {t('voice.topicsTitle')}
-        </h1>
-        <VoiceExcelButton overview={overview} days={days} />
-        <div role="group" aria-label={t('voice.period')} className="flex gap-1">
-          {PERIOD_OPTIONS.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={days === option}
-              onClick={() => setDays(option)}
-              className={`min-h-11 rounded-lg px-3 py-1.5 text-[14px] ${
-                days === option
-                  ? 'border border-gov-600 bg-gov-600 font-semibold text-white'
-                  : 'border border-city-border-hover bg-white text-city-text hover:border-gov-600'
-              }`}
-            >
-              {t('voice.days', { n: option })}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl border border-city-border bg-white p-4">
-          <div className="text-[13px] text-city-muted">{t('voice.total')}</div>
-          <div className="mt-1 text-[28px] font-bold text-city-text">{analytics.total}</div>
-        </div>
-        <div className="rounded-xl border border-city-border bg-white p-4">
-          <div className="text-[13px] text-city-muted">{t('voice.openProblems')}</div>
-          <div className="mt-1 text-[28px] font-bold text-city-text">{open.length}</div>
-        </div>
-      </div>
-
-      <section className="rounded-xl border border-city-border bg-white p-4">
-        <h2 className="text-[14px] font-semibold text-city-text">{t('voice.topics')}</h2>
-        <p className="mt-0.5 text-[12px] text-city-muted">{t('voice.growthNote', { n: days })}</p>
-        <div className="mt-2 overflow-x-auto">
-          <table className="w-full text-left text-[13px]">
-            <thead className="text-city-muted">
-              <tr>
-                <th scope="col" className="py-1.5 pr-3 font-medium">
-                  {t('voice.colTopic')}
-                </th>
-                <th scope="col" className="px-2 py-1.5 text-right font-medium">
-                  {t('voice.colNow')}
-                </th>
-                <th scope="col" className="px-3 py-1.5 text-right font-medium">
-                  {t('voice.colBefore')}
-                </th>
-                <th scope="col" className="py-1.5 pl-3 text-right font-medium">
-                  {t('voice.colGrowth')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {analytics.topics.map((topic) => (
-                <tr key={topic.id} className="border-t border-city-border text-city-text">
-                  <td className="py-1.5 pr-3">{localized(topic, 'name')}</td>
-                  <td className="px-3 py-1.5 text-right">{topic.current}</td>
-                  <td className="px-3 py-1.5 text-right text-city-muted">{topic.previous}</td>
-                  <td className="py-1.5 pl-3 text-right">{describeGrowth(topic, lang)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="rounded-xl border border-city-border bg-white p-4">
-        <h2 className="text-[14px] font-semibold text-city-text">{t('voice.districts')}</h2>
-        <CountBars rows={analytics.districts} valueKey="count" />
-        {analytics.unknownDistrict > 0 && (
-          <p className="mt-2 text-[12px] text-city-muted">
-            {t('voice.noDistrictCount', { n: analytics.unknownDistrict })}
-          </p>
-        )}
-      </section>
-
-      <ServiceRating overview={overview} />
-
-      <section>
-        <h2 className="text-[14px] font-semibold text-city-text">{t('voice.problems')}</h2>
-        <p className="mt-0.5 text-[12px] text-city-muted">
-          {t('voice.rule', {
-            min: overview.settings.systemic_min_reports,
-            radius: overview.settings.systemic_radius_m,
-            days: overview.settings.systemic_window_days,
-          })}
-        </p>
-        <div className="mt-3 flex flex-col gap-3">
-          {open.length + closed.length === 0 && (
-            <p className="text-[14px] text-city-muted">{t('common.noneYet')}</p>
-          )}
-          {[...open, ...closed].map((problem) => (
-            <ProblemCard key={problem.id} problem={problem} roleId={roleId} onDone={refresh} />
-          ))}
-        </div>
-      </section>
-    </div>
   );
 }
 
@@ -1098,8 +674,8 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
           overview={overview}
           days={days}
           roleId={roleId}
-          renderProblem={(problem) => (
-            <ProblemCard problem={problem} roleId={roleId} onDone={refresh} />
+          renderProblems={(items) => (
+            <ProblemList problems={items} roleId={roleId} onDone={refresh} empty="" />
           )}
         />
       </KeepAlive>
@@ -1120,7 +696,7 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
         <AppealsScreen {...props} />
       </KeepAlive>
       <KeepAlive active={screenId === 'topics'}>
-        <TopicsScreen {...props} days={days} setDays={setDays} />
+        <ProblemsScreen {...props} actions={<VoiceExcelButton overview={overview} days={days} />} />
       </KeepAlive>
       <KeepAlive active={screenId === 'log'}>
         <LogScreen {...props} />
