@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+/** Tests for the 30-day public stats. Run: node scripts/testPublicStats.mjs */
+import { computeStats, filterByPlace } from '../lib/server/publicStats.js';
+
+let failed = 0;
+function assert(cond, label) {
+  console.log(`  ${cond ? '✓' : '✗'} ${label}`);
+  if (!cond) failed += 1;
+}
+
+const DAY = 86_400_000;
+const now = Date.parse('2026-11-24T12:00:00Z');
+const ago = (days) => new Date(now - days * DAY).toISOString();
+const ahead = (days) => new Date(now + days * DAY).toISOString();
+
+function item(id, over = {}) {
+  return {
+    id,
+    status: 'new',
+    type: 'Дороги',
+    district: 'Абай',
+    created_at: ago(1),
+    closed_at: null,
+    due_at: ahead(5),
+    completion_image_url: null,
+    ...over,
+  };
+}
+const resolved = (id, createdAgo, closedAgo, over = {}) =>
+  item(id, { status: 'resolved', created_at: ago(createdAgo), closed_at: ago(closedAgo), ...over });
+
+console.log('stats on fake data');
+const items = [
+  resolved('r1', 12, 10, { completion_image_url: 'a' }), // 2 days
+  resolved('r2', 14, 10, { completion_image_url: 'b' }), // 4 days
+  resolved('r3', 16, 10, { completion_image_url: 'c' }), // 6 days
+  resolved('old', 50, 40), // closed 40 days ago: previous window
+  item('d1', { status: 'dismissed', created_at: ago(5), closed_at: ago(2) }),
+  item('o1', { status: 'in_progress', due_at: ago(1) }),
+  item('o2', { due_at: ahead(3) }),
+];
+const s = computeStats(items, { now });
+assert(s.period_days === 30, 'period_days 30');
+assert(s.resolved === 3, `resolved 3 (${s.resolved})`);
+assert(s.avg_days === 4, `avg_days 4.0 (${s.avg_days})`);
+assert(s.in_work === 2, `in_work 2, dismissed not counted (${s.in_work})`);
+assert(s.overdue === 1, `overdue 1 (${s.overdue})`);
+assert(s.prev.resolved === 1, `prev.resolved 1 (${s.prev.resolved})`);
+assert(s.prev.avg_days === 10, `prev.avg_days 10 (${s.prev.avg_days})`);
+
+console.log('previous period open items');
+const p = computeStats(
+  [
+    item('a', { created_at: ago(45), due_at: ago(35) }), // open then and now, overdue then
+    item('b', { created_at: ago(45), due_at: ahead(1) }), // open then, not overdue
+    resolved('c', 45, 10, { due_at: ago(35) }), // open at start, closed inside the period
+    resolved('e', 45, 40), // closed before the start: not open
+    item('f', { created_at: ago(5) }), // created inside the period: not open at start
+  ],
+  { now },
+);
+assert(p.prev.in_work === 3, `prev.in_work 3 (${p.prev.in_work})`);
+assert(p.prev.overdue === 2, `prev.overdue 2 (${p.prev.overdue})`);
+
+console.log('empty list and odd data');
+const e = computeStats([], { now });
+assert(
+  e.resolved === 0 && e.in_work === 0 && e.overdue === 0 && e.avg_days === 0,
+  'all zeros, avg_days 0',
+);
+assert(e.prev.avg_days === 0 && e.recent_resolved.length === 0, 'prev zero, no recent');
+const odd = computeStats([item('x', { status: 'resolved', closed_at: null })], { now });
+assert(
+  Number.isFinite(odd.avg_days) && odd.resolved === 0,
+  'resolved without close time is skipped',
+);
+
+console.log('recent_resolved');
+const many = Array.from({ length: 6 }, (_, i) =>
+  resolved(`m${i}`, 20, 10 - i, { completion_image_url: `p${i}` }),
+);
+many.push(resolved('nophoto', 20, 0.5));
+const m = computeStats(many, { now });
+assert(m.recent_resolved.length === 4, 'at most 4');
+assert(
+  m.recent_resolved.every((r) => r.photo_after),
+  'only with photo',
+);
+assert(m.recent_resolved[0].id === 'm5', 'newest first');
+assert(
+  m.recent_resolved[0].days === 15 && m.recent_resolved[0].topic === 'Дороги',
+  'days and topic',
+);
+
+console.log('privacy');
+const banned = /^(body|address|description|user_name|chat_id)$/;
+const keys = (o) =>
+  Object.entries(o).flatMap(([k, v]) => [
+    k,
+    ...(Array.isArray(v) ? v.flatMap((x) => keys(x)) : v && typeof v === 'object' ? keys(v) : []),
+  ]);
+const leaky = computeStats(
+  many.map((x) => ({
+    ...x,
+    body: 'b',
+    address: 'a',
+    description: 'd',
+    user_name: 'u',
+    chat_id: 1,
+  })),
+  { now },
+);
+assert(!keys(leaky).some((k) => banned.test(k)), 'no personal keys in the answer');
+
+console.log('place filter');
+const place = (over) => ({ id: 'p', kind: 'district', lat: 50, lng: 70, zoom: 12, ...over });
+const at = (id, lat, lng, over = {}) => item(id, { lat, lng, ...over });
+const pts = [
+  at('near', 50.01, 70.01, { district_id: 'p', district: 'Абай' }),
+  at('far', 51.5, 71.5, { district_id: 'other' }),
+  at('nodistrict', 50.02, 70.0),
+];
+const ids = (list) =>
+  list
+    .map((x) => x.id)
+    .sort()
+    .join(',');
+assert(
+  ids(filterByPlace(pts, place({}))) === 'near,nodistrict',
+  'district place: by district, falls back to distance when none',
+);
+assert(
+  ids(filterByPlace(pts, place({ kind: 'city' }))) === 'near,nodistrict',
+  'city: by distance 15 km at zoom 12',
+);
+assert(
+  ids(filterByPlace(pts, place({ kind: 'city', zoom: 13 }))) === 'near,nodistrict',
+  'zoom 13: 8 km',
+);
+assert(
+  ids(filterByPlace(pts, place({ kind: 'village', zoom: 15, lat: 50.0, lng: 70.0 }))) ===
+    'near,nodistrict',
+  'zoom 15: 3 km',
+);
+assert(
+  ids(filterByPlace(pts, place({ kind: 'village', zoom: 15, lat: 50.3 }))) === '',
+  'zoom 15: too far is out',
+);
+assert(ids(filterByPlace(pts, null)) === 'far,near,nodistrict', 'unknown place: whole territory');
+
+if (failed > 0) {
+  console.log(`\n${failed} failed`);
+  process.exit(1);
+}
+console.log('\nall passed');
