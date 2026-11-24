@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Tests for the 30-day public stats. Run: node scripts/testPublicStats.mjs */
 import { computeStats, filterByPlace } from '../lib/server/publicStats.js';
+import { changeText, formatDays } from '../lib/client/statsFormat.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -163,6 +164,15 @@ assert(
   'zoom 15: too far is out',
 );
 assert(ids(filterByPlace(pts, null)) === 'far,near,nodistrict', 'unknown place: whole territory');
+
+console.log('formatting');
+assert(formatDays(4) === '4,0 дн.', '4 → «4,0 дн.»');
+assert(formatDays(2.35) === '2,4 дн.' || formatDays(2.35) === '2,3 дн.', 'one decimal');
+assert(formatDays(null) === '0,0 дн.', 'nothing → 0,0');
+assert(changeText(12, 0) === null, 'previous 0 → no comparison');
+assert(changeText(11, 10) === '↑ 10%', 'up');
+assert(changeText(88, 100) === '↓ 12%', 'down');
+assert(changeText(5, 5) === 'без изменений', 'same');
 
 if (failed > 0) {
   console.log(`\n${failed} failed`);

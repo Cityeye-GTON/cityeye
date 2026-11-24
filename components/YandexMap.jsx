@@ -262,6 +262,8 @@ function YandexMapClassic({
   hotspots = [],
   heatmapMode = 'pins',
   interactive = false,
+  // A small picture of the map (the residents' home): no zoom buttons.
+  preview = false,
   onLocationSelect,
   selectedReportId = null,
   onReportSelect,
@@ -300,13 +302,13 @@ function YandexMapClassic({
 
         const map = new ymaps.Map(
           containerRef.current,
-          { ...initialViewRef.current, controls: mapControls() },
+          { ...initialViewRef.current, controls: preview ? [] : mapControls() },
           { suppressMapOpenBlock: true, yandexMapAutoSwitch: false, autoFitToViewport: 'always' },
         );
 
         mapRef.current = map;
         // On the residents' map the list sits on the left: zoom moves to the right.
-        if (markerStyle === 'dot') {
+        if (markerStyle === 'dot' && !preview) {
           map.controls.get('zoomControl')?.options.set('position', { right: 16, bottom: 200 });
         }
         setMapState('ready');
@@ -385,7 +387,7 @@ function YandexMapClassic({
       hotspotObjectsRef.current = [];
       userPlacemarkRef.current = null;
     };
-  }, [interactive, markerStyle, onLocationSelect]);
+  }, [interactive, markerStyle, onLocationSelect, preview]);
 
   useEffect(() => {
     if (!mapRef.current || typeof window === 'undefined' || mapState !== 'ready') return;
@@ -593,6 +595,8 @@ function TwoGisMap({
   hotspots = [],
   heatmapMode = 'pins',
   interactive = false,
+  // A small picture of the map (the residents' home): no zoom buttons.
+  preview = false,
   onLocationSelect,
   selectedReportId = null,
   onReportSelect,
@@ -616,7 +620,7 @@ function TwoGisMap({
     let userPin = null;
     let stopClicks = null;
 
-    createMap(containerRef.current, initialViewRef.current)
+    createMap(containerRef.current, { ...initialViewRef.current, controls: !preview })
       .then((map) => {
         if (cancelled) {
           map.destroy();
@@ -657,7 +661,7 @@ function TwoGisMap({
       mapRef.current?.destroy();
       mapRef.current = null;
     };
-  }, [interactive]);
+  }, [interactive, preview]);
 
   const showPins = heatmapMode !== 'heatmap' || heatmapPoints.length === 0;
   const showHeat = heatmapMode !== 'pins';

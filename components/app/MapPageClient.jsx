@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ArrowRight,
@@ -25,6 +25,7 @@ import {
 } from '../../lib/client/reportCollaboration';
 import { getAIDossier } from '../../lib/client/aiTriage';
 import { AppNavbar } from './AppNavbar';
+import { StatsStrip, usePublicStats } from './StatsStrip';
 import { useCityEye } from './CityEyeProvider';
 import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 import { IS_PUBLIC_SITE } from '../../lib/site';
@@ -45,6 +46,42 @@ const LIST_ORDER = ['overdue', 'soon', 'new', 'work', 'resolved', 'site'];
 
 // The layers a resident chose, kept in this browser per kind of territory.
 const LAYERS_EVENT = 'cityeye-layers';
+
+/** This browser's stored layers; a blocked storage reads as nothing stored. */
+function readLayersSnapshot(kind) {
+  try {
+    return window.localStorage.getItem(`cityeye_layers_${kind}`);
+  } catch {
+    return null;
+  }
+}
+
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The height of the header stack over the map (the bar and, on the residents'
+ * site, the numbers), so the list and the card start below it.
+ */
+function useStackBottom() {
+  const ref = useRef(null);
+  const [bottom, setBottom] = useState(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof ResizeObserver === 'undefined') return undefined;
+    const update = () => setBottom(Math.round(node.getBoundingClientRect().bottom));
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    update();
+    return () => observer.disconnect();
+  }, []);
+  return [ref, bottom];
+}
 
 function subscribeLayers(callback) {
   window.addEventListener(LAYERS_EVENT, callback);
@@ -202,6 +239,10 @@ export default function MapPageClient() {
   const { territory, slug } = useTerritory();
   const { place } = useCurrentPlace();
   const { analyticsOverview } = useAnalyticsOverview();
+  const publicStats = usePublicStats();
+  const [stackRef, stackBottom] = useStackBottom();
+  // Below the header stack; until measured, where the bar alone ends.
+  const belowStack = (fallback) => ({ top: stackBottom ? stackBottom + 12 : fallback });
   const [activeFilter, setActiveFilter] = useState('all');
   const [listOpen, setListOpen] = useState(true);
   const [layersOpen, setLayersOpen] = useState(false);
@@ -216,7 +257,7 @@ export default function MapPageClient() {
   const kind = kindOf(territory ?? { slug, module: page?.module });
   const storedLayers = useSyncExternalStore(
     subscribeLayers,
-    () => window.localStorage.getItem(`cityeye_layers_${kind}`),
+    () => readLayersSnapshot(kind),
     () => null,
   );
   const layers = useMemo(
@@ -254,7 +295,7 @@ export default function MapPageClient() {
     const next = new Set(layers);
     if (next.has(id)) next.delete(id);
     else next.add(id);
-    storeLayers(kind, next, window.localStorage);
+    storeLayers(kind, next, browserStorage());
     window.dispatchEvent(new Event(LAYERS_EVENT));
     // A shared link keeps up with the choice.
     if (layersParam !== null) {
@@ -341,12 +382,30 @@ export default function MapPageClient() {
         />
       </main>
 
-      <AppNavbar floating />
+      <div
+        ref={stackRef}
+        className="pointer-events-none absolute inset-x-2 top-2 z-30 flex flex-col items-start gap-2 sm:inset-x-4 sm:top-4"
+      >
+        <div className="pointer-events-auto w-full">
+          <AppNavbar floating />
+        </div>
+        {IS_PUBLIC_SITE && (
+          <div className="pointer-events-auto max-w-full shadow-[0_8px_28px_rgba(15,23,42,0.1)] rounded-[16px]">
+            <StatsStrip
+              compact
+              stats={publicStats.stats}
+              loading={publicStats.loading}
+              error={publicStats.error}
+            />
+          </div>
+        )}
+      </div>
 
       {/* The residents' list next to the map: what is found, the most urgent first. */}
       {IS_PUBLIC_SITE && (
         <aside
-          className={`absolute left-4 top-[96px] z-20 hidden w-[340px] flex-col ${listOpen && filteredReports.length > 0 ? 'bottom-[176px]' : ''} overflow-hidden rounded-[16px] border border-city-border bg-white shadow-[0_8px_28px_rgba(15,23,42,0.12)] lg:flex`}
+          style={belowStack(96)}
+          className={`absolute left-4 z-20 hidden w-[340px] flex-col ${listOpen && filteredReports.length > 0 ? 'bottom-[176px]' : ''} overflow-hidden rounded-[16px] border border-city-border bg-white shadow-[0_8px_28px_rgba(15,23,42,0.12)] lg:flex`}
         >
           <div className="flex items-center justify-between gap-2 border-b border-city-border px-4 py-3">
             <div className="text-[15px] font-semibold text-city-text">
@@ -576,8 +635,11 @@ export default function MapPageClient() {
 
       {selectedReport ? (
         <>
-          <div className="absolute right-5 top-[92px] z-20 hidden w-[390px] lg:block">
-            <div className="rounded-lg border border-city-border bg-white max-h-[calc(100vh-112px)] overflow-y-auto  p-5 shadow-matte-xl">
+          <div style={belowStack(92)} className="absolute right-5 z-20 hidden w-[390px] lg:block">
+            <div
+              style={{ maxHeight: `calc(100vh - ${(stackBottom ?? 92) + 32}px)` }}
+              className="overflow-y-auto rounded-lg border border-city-border bg-white p-5 shadow-matte-xl"
+            >
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-[11px] font-bold text-city-subtle">
@@ -670,7 +732,7 @@ export default function MapPageClient() {
             </div>
           </div>
 
-          <div className="absolute inset-x-4 top-[88px] z-20 lg:hidden">
+          <div style={belowStack(88)} className="absolute inset-x-4 z-20 lg:hidden">
             <div className="rounded-lg border border-city-border bg-white  p-4 shadow-matte-xl">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
