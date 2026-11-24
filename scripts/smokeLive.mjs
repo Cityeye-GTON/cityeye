@@ -148,6 +148,18 @@ await checkPage('Сайт для жителей', PUBLIC);
   }
   const noStats = await get(`${PUBLIC}/api/public/stats?territory=nope`);
   check(noStats.res.status === 404, 'stats: unknown territory is 404', String(noStats.res.status));
+  const noPlace = await get(`${PUBLIC}/api/public/stats?territory=voice-abai&place=${NOBODY}`);
+  check(
+    noPlace.res.status === 404 && noPlace.json?.error === 'Место не найдено',
+    'stats: unknown place is 404',
+    String(noPlace.res.status),
+  );
+  const fresh = await get(`${PUBLIC}/api/public/stats?territory=voice-abai`);
+  check(
+    fresh.res.headers.get('cache-control') === 'no-store',
+    'stats: not kept by browsers (no-store)',
+    String(fresh.res.headers.get('cache-control')),
+  );
   const staffScreen = await get(`${PUBLIC}/d/voice-abai/topics`, { redirect: 'follow' });
   check(
     !staffScreen.res.url.includes('/topics'),

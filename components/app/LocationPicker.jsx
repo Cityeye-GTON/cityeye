@@ -2,15 +2,18 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, MapPin } from 'lucide-react';
-import { choosePlace, useCurrentPlace } from '../../lib/client/territory';
+import { WHOLE_TERRITORY, choosePlace, useCurrentPlace } from '../../lib/client/territory';
+
+const OPTION_CLASS =
+  'flex min-h-10 w-full items-center gap-2 rounded-[10px] px-3 text-left text-[14px]';
 
 /**
  * Where the resident looks: one button showing the territory and the place
  * («область Абай · Семей»); it opens a list of territories, each with its
- * towns and district seats.
+ * towns and district seats, and «Вся область» where there is more than one.
  */
 export function LocationPicker() {
-  const { territory, place, territories } = useCurrentPlace();
+  const { territory, place, territories, whole } = useCurrentPlace();
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
 
@@ -67,33 +70,48 @@ export function LocationPicker() {
               <div className="px-3 pb-1 pt-1.5 text-[12px] font-semibold uppercase tracking-wide text-city-subtle">
                 {item.region}
               </div>
-              {item.places.map((option) => {
-                const selected = item.slug === territory?.slug && option.id === place?.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    onClick={() => {
-                      choosePlace(item.slug, option.id);
-                      setOpen(false);
-                    }}
-                    className={`flex min-h-10 w-full items-center gap-2 rounded-[10px] px-3 text-left text-[14px] ${
-                      selected
-                        ? 'bg-gov-50 font-semibold text-gov-700'
-                        : 'text-city-text hover:bg-city-surface2'
-                    }`}
-                  >
-                    <span className="min-w-0 flex-1 truncate">{option.name}</span>
-                    {selected && <Check size={16} aria-hidden="true" className="shrink-0" />}
-                  </button>
-                );
-              })}
+              {item.places.length > 1 && (
+                <PlaceOption
+                  name="Вся область"
+                  selected={item.slug === territory?.slug && whole}
+                  onChoose={() => {
+                    choosePlace(item.slug, WHOLE_TERRITORY);
+                    setOpen(false);
+                  }}
+                />
+              )}
+              {item.places.map((option) => (
+                <PlaceOption
+                  key={option.id}
+                  name={option.name}
+                  selected={item.slug === territory?.slug && option.id === place?.id}
+                  onChoose={() => {
+                    choosePlace(item.slug, option.id);
+                    setOpen(false);
+                  }}
+                />
+              ))}
             </div>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+function PlaceOption({ name, selected, onChoose }) {
+  return (
+    <button
+      type="button"
+      role="option"
+      aria-selected={selected}
+      onClick={onChoose}
+      className={`${OPTION_CLASS} ${
+        selected ? 'bg-gov-50 font-semibold text-gov-700' : 'text-city-text hover:bg-city-surface2'
+      }`}
+    >
+      <span className="min-w-0 flex-1 truncate">{name}</span>
+      {selected && <Check size={16} aria-hidden="true" className="shrink-0" />}
+    </button>
   );
 }

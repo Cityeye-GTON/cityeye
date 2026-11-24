@@ -163,7 +163,8 @@ function MiniMap({ territory, slug, place }) {
 
   return (
     <>
-      <div className="relative mt-3 h-[260px] overflow-hidden rounded-[16px] border border-city-border bg-[#dfe6df] sm:h-[340px]">
+      {/* isolate: the map's own z-indexes stay inside, under the place list. */}
+      <div className="relative isolate mt-3 h-[260px] overflow-hidden rounded-[16px] border border-city-border bg-[#dfe6df] sm:h-[340px]">
         {territory && (
           <YandexMap
             key={`${territory.slug}:${place?.id ?? ''}`}

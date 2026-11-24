@@ -2,7 +2,7 @@
 /**
  * Checks the LIVE residents' site against the database.
  *
- * For «Голос района» Абай (the whole territory and the town Семей) and the
+ * For «Голос района» Абай (the whole territory, the towns Семей and Курчатов) and the
  * waste sites of Қонаев (the whole territory and the village), it reads
  * /api/public/stats and the dots of each map layer from /api/public/reports,
  * then counts the same figures straight from the tables with the service key.
@@ -56,13 +56,17 @@ function km(aLat, aLng, bLat, bLng) {
     Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(((bLng - aLng) * r) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));
 }
-// The place rule of the spec: a town or village is a circle around its centre,
-// its size by the map zoom (≤12 → 15 km, 13 → 8 km, more → 3 km).
+// The place rule of the spec: a town or a district (a row of voice_districts)
+// keeps the records of its district; a village, or a record without a
+// district, is a circle around the centre, its size by the map zoom
+// (≤12 → 15 km, 13 → 8 km, more → 3 km).
 const radiusFor = (zoom) => (zoom <= 12 ? 15 : zoom === 13 ? 8 : 3);
 const inCircle = (place) => (row) =>
   row.lat != null &&
   row.lng != null &&
   km(place.lat, place.lng, row.lat, row.lng) <= radiusFor(place.zoom);
+const inPlace = (place) => (row) =>
+  place.byDistrict && row.district_id ? row.district_id === place.id : inCircle(place)(row);
 
 async function rows(query) {
   const out = [];
@@ -128,7 +132,7 @@ async function voiceExpected(slug, placeName, now) {
     await rows(() =>
       db
         .from('voice_problems')
-        .select('id,status,center_lat,center_lng,created_at,resolved_at,due_at')
+        .select('id,status,district_id,center_lat,center_lng,created_at,resolved_at,due_at')
         .eq('direction_id', dir.id)
         .neq('status', 'dismissed')
         .not('center_lat', 'is', null)
@@ -146,9 +150,9 @@ async function voiceExpected(slug, placeName, now) {
       .ilike('name', `%${placeName}%`)
       .single();
     if (error) throw new Error(error.message);
-    // A town on the map opens at street level (zoom 13).
-    place = { id: d.id, lat: d.center_lat, lng: d.center_lng, zoom: 13 };
-    list = problems.filter(inCircle(place));
+    // A town on the map opens at street level (zoom 13); it is a district row.
+    place = { id: d.id, lat: d.center_lat, lng: d.center_lng, zoom: 13, byDistrict: true };
+    list = problems.filter(inPlace(place));
   }
   const isDone = (r) => r.status === 'resolved';
   const start = now - PERIOD * DAY;
@@ -236,7 +240,7 @@ function actualFigures(stats) {
 
 function liveLayers(page, kind, place, now) {
   const start = now - PERIOD * DAY;
-  const keep = place ? inCircle(place) : () => true;
+  const keep = place ? inPlace(place) : () => true;
   const items = (page.items ?? []).filter(keep);
   if (kind === 'voice') {
     return {
@@ -269,10 +273,18 @@ async function placeIdOf(slug, match) {
 
 async function checkAll() {
   const semey = await placeIdOf('voice-abai', (p) => /Семей/.test(p.name));
+  const kurchatov = await placeIdOf('voice-abai', (p) => /Курчатов/.test(p.name));
   const village = await placeIdOf('waste-konaev', (p) => p.id === 'center');
   const cases = [
     { label: 'Абай · вся область', slug: 'voice-abai', kind: 'voice', livePlace: null },
-    { label: 'Абай · Семей', slug: 'voice-abai', kind: 'voice', livePlace: semey },
+    { label: 'Абай · Семей', slug: 'voice-abai', kind: 'voice', livePlace: semey, name: 'Семей' },
+    {
+      label: 'Абай · Курчатов',
+      slug: 'voice-abai',
+      kind: 'voice',
+      livePlace: kurchatov,
+      name: 'Курчатов',
+    },
     { label: 'Қонаев · вся территория', slug: 'waste-konaev', kind: 'waste', livePlace: null },
     { label: `Қонаев · ${village.name}`, slug: 'waste-konaev', kind: 'waste', livePlace: village },
   ];
@@ -287,7 +299,7 @@ async function checkAll() {
     const now = Date.now();
     const exp =
       c.kind === 'voice'
-        ? await voiceExpected(c.slug, c.livePlace ? 'Семей' : null, now)
+        ? await voiceExpected(c.slug, c.livePlace ? c.name : null, now)
         : await wasteExpected(c.slug, Boolean(c.livePlace), now);
     // The place the site uses must be the same one the tables give.
     if (c.livePlace && exp.place) {
@@ -295,7 +307,8 @@ async function checkAll() {
         String(c.livePlace.id) === String(exp.place.id) &&
         Math.abs(c.livePlace.lat - exp.place.lat) < 1e-9 &&
         Math.abs(c.livePlace.lng - exp.place.lng) < 1e-9 &&
-        c.livePlace.zoom === exp.place.zoom;
+        c.livePlace.zoom === exp.place.zoom &&
+        (c.livePlace.kind === 'city') === Boolean(exp.place.byDistrict);
       rowsOut.push({
         case: c.label,
         figure: 'place (id, centre, zoom)',

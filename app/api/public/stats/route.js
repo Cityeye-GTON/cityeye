@@ -29,7 +29,12 @@ export async function GET(request) {
   try {
     const stats = await readPublicStats(territory, place || undefined);
     if (!stats) return NextResponse.json({ error: 'Территория не найдена' }, { status: 404 });
-    return NextResponse.json(stats, { headers: { 'Cache-Control': 'public, max-age=60' } });
+    if (stats.unknownPlace) {
+      return NextResponse.json({ error: 'Место не найдено' }, { status: 404 });
+    }
+    // The server remembers the data for a minute; browsers and proxies keep nothing,
+    // so a resident sees their new report as soon as the server does.
+    return NextResponse.json(stats, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[public] stats failed:', error.message);
     return NextResponse.json({ error: 'Не удалось загрузить цифры' }, { status: 500 });

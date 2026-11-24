@@ -3,7 +3,14 @@
 import { computeStats, filterByPlace } from '../lib/server/publicStats.js';
 import { changeText, figureChange, formatDays } from '../lib/client/statsFormat.js';
 import { filterByPlace as sharedFilter } from '../lib/placeFilter.js';
-import { voiceReportItem } from '../lib/server/publicReports.js';
+import {
+  clearPublicMemo,
+  forgetPublicReports,
+  remember,
+  voiceReportItem,
+  wasteReportItem,
+} from '../lib/server/publicReports.js';
+import { WHOLE_TERRITORY, resolvePlace } from '../lib/placeFilter.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -194,9 +201,116 @@ const recs = [
   { id: 4, lat: 48.91, lng: 79.21 },
 ];
 const idList = (list) => list.map((r) => r.id).join(',');
-assert(idList(sharedFilter(recs, town)) === '1', 'town: by distance');
+assert(idList(sharedFilter(recs, town)) === '1', 'town: by its district id');
 assert(idList(sharedFilter(recs, district)) === '2,4', 'district: by district id, else distance');
 assert(sharedFilter(recs, null) === recs, 'no place: everything');
+
+console.log('city places filter by district');
+const semey = { id: 'semey', kind: 'city', lat: 50.41, lng: 80.23, zoom: 13 };
+const cityRecs = [
+  // Semey's own report, far from the centre (outskirts): kept by its district.
+  { id: 'own-far', lat: 50.6, lng: 80.6, district_id: 'semey' },
+  // A neighbour district's report just inside the circle: not Semey's.
+  { id: 'other-near', lat: 50.42, lng: 80.24, district_id: 'zhanasemey' },
+  // No district: by distance.
+  { id: 'nodist-near', lat: 50.42, lng: 80.23 },
+  { id: 'nodist-far', lat: 51.5, lng: 81.5 },
+];
+assert(
+  ids(sharedFilter(cityRecs, semey)) === 'nodist-near,own-far',
+  'city: by district id when the report has one, else distance',
+);
+const village = { id: 'center', kind: 'village', lat: 50.41, lng: 80.23, zoom: 15 };
+assert(
+  ids(sharedFilter(cityRecs, village)) === 'nodist-near,other-near',
+  'village: always by distance',
+);
+
+console.log('«Вся область»');
+const two = [{ id: 'a' }, { id: 'b' }];
+const r1 = resolvePlace(two, WHOLE_TERRITORY);
+assert(r1.place === null && r1.whole === true, 'whole territory: no place');
+assert(resolvePlace(two, 'b').place.id === 'b' && !resolvePlace(two, 'b').whole, 'a place');
+assert(resolvePlace(two, '').place.id === 'a', 'nothing chosen: the first place');
+assert(resolvePlace(two, 'gone').place.id === 'a', 'unknown place: the first place');
+const one = resolvePlace([{ id: 'center' }], WHOLE_TERRITORY);
+assert(one.place.id === 'center' && !one.whole, 'one place: «Вся область» is that place');
+assert(resolvePlace([], WHOLE_TERRITORY).place === null, 'no places: none');
+assert(sharedFilter(cityRecs, resolvePlace(two, WHOLE_TERRITORY).place) === cityRecs, 'whole: all');
+
+console.log('waste demo honesty');
+const demoSite = {
+  id: 's',
+  code: 'K-1',
+  address: 'Қонаев, ул. 1',
+  lat: 43.9,
+  lng: 77.1,
+  is_demo: true,
+};
+const task = { id: 't', site_id: 's', status: 'open', due_at: ahead(1), created_at: ago(1) };
+assert(wasteReportItem(task, demoSite, now).is_demo === true, 'task at a demo site is a demo');
+assert(
+  wasteReportItem(task, { ...demoSite, is_demo: false }, now).is_demo === false,
+  'task at a real site is not',
+);
+const demoStats = [wasteReportItem(task, demoSite, now)].some((x) => x.is_demo === true);
+assert(demoStats, 'stats see the demo (is_demo_included)');
+
+console.log('memo of settled values');
+clearPublicMemo();
+let calls = 0;
+const v1 = await remember('t:a', async () => ({ n: ++calls }));
+const v2 = await remember('t:a', async () => ({ n: ++calls }));
+assert(v1 === v2 && calls === 1, 'a value is remembered');
+calls = 0;
+const nul = async () => {
+  calls += 1;
+  return null;
+};
+await remember('t:null', nul);
+await remember('t:null', nul);
+assert(calls === 2, 'null is never remembered');
+calls = 0;
+const flaky = async () => {
+  calls += 1;
+  if (calls === 1) throw new Error('cold');
+  return 'ok';
+};
+assert((await remember('t:flaky', flaky)) === 'ok' && calls === 2, 'one retry after a failure');
+calls = 0;
+const broken = async () => {
+  calls += 1;
+  throw new Error('down');
+};
+let threw = false;
+try {
+  await remember('t:broken', broken);
+} catch {
+  threw = true;
+}
+assert(threw && calls === 2, 'two failures: the error, after one retry');
+threw = false;
+try {
+  await remember('t:broken', broken);
+} catch {
+  threw = true;
+}
+assert(threw && calls === 4, 'a failure is not remembered');
+calls = 0;
+await remember('reports:x', async () => ++calls);
+forgetPublicReports('x');
+await remember('reports:x', async () => ++calls);
+assert(calls === 2, 'forgetPublicReports drops the value');
+// A read that began before forget must not store its older value after it.
+let release;
+const slow = remember('reports:y', () => new Promise((resolve) => (release = resolve)));
+forgetPublicReports('y');
+release('old');
+await slow;
+let fresh = 0;
+await remember('reports:y', async () => ++fresh);
+assert(fresh === 1, 'a read older than forget is not remembered');
+clearPublicMemo();
 
 console.log('staff text in public items');
 const problem = (over) => ({
