@@ -30,7 +30,9 @@ async function get(url, init) {
 function hasKeyDeep(value, keys) {
   if (Array.isArray(value)) return value.some((item) => hasKeyDeep(item, keys));
   if (value && typeof value === 'object') {
-    return Object.entries(value).some(([key, inner]) => keys.includes(key) || hasKeyDeep(inner, keys));
+    return Object.entries(value).some(
+      ([key, inner]) => keys.includes(key) || hasKeyDeep(inner, keys),
+    );
   }
   return false;
 }
@@ -44,15 +46,28 @@ async function checkPage(name, url) {
   check(/max-age=\d+/.test(h.get('strict-transport-security') ?? ''), 'HTTPS only (HSTS)');
   check(h.get('x-content-type-options') === 'nosniff', 'nosniff');
   check(h.get('x-frame-options') === 'DENY', 'no embedding in other sites');
-  check((h.get('content-security-policy') ?? '').includes("frame-ancestors 'none'"), 'CSP frame-ancestors');
+  check(
+    (h.get('content-security-policy') ?? '').includes("frame-ancestors 'none'"),
+    'CSP frame-ancestors',
+  );
 }
 
 await checkPage('Голос района', ABAI);
 {
   const { res, json } = await get(`${ABAI}/api/voice/directions/voice-abai?days=30`);
-  check(res.status === 200 && Array.isArray(json?.problems), 'public overview loads', String(res.status));
-  check(!hasKeyDeep(json, ['body', 'address', 'dismiss_reason', 'chat_id']), 'no appeal text, address or staff notes');
-  check(!(json?.problems ?? []).some((p) => p.status === 'dismissed'), 'dismissed problems are not shown');
+  check(
+    res.status === 200 && Array.isArray(json?.problems),
+    'public overview loads',
+    String(res.status),
+  );
+  check(
+    !hasKeyDeep(json, ['body', 'address', 'dismiss_reason', 'chat_id']),
+    'no appeal text, address or staff notes',
+  );
+  check(
+    !(json?.problems ?? []).some((p) => p.status === 'dismissed'),
+    'dismissed problems are not shown',
+  );
   check(typeof json?.demo?.appeals === 'number', 'demo counter is present');
 
   const trap = await get(`${ABAI}/api/voice/directions/voice-abai/resident`, {
@@ -60,26 +75,62 @@ await checkPage('Голос района', ABAI);
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ website: 'http://spam.example', appeal: {} }),
   });
-  check(trap.res.status === 200 && trap.json?.appeal_id === null, 'bot trap: dropped, nothing saved');
+  check(
+    trap.res.status === 200 && trap.json?.appeal_id === null,
+    'bot trap: dropped, nothing saved',
+  );
 
   const anon = await get(`${ABAI}/api/voice/problems/${NOBODY}/dismiss`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ reason: 'проверка доступа' }),
   });
-  check(anon.res.status === 403, 'staff action without sign-in is refused', String(anon.res.status));
+  check(
+    anon.res.status === 403,
+    'staff action without sign-in is refused',
+    String(anon.res.status),
+  );
 
   const status = await get(`${ABAI}/api/voice/directions/voice-abai/resident?ids=${NOBODY}`);
-  check(status.res.status === 200 && Array.isArray(status.json?.items), 'resident status lookup works');
+  check(
+    status.res.status === 200 && Array.isArray(status.json?.items),
+    'resident status lookup works',
+  );
 }
 
 await checkPage('Сайт для жителей', PUBLIC);
 {
   const home = await get(PUBLIC, { redirect: 'follow' });
-  check(new URL(home.res.url).pathname === '/map', 'home opens the map', home.res.url);
+  // The residents' home is the overview itself, not a redirect.
+  check(
+    home.res.status === 200 &&
+      new URL(home.res.url).pathname === '/' &&
+      home.text.includes('Как это работает'),
+    'home / is the overview',
+    `${home.res.status} ${home.res.url}`,
+  );
+  const about = await get(`${PUBLIC}/about`);
+  check(
+    about.res.status === 200 &&
+      about.text.includes('Кто отвечает') &&
+      about.text.includes('Сроки решения'),
+    '/about answers 200 with the rules',
+    String(about.res.status),
+  );
+  for (const path of ['/', '/map', '/about']) {
+    const page = await get(`${PUBLIC}${path}`);
+    check(!/Алматы|кейс/i.test(page.text), `${path}: no «Алматы» or «кейс»`);
+  }
   const reports = await get(`${PUBLIC}/api/public/reports?territory=waste-konaev`);
-  check(reports.res.status === 200 && Array.isArray(reports.json?.items), 'territory reports load', String(reports.res.status));
-  check(!hasKeyDeep(reports.json, ['body', 'chat_id', 'reporter_name', 'email']), 'no personal data in public reports');
+  check(
+    reports.res.status === 200 && Array.isArray(reports.json?.items),
+    'territory reports load',
+    String(reports.res.status),
+  );
+  check(
+    !hasKeyDeep(reports.json, ['body', 'chat_id', 'reporter_name', 'email']),
+    'no personal data in public reports',
+  );
   for (const slug of ['voice-abai', 'waste-konaev']) {
     const stats = await get(`${PUBLIC}/api/public/stats?territory=${slug}`);
     const j = stats.json;
@@ -98,9 +149,17 @@ await checkPage('Сайт для жителей', PUBLIC);
   const noStats = await get(`${PUBLIC}/api/public/stats?territory=nope`);
   check(noStats.res.status === 404, 'stats: unknown territory is 404', String(noStats.res.status));
   const staffScreen = await get(`${PUBLIC}/d/voice-abai/topics`, { redirect: 'follow' });
-  check(!staffScreen.res.url.includes('/topics'), 'staff screens are not on the residents site', staffScreen.res.url);
+  check(
+    !staffScreen.res.url.includes('/topics'),
+    'staff screens are not on the residents site',
+    staffScreen.res.url,
+  );
   const signIn = await get(`${PUBLIC}/auth/sign-in`, { redirect: 'follow' });
-  check(!signIn.res.url.includes('/auth/'), 'no staff sign-in on the residents site', signIn.res.url);
+  check(
+    !signIn.res.url.includes('/auth/'),
+    'no staff sign-in on the residents site',
+    signIn.res.url,
+  );
 }
 
 await checkPage('Мусорные площадки (сотрудники)', KONAEV);

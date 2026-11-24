@@ -41,17 +41,18 @@ export function LocationPicker() {
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="flex h-10 w-full min-w-0 max-w-[240px] sm:w-auto items-center gap-1.5 rounded-[10px] border border-city-border bg-white px-2.5 text-[14px] sm:gap-2 sm:px-3 font-medium text-city-text hover:border-gov-600 sm:max-w-[320px]"
+        className="flex h-10 w-full min-w-0 max-w-[240px] sm:w-auto items-center gap-1.5 rounded-[10px] border border-city-border bg-white px-2.5 text-[13px] sm:gap-2 sm:text-[14px] sm:px-3 font-medium text-city-text hover:border-gov-600 sm:max-w-[320px]"
       >
         <MapPin size={16} aria-hidden="true" className="shrink-0 text-gov-600" />
         <span className="min-w-0 truncate">
           {region && <span className="hidden sm:inline">{region} · </span>}
           {label}
         </span>
+        {/* On a phone the arrow gives its room to the place name. */}
         <ChevronDown
           size={16}
           aria-hidden="true"
-          className={`shrink-0 text-city-muted transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`hidden shrink-0 text-city-muted transition-transform sm:block ${open ? 'rotate-180' : ''}`}
         />
       </button>
 

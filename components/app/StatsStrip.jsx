@@ -11,6 +11,7 @@ import { FIGURE_PERIOD, figureChange, formatDays } from '../../lib/client/statsF
 
 // The places list may not come; then the numbers are the whole territory's.
 const PLACES_WAIT_MS = 6000;
+const STATS_RETRY_MS = 1500;
 
 /**
  * The stats of the chosen territory and place; refetched when either changes.
@@ -36,16 +37,27 @@ export function usePublicStats({ enabled = true } = {}) {
     let cancelled = false;
     const params = new URLSearchParams({ territory: slug });
     if (place?.id) params.set('place', place.id);
-    fetch(`/api/public/stats?${params}`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(String(res.status)))))
+    let timer = null;
+    const load = () =>
+      fetch(`/api/public/stats?${params}`).then((res) =>
+        res.ok ? res.json() : Promise.reject(new Error(String(res.status))),
+      );
+    // One more try after a short pause: a cold server may fail the first read.
+    const retry = () =>
+      new Promise((resolve) => {
+        timer = window.setTimeout(resolve, STATS_RETRY_MS);
+      }).then(() => (cancelled ? null : load()));
+    load()
+      .catch(retry)
       .then((stats) => {
-        if (!cancelled) setState({ key, stats, error: false });
+        if (!cancelled && stats) setState({ key, stats, error: false });
       })
       .catch(() => {
         if (!cancelled) setState({ key, stats: null, error: true });
       });
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
   }, [key, place?.id, slug]);
 
