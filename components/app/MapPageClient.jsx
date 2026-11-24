@@ -1,9 +1,17 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, CheckCircle2, CircleAlert, Clock3, Handshake, Sparkles } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  CircleAlert,
+  Clock3,
+  Handshake,
+  Layers,
+  Sparkles,
+} from 'lucide-react';
 import { AITriagePanel } from '../AITriagePanel';
 import { buildGeoHotspotsFromPoints } from '../../lib/client/analytics';
 import {
@@ -21,10 +29,51 @@ import { useCityEye } from './CityEyeProvider';
 import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 import { IS_PUBLIC_SITE } from '../../lib/site';
 import { DOT_STAGES, dotStage } from '../../lib/client/yandexMapVisuals';
-
-// The list puts what burns first.
-const LIST_ORDER = ['overdue', 'soon', 'new', 'work', 'resolved'];
 import { useCurrentPlace, useTerritory } from '../../lib/client/territory';
+import {
+  heatPointsFor,
+  kindOf,
+  layersFor,
+  resolveLayers,
+  siteRecords,
+  splitByLayer,
+  storeLayers,
+} from '../../lib/client/mapLayers';
+
+// The list puts what burns first; sites after the tasks.
+const LIST_ORDER = ['overdue', 'soon', 'new', 'work', 'resolved', 'site'];
+
+// The layers a resident chose, kept in this browser per kind of territory.
+const LAYERS_EVENT = 'cityeye-layers';
+
+function subscribeLayers(callback) {
+  window.addEventListener(LAYERS_EVENT, callback);
+  window.addEventListener('storage', callback);
+  return () => {
+    window.removeEventListener(LAYERS_EVENT, callback);
+    window.removeEventListener('storage', callback);
+  };
+}
+
+/** A dot's colour and words: a site by its state, a problem or task by its stage. */
+function dotLegend(record) {
+  if (record?.source === 'waste_site') {
+    return {
+      id: 'site',
+      color: record.dot_color,
+      label: record.status_label,
+    };
+  }
+  return DOT_STAGES.find((stage) => stage.id === dotStage(record));
+}
+
+function mapHref({ report, layers }) {
+  const params = new URLSearchParams();
+  if (report) params.set('report', report);
+  if (layers) params.set('layers', layers);
+  const query = params.toString();
+  return query ? `/map?${query}` : '/map';
+}
 
 const YandexMap = dynamic(() => import('../YandexMap'), {
   ssr: false,
@@ -91,6 +140,10 @@ function getReportTitle(report) {
 }
 
 function getPrimaryImage(report) {
+  // A resolved problem shows the photo «after».
+  if (report?.status === 'resolved' && report?.completion_image_url) {
+    return report.completion_image_url;
+  }
   return report?.image_url || report?.image || null;
 }
 
@@ -146,28 +199,87 @@ export default function MapPageClient() {
   const searchParams = useSearchParams();
   const { user } = useCityEye();
   const { reports, page, loading } = useReportsResource({ limit: 260, view: 'map' });
-  const { territory } = useTerritory();
+  const { territory, slug } = useTerritory();
   const { place } = useCurrentPlace();
   const { analyticsOverview } = useAnalyticsOverview();
   const [activeFilter, setActiveFilter] = useState('all');
   const [listOpen, setListOpen] = useState(true);
+  const [layersOpen, setLayersOpen] = useState(false);
   const [mapLayerMode, setMapLayerMode] = useState(
     user?.role === 'government' || user?.role === 'business' ? 'both' : 'pins',
   );
 
   const selectedReportId = searchParams.get('report');
+  const layersParam = searchParams.get('layers');
+
+  // Residents' layers: the link `?layers=` first, then this browser's choice, then the defaults.
+  const kind = kindOf(territory ?? { slug, module: page?.module });
+  const storedLayers = useSyncExternalStore(
+    subscribeLayers,
+    () => window.localStorage.getItem(`cityeye_layers_${kind}`),
+    () => null,
+  );
+  const layers = useMemo(
+    () =>
+      resolveLayers(layersParam === null ? '' : `?layers=${layersParam}`, kind, {
+        getItem: () => storedLayers,
+      }),
+    [kind, layersParam, storedLayers],
+  );
+  const layerList = layersFor(kind);
+
+  // Everything the residents' map can draw: the reports and, for waste, the sites.
+  const records = useMemo(
+    () => (IS_PUBLIC_SITE ? [...reports, ...siteRecords(page?.sites)] : reports),
+    [page?.sites, reports],
+  );
+  const byLayer = useMemo(
+    () => splitByLayer(records, kind, undefined, layers),
+    [kind, layers, records],
+  );
+  const visibleDots = useMemo(
+    () =>
+      // Sites and resolved first: tasks and open problems are drawn on top of them.
+      ['sites', 'resolved', 'tasks', 'work'].flatMap((id) =>
+        layers.has(id) ? (byLayer[id] ?? []) : [],
+      ),
+    [byLayer, layers],
+  );
+  const publicHeat = useMemo(
+    () => (layers.has('heat') ? heatPointsFor(records, kind) : []),
+    [kind, layers, records],
+  );
+
+  function toggleLayer(id) {
+    const next = new Set(layers);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    storeLayers(kind, next, window.localStorage);
+    window.dispatchEvent(new Event(LAYERS_EVENT));
+    // A shared link keeps up with the choice.
+    if (layersParam !== null) {
+      router.replace(mapHref({ report: searchParams.get('report'), layers: [...next].join(',') }), {
+        scroll: false,
+      });
+    }
+  }
+
   const filteredReports = useMemo(
-    () => sortReports(reports.filter((report) => matchesPrimaryFilter(report, activeFilter))),
-    [activeFilter, reports],
+    () =>
+      IS_PUBLIC_SITE
+        ? visibleDots
+        : sortReports(reports.filter((report) => matchesPrimaryFilter(report, activeFilter))),
+    [activeFilter, reports, visibleDots],
   );
 
   const selectedReport = useMemo(
     () =>
       filteredReports.find((report) => String(report.id) === String(selectedReportId)) ||
-      reports.find((report) => String(report.id) === String(selectedReportId)) ||
+      records.find((report) => String(report.id) === String(selectedReportId)) ||
       null,
-    [filteredReports, reports, selectedReportId],
+    [filteredReports, records, selectedReportId],
   );
+  const isSite = selectedReport?.source === 'waste_site';
 
   const filteredReportIds = useMemo(
     () => new Set(filteredReports.map((report) => String(report.id))),
@@ -175,25 +287,13 @@ export default function MapPageClient() {
   );
 
   const filteredHeatmapPoints = useMemo(() => {
-    // On the residents' site the heat comes from the territory's own reports:
-    // a problem many people wrote about is hotter.
-    if (IS_PUBLIC_SITE) {
-      return filteredReports.map((report) => ({
-        id: report.id,
-        lat: report.lat,
-        lng: report.lng,
-        // Open problems burn; solved ones leave a faint trace of where it was hot.
-        weight:
-          report.status === 'resolved'
-            ? 0.25
-            : Math.min(1.8, 0.6 + (report.appeal_count ?? 1) * 0.15),
-      }));
-    }
+    // On the residents' site the heat is its own layer (see mapLayers).
+    if (IS_PUBLIC_SITE) return publicHeat;
     const points =
       analyticsOverview?.geo_heatmap_points ?? analyticsOverview?.geoHeatmapPoints ?? [];
     if (!Array.isArray(points)) return [];
     return points.filter((point) => filteredReportIds.has(String(point.id)));
-  }, [analyticsOverview, filteredReportIds, filteredReports]);
+  }, [analyticsOverview, filteredReportIds, publicHeat]);
 
   const filteredHotspots = useMemo(
     () => buildGeoHotspotsFromPoints(filteredHeatmapPoints),
@@ -201,19 +301,19 @@ export default function MapPageClient() {
   );
   useEffect(() => {
     // Wait for the data: a link to a report is not dropped while it loads.
-    if (!selectedReportId || loading || reports.length === 0) return;
-    const exists = reports.some((report) => String(report.id) === String(selectedReportId));
+    if (!selectedReportId || loading || records.length === 0) return;
+    const exists = records.some((report) => String(report.id) === String(selectedReportId));
     if (!exists) {
-      router.replace('/map');
+      router.replace(mapHref({ layers: layersParam }));
     }
-  }, [loading, reports, router, selectedReportId]);
+  }, [layersParam, loading, records, router, selectedReportId]);
 
   function selectReport(report) {
-    router.replace(`/map?report=${encodeURIComponent(report.id)}`, { scroll: false });
+    router.replace(mapHref({ report: String(report.id), layers: layersParam }), { scroll: false });
   }
 
   function clearSelectedReport() {
-    router.replace('/map', { scroll: false });
+    router.replace(mapHref({ layers: layersParam }), { scroll: false });
   }
 
   return (
@@ -234,7 +334,8 @@ export default function MapPageClient() {
           heatmapPoints={filteredHeatmapPoints}
           // Hotspot captions belong to the staff view; residents see the heat itself.
           hotspots={IS_PUBLIC_SITE ? [] : filteredHotspots}
-          heatmapMode={mapLayerMode}
+          // Residents switch dots and heat apart: dots are already chosen by layer.
+          heatmapMode={IS_PUBLIC_SITE ? (layers.has('heat') ? 'both' : 'pins') : mapLayerMode}
           selectedReportId={selectedReportId}
           onReportSelect={selectReport}
         />
@@ -245,7 +346,7 @@ export default function MapPageClient() {
       {/* The residents' list next to the map: what is found, the most urgent first. */}
       {IS_PUBLIC_SITE && (
         <aside
-          className={`absolute left-4 top-[96px] z-20 hidden w-[340px] flex-col ${listOpen ? 'bottom-[176px]' : ''} overflow-hidden rounded-[16px] border border-city-border bg-white shadow-[0_8px_28px_rgba(15,23,42,0.12)] lg:flex`}
+          className={`absolute left-4 top-[96px] z-20 hidden w-[340px] flex-col ${listOpen && filteredReports.length > 0 ? 'bottom-[176px]' : ''} overflow-hidden rounded-[16px] border border-city-border bg-white shadow-[0_8px_28px_rgba(15,23,42,0.12)] lg:flex`}
         >
           <div className="flex items-center justify-between gap-2 border-b border-city-border px-4 py-3">
             <div className="text-[15px] font-semibold text-city-text">
@@ -260,17 +361,22 @@ export default function MapPageClient() {
               {listOpen ? 'Свернуть' : 'Список'}
             </button>
           </div>
-          {listOpen && (
+          {listOpen && filteredReports.length === 0 && (
+            <p className="px-4 py-3 text-[13px] text-city-muted">
+              {loading ? 'Загрузка…' : 'Нет точек. Включите слой ниже.'}
+            </p>
+          )}
+          {listOpen && filteredReports.length > 0 && (
             <ul className="min-h-0 flex-1 overflow-y-auto">
               {[...filteredReports]
                 .sort(
                   (a, b) =>
-                    LIST_ORDER.indexOf(dotStage(a)) - LIST_ORDER.indexOf(dotStage(b)) ||
-                    Date.parse(b.created_at) - Date.parse(a.created_at),
+                    LIST_ORDER.indexOf(dotLegend(a).id) - LIST_ORDER.indexOf(dotLegend(b).id) ||
+                    (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0),
                 )
                 .slice(0, 200)
                 .map((report) => {
-                  const stage = DOT_STAGES.find((item) => item.id === dotStage(report));
+                  const stage = dotLegend(report);
                   const selected = String(report.id) === String(selectedReportId);
                   return (
                     <li key={report.id} className="border-b border-city-border last:border-b-0">
@@ -311,39 +417,50 @@ export default function MapPageClient() {
         <div className="rounded-[16px] border border-city-border bg-white p-3 shadow-[0_8px_28px_rgba(15,23,42,0.12)] sm:p-4">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5 text-[12px] text-city-muted">
-                <span
-                  aria-hidden="true"
-                  className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
-                />
-                <span className="truncate">
-                  {IS_PUBLIC_SITE && territory ? (place?.name ?? territory.region) : 'Алматы'}
-                </span>
-              </div>
-              <div className="truncate text-[16px] font-semibold text-city-text">
-                {formatReportCount(filteredReports.length).replace(' в обзоре', '')}
-                {filteredReports.some((report) => report.is_demo) && (
-                  <span className="ml-2 text-[12px] font-normal text-city-muted">примеры</span>
-                )}
-              </div>
+              {IS_PUBLIC_SITE ? (
+                <div className="truncate text-[16px] font-semibold text-city-text">
+                  {(territory ? (place?.name ?? territory.region) : null) ?? 'Карта'}
+                  {visibleDots.some((report) => report.is_demo) && (
+                    <span className="ml-2 text-[12px] font-normal text-city-muted">примеры</span>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-1.5 text-[12px] text-city-muted">
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"
+                    />
+                    <span className="truncate">Алматы</span>
+                  </div>
+                  <div className="truncate text-[16px] font-semibold text-city-text">
+                    {formatReportCount(filteredReports.length).replace(' в обзоре', '')}
+                    {filteredReports.some((report) => report.is_demo) && (
+                      <span className="ml-2 text-[12px] font-normal text-city-muted">примеры</span>
+                    )}
+                  </div>
+                </>
+              )}
               {IS_PUBLIC_SITE && (
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-city-muted">
-                  {DOT_STAGES.map((stage) => {
-                    const count = filteredReports.filter(
-                      (report) => dotStage(report) === stage.id,
-                    ).length;
-                    if (count === 0) return null;
-                    return (
-                      <span key={stage.id} className="inline-flex items-center gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className="h-2.5 w-2.5 rounded-full"
-                          style={{ background: stage.color }}
-                        />
-                        {stage.label} ({count})
-                      </span>
-                    );
-                  })}
+                  {Object.values(
+                    visibleDots.reduce((groups, report) => {
+                      const legend = dotLegend(report);
+                      const key = `${legend.color}|${legend.label}`;
+                      groups[key] = groups[key] ?? { ...legend, key, count: 0 };
+                      groups[key].count += 1;
+                      return groups;
+                    }, {}),
+                  ).map((entry) => (
+                    <span key={entry.key} className="inline-flex items-center gap-1.5">
+                      <span
+                        aria-hidden="true"
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ background: entry.color }}
+                      />
+                      {entry.label} ({entry.count})
+                    </span>
+                  ))}
                 </div>
               )}
             </div>
@@ -356,57 +473,104 @@ export default function MapPageClient() {
             </button>
           </div>
 
-          <div className="mt-3 flex flex-col gap-2 border-t border-city-border pt-3 md:flex-row md:items-center md:justify-between">
-            <div
-              role="group"
-              aria-label="Фильтр"
-              className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:px-0"
-            >
-              {FILTERS.map((filter) => {
-                const Icon = filter.icon;
-                const active = activeFilter === filter.id;
-                return (
-                  <button
-                    key={filter.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setActiveFilter(filter.id)}
-                    className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-3 text-[13px] font-medium ${
-                      active
-                        ? 'border-gov-600 bg-gov-600 text-white'
-                        : 'border-city-border bg-white text-city-text hover:border-gov-600'
-                    }`}
-                  >
-                    <Icon size={14} strokeWidth={2.2} color={active ? '#ffffff' : filter.color} />
-                    {filter.label}
-                  </button>
-                );
-              })}
+          {IS_PUBLIC_SITE ? (
+            <div className="mt-3 border-t border-city-border pt-3">
+              <button
+                type="button"
+                onClick={() => setLayersOpen((value) => !value)}
+                aria-expanded={layersOpen}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[10px] border border-city-border bg-white px-3 text-[13px] font-medium text-city-text hover:border-gov-600 md:hidden"
+              >
+                <Layers size={14} strokeWidth={2.2} color="#0b4ea2" />
+                Слои
+              </button>
+              <fieldset
+                aria-label="Слои карты"
+                className={`${layersOpen ? 'mt-2 flex' : 'hidden'} flex-col gap-1 md:mt-0 md:flex md:flex-row md:flex-wrap md:items-center md:gap-2`}
+              >
+                {layerList.map((layer) => {
+                  const on = layers.has(layer.id);
+                  const count = layer.id === 'heat' ? null : (byLayer[layer.id]?.length ?? 0);
+                  return (
+                    <label
+                      key={layer.id}
+                      data-layer={layer.id}
+                      className={`inline-flex h-9 cursor-pointer items-center gap-2 rounded-[10px] border px-3 text-[13px] font-medium ${
+                        on
+                          ? 'border-gov-600 bg-gov-50 text-city-text'
+                          : 'border-city-border bg-white text-city-text hover:border-gov-600'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={on}
+                        onChange={() => toggleLayer(layer.id)}
+                        className="h-4 w-4 accent-[#0b4ea2]"
+                      />
+                      {layer.label}
+                      {count !== null && (
+                        <span className="text-city-muted" data-count>
+                          {count}
+                        </span>
+                      )}
+                    </label>
+                  );
+                })}
+              </fieldset>
             </div>
+          ) : (
+            <div className="mt-3 flex flex-col gap-2 border-t border-city-border pt-3 md:flex-row md:items-center md:justify-between">
+              <div
+                role="group"
+                aria-label="Фильтр"
+                className="-mx-3 flex gap-1.5 overflow-x-auto px-3 [scrollbar-width:none] sm:mx-0 sm:px-0"
+              >
+                {FILTERS.map((filter) => {
+                  const Icon = filter.icon;
+                  const active = activeFilter === filter.id;
+                  return (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setActiveFilter(filter.id)}
+                      className={`inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] border px-3 text-[13px] font-medium ${
+                        active
+                          ? 'border-gov-600 bg-gov-600 text-white'
+                          : 'border-city-border bg-white text-city-text hover:border-gov-600'
+                      }`}
+                    >
+                      <Icon size={14} strokeWidth={2.2} color={active ? '#ffffff' : filter.color} />
+                      {filter.label}
+                    </button>
+                  );
+                })}
+              </div>
 
-            <div
-              role="group"
-              aria-label="Слои карты"
-              className="inline-flex h-9 shrink-0 self-start overflow-hidden rounded-[10px] border border-city-border md:self-auto"
-            >
-              {MAP_LAYER_MODES.map((mode, index) => {
-                const active = mapLayerMode === mode.id;
-                return (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setMapLayerMode(mode.id)}
-                    className={`whitespace-nowrap px-3 text-[13px] font-medium ${
-                      index > 0 ? 'border-l border-city-border' : ''
-                    } ${active ? 'bg-gov-600 text-white' : 'bg-white text-city-text hover:bg-city-surface2'}`}
-                  >
-                    {mode.label}
-                  </button>
-                );
-              })}
+              <div
+                role="group"
+                aria-label="Слои карты"
+                className="inline-flex h-9 shrink-0 self-start overflow-hidden rounded-[10px] border border-city-border md:self-auto"
+              >
+                {MAP_LAYER_MODES.map((mode, index) => {
+                  const active = mapLayerMode === mode.id;
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setMapLayerMode(mode.id)}
+                      className={`whitespace-nowrap px-3 text-[13px] font-medium ${
+                        index > 0 ? 'border-l border-city-border' : ''
+                      } ${active ? 'bg-gov-600 text-white' : 'bg-white text-city-text hover:bg-city-surface2'}`}
+                    >
+                      {mode.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </div>
 
@@ -416,13 +580,15 @@ export default function MapPageClient() {
             <div className="rounded-lg border border-city-border bg-white max-h-[calc(100vh-112px)] overflow-y-auto  p-5 shadow-matte-xl">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-[11px] font-bold text-city-subtle">Выбранное обращение</div>
+                  <div className="text-[11px] font-bold text-city-subtle">
+                    {isSite ? 'Площадка' : 'Выбранное обращение'}
+                  </div>
                   <div className="mt-1 text-[20px] font-bold leading-[1.15] text-city-text">
                     {getReportTitle(selectedReport)}
                   </div>
                   <div className="mt-1 text-[12px] text-city-muted">
                     {selectedReport.address || territory?.region || ''} ·{' '}
-                    {formatRelativeTime(selectedReport.created_at)}
+                    {formatRelativeTime(selectedReport.created_at ?? selectedReport.status_at)}
                   </div>
                 </div>
                 <button
@@ -441,7 +607,13 @@ export default function MapPageClient() {
                 />
               ) : null}
 
-              <div className="mt-4 flex flex-wrap gap-2">
+              {isSite ? (
+                <div className="mt-4">
+                  <SiteStatusChip site={selectedReport} />
+                </div>
+              ) : null}
+
+              <div className={isSite ? 'hidden' : 'mt-4 flex flex-wrap gap-2'}>
                 <SeverityBadge report={selectedReport} />
                 <span className="glass-chip">
                   {REPORT_STATUS_LABEL[selectedReport.status] ?? 'Новый'}
@@ -464,7 +636,7 @@ export default function MapPageClient() {
                 </span>
               </div>
 
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className={isSite ? 'hidden' : 'mt-4 grid grid-cols-2 gap-2'}>
                 <InfoCard label="Источник" value={getReporterName(selectedReport)} />
                 <InfoCard
                   label="Исполнитель"
@@ -518,16 +690,38 @@ export default function MapPageClient() {
                 </button>
               </div>
               <div className="mt-3 flex flex-wrap gap-2">
-                <SeverityBadge report={selectedReport} />
-                <span className="glass-chip">
-                  {REPORT_STATUS_LABEL[selectedReport.status] ?? 'Новый'}
-                </span>
+                {isSite ? (
+                  <SiteStatusChip site={selectedReport} />
+                ) : (
+                  <>
+                    <SeverityBadge report={selectedReport} />
+                    <span className="glass-chip">
+                      {REPORT_STATUS_LABEL[selectedReport.status] ?? 'Новый'}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
         </>
       ) : null}
     </div>
+  );
+}
+
+function SiteStatusChip({ site }) {
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[12px] font-semibold"
+      style={{ borderColor: `${site.dot_color}40`, color: site.dot_color }}
+    >
+      <span
+        aria-hidden="true"
+        className="h-2 w-2 rounded-full"
+        style={{ background: site.dot_color }}
+      />
+      {site.status_label}
+    </span>
   );
 }
 

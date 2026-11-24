@@ -88,6 +88,11 @@ function createPinPlacemark(ymaps, pin, selectedReportId, markerStyle = 'pin') {
   );
 }
 
+/** How many dots and heat points are on the map now, readable from the page (data-dots, data-heat). */
+function markDrawn(element, name, count) {
+  if (element) element.dataset[name] = String(count);
+}
+
 function clearPinLayer(map, pinsRef) {
   pinsRef.current.forEach((entry) => map.geoObjects.remove(entry.placemark));
   pinsRef.current = [];
@@ -392,6 +397,7 @@ function YandexMapClassic({
     }
 
     const shouldHidePins = heatmapMode === 'heatmap' && heatmapStatus === 'ready';
+    markDrawn(containerRef.current, 'dots', 0);
     if (shouldHidePins) return;
 
     const ymaps = window.ymaps;
@@ -409,6 +415,7 @@ function YandexMapClassic({
       if (markerStyle !== 'dot') mapRef.current.geoObjects.add(placemark);
       pinsRef.current.push({ id: pin.id, placemark, report: pin });
     });
+    markDrawn(containerRef.current, 'dots', pinsRef.current.length);
 
     // Close dots gather into a circle with their number and open up on zoom.
     if (markerStyle === 'dot' && pinsRef.current.length > 0) {
@@ -437,6 +444,7 @@ function YandexMapClassic({
   useEffect(() => {
     if (!mapRef.current || typeof window === 'undefined' || mapState !== 'ready') return undefined;
 
+    markDrawn(containerRef.current, 'heat', 0);
     if (heatmapMode === 'pins' || heatmapPoints.length === 0) {
       heatmapRef.current?.setMap?.(null);
       setHeatmapStatus('idle');
@@ -464,6 +472,7 @@ function YandexMapClassic({
           destroyHeatmap(heatmapRef);
           heatmapRef.current = new Heatmap(config.featureCollection, config.options);
           heatmapRef.current.setMap(mapRef.current);
+          markDrawn(containerRef.current, 'heat', heatmapPoints.length);
           setHeatmapStatus('ready');
           setHeatmapNotice('');
         } catch {
@@ -655,6 +664,7 @@ function TwoGisMap({
 
   useEffect(() => {
     const map = mapRef.current;
+    markDrawn(containerRef.current, 'dots', 0);
     if (!map || mapState !== 'ready' || !showPins) return undefined;
     const objects = [];
     for (const pin of reports) {
@@ -698,11 +708,13 @@ function TwoGisMap({
         }),
       );
     }
+    markDrawn(containerRef.current, 'dots', objects.length);
     return () => objects.forEach((object) => object.remove());
   }, [markerStyle, mapState, reports, selectedReportId, showPins]);
 
   useEffect(() => {
     const map = mapRef.current;
+    markDrawn(containerRef.current, 'heat', 0);
     if (!map || mapState !== 'ready' || !showHeat) return undefined;
     const objects = [];
     for (const point of heatmapPoints) {
@@ -719,6 +731,7 @@ function TwoGisMap({
         }),
       );
     }
+    markDrawn(containerRef.current, 'heat', objects.length);
     for (const hotspot of hotspots) {
       const style = getHotspotStyle(hotspot.route_hint);
       const lat = Number(hotspot.center_lat);
