@@ -4,7 +4,11 @@ import {
   enforceSharedRateLimit,
   rateLimitResponse,
 } from '../../../../lib/server/rateLimit.js';
-import { readPublicReports, topicCategory } from '../../../../lib/server/publicReports.js';
+import {
+  forgetPublicReports,
+  readPublicReports,
+  topicCategory,
+} from '../../../../lib/server/publicReports.js';
 import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
@@ -148,6 +152,8 @@ export async function POST(request) {
         .eq('id', result.data.appeal_id);
     }
     if (result.error) return respondToRule('voice_submit_appeal', result);
+    // The resident should see the new appeal on the map and in the numbers right away.
+    forgetPublicReports(territory);
     // The number and the secret link the resident keeps. Without them the appeal still counts.
     const ticket = result.data?.appeal_id
       ? await issueTicket(territory, 'voice_appeal', result.data.appeal_id)
@@ -182,6 +188,7 @@ export async function POST(request) {
       p_demo_role: null,
     });
     if (result.error) return respondToRule('waste_submit_status', result);
+    forgetPublicReports(territory);
     const ticket = result.data?.report_id
       ? await issueTicket(territory, 'waste_report', result.data.report_id)
       : null;

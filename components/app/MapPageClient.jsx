@@ -687,8 +687,9 @@ export default function MapPageClient() {
                 <span className="glass-chip">
                   {REPORT_STATUS_LABEL[selectedReport.status] ?? 'Новый'}
                 </span>
+                {/* «Акимат / Подрядчик» is the old staff split; residents see «Исполнитель» below. */}
                 <span
-                  className="inline-flex items-center rounded-full px-2.5 py-1.5 text-[11px] font-bold"
+                  className={`${IS_PUBLIC_SITE ? 'hidden' : 'inline-flex'} items-center rounded-full px-2.5 py-1.5 text-[11px] font-bold`}
                   style={{
                     background: (
                       RESPONSIBILITY_STYLE[getResponsibleRole(selectedReport)] ??

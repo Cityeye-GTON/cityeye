@@ -1,7 +1,7 @@
 {
-  "name": "CityEye — Городской AI-монитор",
+  "name": "CityEye — обращения жителей",
   "short_name": "CityEye",
-  "description": "AI-платформа для городских инфраструктурных проблем Алматы",
+  "description": "Обращения жителей и ход их решения на карте",
   "start_url": "/map",
   "display": "standalone",
   "background_color": "#0f172a",

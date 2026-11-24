@@ -3,6 +3,7 @@
 import { computeStats, filterByPlace } from '../lib/server/publicStats.js';
 import { changeText, figureChange, formatDays } from '../lib/client/statsFormat.js';
 import { filterByPlace as sharedFilter } from '../lib/placeFilter.js';
+import { voiceReportItem } from '../lib/server/publicReports.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -196,6 +197,34 @@ const idList = (list) => list.map((r) => r.id).join(',');
 assert(idList(sharedFilter(recs, town)) === '1', 'town: by distance');
 assert(idList(sharedFilter(recs, district)) === '2,4', 'district: by district id, else distance');
 assert(sharedFilter(recs, null) === recs, 'no place: everything');
+
+console.log('staff text in public items');
+const problem = (over) => ({
+  id: 'p1',
+  lat: 50.4,
+  lng: 80.2,
+  appeal_count: 3,
+  status: 'open',
+  due_at: ahead(3),
+  created_at: ago(2),
+  resolution_note: null,
+  updates: [{ note: 'Внутренняя заметка: позвонить подрядчику', created_at: ago(1) }],
+  ...over,
+});
+const names = { topic: 'Дороги', service: 'ЖКХ', district: 'Семей' };
+const openItem = voiceReportItem(problem(), names);
+assert(!JSON.stringify(openItem).includes('Внутренняя заметка'), 'progress notes stay internal');
+assert(
+  openItem.description === 'Обращений жителей: 3. Ответственный: ЖКХ.',
+  'open: counts and service only',
+);
+const doneItem = voiceReportItem(
+  problem({ status: 'resolved', resolved_at: ago(1), resolution_note: 'Яма заделана.' }),
+  names,
+);
+assert(doneItem.description.endsWith('Яма заделана.'), 'resolved: the official note is kept');
+assert(!JSON.stringify(doneItem).includes('Внутренняя заметка'), 'resolved: no progress notes');
+assert(!('updates' in doneItem), 'no updates field');
 
 if (failed > 0) {
   console.log(`\n${failed} failed`);

@@ -4,7 +4,7 @@ import { ServiceWorkerRegistrar } from '../components/app/ServiceWorkerRegistrar
 
 export const metadata = {
   title: 'CityEye · Городской мониторинг',
-  description: 'CityEye — инфраструктурный execution layer для современного города.',
+  description: 'CityEye — обращения жителей и ход их решения на карте.',
   manifest: '/manifest.json',
   icons: { icon: '/icon-192.png', apple: '/icon-192.png' },
   appleWebApp: {
