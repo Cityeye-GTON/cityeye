@@ -8,6 +8,7 @@ import { PageLayout } from './PageLayout';
 import { StatsStrip, usePublicStats } from './StatsStrip';
 import { useReportsResource } from './useRouteData';
 import { useCurrentPlace, useTerritory } from '../../lib/client/territory';
+import { filterByPlace } from '../../lib/placeFilter';
 import { kindOf, parseLayers, siteRecords, splitByLayer } from '../../lib/client/mapLayers';
 
 const YandexMap = dynamic(() => import('../YandexMap'), {
@@ -153,28 +154,34 @@ function MiniMap({ territory, slug, place }) {
   const kind = kindOf(territory ?? { slug, module: page?.module });
   const dots = useMemo(() => {
     const layers = parseLayers('', kind);
-    const split = splitByLayer([...reports, ...siteRecords(page?.sites)], kind, undefined, layers);
+    const records = filterByPlace([...reports, ...siteRecords(page?.sites)], place);
+    const split = splitByLayer(records, kind, undefined, layers);
     return ['sites', 'resolved', 'tasks', 'work'].flatMap((id) =>
       layers.has(id) ? (split[id] ?? []) : [],
     );
-  }, [kind, page?.sites, reports]);
+  }, [kind, page?.sites, place, reports]);
 
   return (
-    <div className="relative mt-3 h-[260px] overflow-hidden rounded-[16px] border border-city-border bg-[#dfe6df] sm:h-[340px]">
-      {territory && (
-        <YandexMap
-          key={`${territory.slug}:${place?.id ?? ''}`}
-          preview
-          markerStyle="dot"
-          center={place ? [place.lat, place.lng] : [territory.map_lat, territory.map_lng]}
-          zoom={place?.zoom ?? territory.map_zoom}
-          reports={dots}
-          heatmapPoints={[]}
-          hotspots={[]}
-          heatmapMode="pins"
-        />
+    <>
+      <div className="relative mt-3 h-[260px] overflow-hidden rounded-[16px] border border-city-border bg-[#dfe6df] sm:h-[340px]">
+        {territory && (
+          <YandexMap
+            key={`${territory.slug}:${place?.id ?? ''}`}
+            preview
+            markerStyle="dot"
+            center={place ? [place.lat, place.lng] : [territory.map_lat, territory.map_lng]}
+            zoom={place?.zoom ?? territory.map_zoom}
+            reports={dots}
+            heatmapPoints={[]}
+            hotspots={[]}
+            heatmapMode="pins"
+          />
+        )}
+        <Link href="/map" aria-label="Открыть карту" className="absolute inset-0 z-10" />
+      </div>
+      {kind === 'voice' && (
+        <p className="mt-2 text-[13px] text-city-muted">Цифра на точке — число обращений</p>
       )}
-      <Link href="/map" aria-label="Открыть карту" className="absolute inset-0 z-10" />
-    </div>
+    </>
   );
 }

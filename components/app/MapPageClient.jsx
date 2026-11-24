@@ -29,6 +29,7 @@ import { StatsStrip, usePublicStats } from './StatsStrip';
 import { useCityEye } from './CityEyeProvider';
 import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 import { IS_PUBLIC_SITE } from '../../lib/site';
+import { filterByPlace } from '../../lib/placeFilter';
 import { DOT_STAGES, dotStage } from '../../lib/client/yandexMapVisuals';
 import { useCurrentPlace, useTerritory } from '../../lib/client/territory';
 import {
@@ -239,7 +240,7 @@ export default function MapPageClient() {
   const { territory, slug } = useTerritory();
   const { place } = useCurrentPlace();
   const { analyticsOverview } = useAnalyticsOverview();
-  const publicStats = usePublicStats();
+  const publicStats = usePublicStats({ enabled: IS_PUBLIC_SITE });
   const [stackRef, stackBottom] = useStackBottom();
   // Below the header stack; until measured, where the bar alone ends.
   const belowStack = (fallback) => ({ top: stackBottom ? stackBottom + 12 : fallback });
@@ -270,9 +271,15 @@ export default function MapPageClient() {
   const layerList = layersFor(kind);
 
   // Everything the residents' map can draw: the reports and, for waste, the sites.
-  const records = useMemo(
+  const allRecords = useMemo(
     () => (IS_PUBLIC_SITE ? [...reports, ...siteRecords(page?.sites)] : reports),
     [page?.sites, reports],
+  );
+  // Dots, layer counts and the list: only the chosen place, as the numbers
+  // above count it (lib/placeFilter). A link to a report elsewhere still opens.
+  const records = useMemo(
+    () => (IS_PUBLIC_SITE ? filterByPlace(allRecords, place) : allRecords),
+    [allRecords, place],
   );
   const byLayer = useMemo(
     () => splitByLayer(records, kind, undefined, layers),
@@ -316,9 +323,9 @@ export default function MapPageClient() {
   const selectedReport = useMemo(
     () =>
       filteredReports.find((report) => String(report.id) === String(selectedReportId)) ||
-      records.find((report) => String(report.id) === String(selectedReportId)) ||
+      allRecords.find((report) => String(report.id) === String(selectedReportId)) ||
       null,
-    [filteredReports, records, selectedReportId],
+    [allRecords, filteredReports, selectedReportId],
   );
   const isSite = selectedReport?.source === 'waste_site';
 
@@ -342,12 +349,12 @@ export default function MapPageClient() {
   );
   useEffect(() => {
     // Wait for the data: a link to a report is not dropped while it loads.
-    if (!selectedReportId || loading || records.length === 0) return;
-    const exists = records.some((report) => String(report.id) === String(selectedReportId));
+    if (!selectedReportId || loading || allRecords.length === 0) return;
+    const exists = allRecords.some((report) => String(report.id) === String(selectedReportId));
     if (!exists) {
       router.replace(mapHref({ layers: layersParam }));
     }
-  }, [layersParam, loading, records, router, selectedReportId]);
+  }, [allRecords, layersParam, loading, router, selectedReportId]);
 
   function selectReport(report) {
     router.replace(mapHref({ report: String(report.id), layers: layersParam }), { scroll: false });

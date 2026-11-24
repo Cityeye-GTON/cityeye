@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useCurrentPlace, useTerritorySlug } from '../../lib/client/territory';
-import { changeText, formatDays } from '../../lib/client/statsFormat';
+import { FIGURE_PERIOD, figureChange, formatDays } from '../../lib/client/statsFormat';
 
 /**
  * The four 30-day numbers of the chosen place: on the home page in full, on
@@ -12,8 +12,11 @@ import { changeText, formatDays } from '../../lib/client/statsFormat';
 // The places list may not come; then the numbers are the whole territory's.
 const PLACES_WAIT_MS = 6000;
 
-/** The stats of the chosen territory and place; refetched when either changes. */
-export function usePublicStats() {
+/**
+ * The stats of the chosen territory and place; refetched when either changes.
+ * `enabled: false` (a staff map) asks nothing.
+ */
+export function usePublicStats({ enabled = true } = {}) {
   const slug = useTerritorySlug();
   const { place, territories } = useCurrentPlace();
   const [waited, setWaited] = useState(false);
@@ -26,7 +29,7 @@ export function usePublicStats() {
 
   // Wait for the places so the first numbers are already the chosen place's.
   const ready = territories.length > 0 || waited;
-  const key = ready ? `${slug}|${place?.id ?? ''}` : '';
+  const key = enabled && ready ? `${slug}|${place?.id ?? ''}` : '';
 
   useEffect(() => {
     if (!key) return undefined;
@@ -46,11 +49,11 @@ export function usePublicStats() {
     };
   }, [key, place?.id, slug]);
 
-  const current = state.key === key;
+  const current = Boolean(key) && state.key === key;
   return {
     stats: current ? state.stats : null,
     error: current && state.error,
-    loading: !current,
+    loading: enabled && !current,
   };
 }
 
@@ -69,11 +72,16 @@ function figures(stats) {
   ].map((item) => ({
     ...item,
     text: item.text ?? String(item.value ?? 0),
-    change: changeText(item.value, stats.prev?.[item.id]),
+    period: FIGURE_PERIOD[item.id],
+    change: figureChange(stats, item.id),
   }));
 }
 
 const LABELS = ['Решено', 'В работе', 'Среднее время решения', 'Просрочено'];
+const PERIODS = Object.values(FIGURE_PERIOD);
+// A snapshot («сейчас») is compared with the state a month ago.
+const SNAPSHOT = new Set([1, 3]);
+const SHORT = ['Решено', 'В работе', 'Среднее время', 'Просрочено'];
 
 export function StatsStrip({ stats, loading = false, error = false, compact = false }) {
   if (compact) return <CompactStrip stats={stats} loading={loading} error={error} />;
@@ -108,9 +116,16 @@ export function StatsStrip({ stats, loading = false, error = false, compact = fa
                 <span className="block h-[30px] w-16 animate-pulse rounded-[8px] bg-city-surface2 sm:h-[34px]" />
               )}
             </dd>
-            <dd className="mt-auto pt-3 text-[13px] text-city-muted">
-              за 30 дней
-              {item?.change && <span className="ml-2 text-city-text">{item.change}</span>}
+            <dd className="mt-auto flex flex-wrap gap-x-2 pt-3 text-[13px] text-city-muted">
+              <span>{PERIODS[index]}</span>
+              {item?.change && (
+                <span className="text-city-text">
+                  {item.change}
+                  {SNAPSHOT.has(index) && (
+                    <span className="hidden text-city-muted sm:inline"> к прошлому месяцу</span>
+                  )}
+                </span>
+              )}
             </dd>
           </div>
         );
@@ -130,7 +145,6 @@ function CompactStrip({ stats, loading, error }) {
   const items = stats ? figures(stats) : null;
   return (
     <dl
-      aria-label="За 30 дней"
       aria-busy={loading || undefined}
       className="flex items-stretch overflow-x-auto rounded-[16px] border border-city-border bg-white [scrollbar-width:none]"
     >
@@ -142,7 +156,7 @@ function CompactStrip({ stats, loading, error }) {
             className="flex shrink-0 flex-col justify-center border-r border-city-border px-3 py-2 last:border-r-0 sm:px-4"
           >
             <dt className="whitespace-nowrap text-[12px] text-city-muted">
-              {index === 2 ? 'Среднее время' : label}
+              {SHORT[index]} · {PERIODS[index].replace('за 30 дней', '30 дн.')}
             </dt>
             <dd className="flex items-baseline gap-1.5 whitespace-nowrap">
               {item ? (
@@ -159,9 +173,6 @@ function CompactStrip({ stats, loading, error }) {
           </div>
         );
       })}
-      <div className="flex shrink-0 items-center whitespace-nowrap px-3 text-[12px] text-city-muted sm:px-4">
-        за 30 дней
-      </div>
     </dl>
   );
 }

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /** Tests for the 30-day public stats. Run: node scripts/testPublicStats.mjs */
 import { computeStats, filterByPlace } from '../lib/server/publicStats.js';
-import { changeText, formatDays } from '../lib/client/statsFormat.js';
+import { changeText, figureChange, formatDays } from '../lib/client/statsFormat.js';
+import { filterByPlace as sharedFilter } from '../lib/placeFilter.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -173,6 +174,28 @@ assert(changeText(12, 0) === null, 'previous 0 → no comparison');
 assert(changeText(11, 10) === '↑ 10%', 'up');
 assert(changeText(88, 100) === '↓ 12%', 'down');
 assert(changeText(5, 5) === 'без изменений', 'same');
+const noneNow = { resolved: 0, avg_days: 0, prev: { resolved: 3, avg_days: 2 } };
+assert(figureChange(noneNow, 'avg_days') === null, 'average: nothing solved now → no «↓ 100%»');
+const nonePrev = { resolved: 2, avg_days: 4, prev: { resolved: 0, avg_days: 0 } };
+assert(figureChange(nonePrev, 'avg_days') === null, 'average: nothing solved before → none');
+const both = { resolved: 2, avg_days: 3, prev: { resolved: 4, avg_days: 6 } };
+assert(figureChange(both, 'avg_days') === '↓ 50%', 'average compared when both solved');
+assert(figureChange(noneNow, 'resolved') === '↓ 100%', 'solved still compared');
+
+console.log('shared place filter');
+assert(sharedFilter === filterByPlace, 'server re-exports the same function the map uses');
+const town = { id: 'c', kind: 'city', lat: 50.41, lng: 80.23, zoom: 13 };
+const district = { id: 'd1', kind: 'district', lat: 48.9, lng: 79.2, zoom: 12 };
+const recs = [
+  { id: 1, lat: 50.42, lng: 80.24, district_id: 'c' },
+  { id: 2, lat: 48.9, lng: 79.2, district_id: 'd1' },
+  { id: 3, lat: 50.0, lng: 80.0 },
+  { id: 4, lat: 48.91, lng: 79.21 },
+];
+const idList = (list) => list.map((r) => r.id).join(',');
+assert(idList(sharedFilter(recs, town)) === '1', 'town: by distance');
+assert(idList(sharedFilter(recs, district)) === '2,4', 'district: by district id, else distance');
+assert(sharedFilter(recs, null) === recs, 'no place: everything');
 
 if (failed > 0) {
   console.log(`\n${failed} failed`);

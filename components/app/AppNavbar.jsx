@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCityEye } from './CityEyeProvider';
 import { buildDemoUser, DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
@@ -36,6 +37,14 @@ export function AppNavbar({ floating = false }) {
   const showDemoRoles = DEMO_AUTH_ENABLED && (!user || user.demo) && !IS_PUBLIC_SITE;
   const { slug, territory, territories, setTerritory } = useTerritory();
 
+  const navRef = useRef(null);
+  // On a phone the menu scrolls: bring the current page's tab into sight.
+  useEffect(() => {
+    navRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }, [pathname]);
+
   const visibleItems = NAV_ITEMS.filter((item) => {
     if (item.publicOnly) return IS_PUBLIC_SITE;
     if (item.staffOnly) return !IS_PUBLIC_SITE;
@@ -65,6 +74,7 @@ export function AppNavbar({ floating = false }) {
       )}
 
       <nav
+        ref={navRef}
         aria-label="Разделы"
         className="order-last flex w-full items-center gap-1 overflow-x-auto [scrollbar-width:none] after:block after:h-px after:w-4 after:shrink-0 after:content-[''] sm:order-none sm:w-auto sm:after:hidden"
       >
