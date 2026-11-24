@@ -24,7 +24,7 @@
     "test:case-memory": "node scripts/testCaseMemory.mjs",
     "test:confidence": "node scripts/testConfidence.mjs",
     "test:llm-client": "node scripts/testLlmClient.mjs",
-    "test:budget": "node scripts/testBudget.mjs && node scripts/testPublicStats.mjs",
+    "test:budget": "node scripts/testBudget.mjs",
     "eval:classifier": "node scripts/classifierEval.mjs",
     "eval:classifier:grid": "node scripts/classifierEval.mjs --threshold-grid",
     "test:photo-key": "node scripts/testPhotoKey.mjs",

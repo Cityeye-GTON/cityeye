@@ -48,6 +48,22 @@ assert(s.overdue === 1, `overdue 1 (${s.overdue})`);
 assert(s.prev.resolved === 1, `prev.resolved 1 (${s.prev.resolved})`);
 assert(s.prev.avg_days === 10, `prev.avg_days 10 (${s.prev.avg_days})`);
 
+console.log('null dates');
+const nd = computeStats(
+  [
+    item('n1', { due_at: null }), // open, no due date: not overdue
+    resolved('n2', 5, 3, { completion_image_url: 'x', created_at: null }), // no start: skipped
+    resolved('n3', 6, 2, { completion_image_url: 'y' }), // 4 days
+  ],
+  { now },
+);
+assert(nd.overdue === 0, `null due_at is not overdue (${nd.overdue})`);
+assert(nd.avg_days === 4, `avg_days skips null created_at (${nd.avg_days})`);
+assert(
+  nd.recent_resolved.every((r) => r.id !== 'n2'),
+  'recent_resolved skips null created_at',
+);
+
 console.log('previous period open items');
 const p = computeStats(
   [

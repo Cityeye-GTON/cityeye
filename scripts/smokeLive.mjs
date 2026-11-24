@@ -80,6 +80,23 @@ await checkPage('Сайт для жителей', PUBLIC);
   const reports = await get(`${PUBLIC}/api/public/reports?territory=waste-konaev`);
   check(reports.res.status === 200 && Array.isArray(reports.json?.items), 'territory reports load', String(reports.res.status));
   check(!hasKeyDeep(reports.json, ['body', 'chat_id', 'reporter_name', 'email']), 'no personal data in public reports');
+  for (const slug of ['voice-abai', 'waste-konaev']) {
+    const stats = await get(`${PUBLIC}/api/public/stats?territory=${slug}`);
+    const j = stats.json;
+    check(stats.res.status === 200, `${slug}: stats answer 200`, String(stats.res.status));
+    check(
+      ['resolved', 'in_work', 'avg_days', 'overdue'].every((k) => typeof j?.[k] === 'number') &&
+        typeof j?.prev?.resolved === 'number' &&
+        Array.isArray(j?.recent_resolved),
+      `${slug}: stats have numeric fields`,
+    );
+    check(
+      !hasKeyDeep(j, ['body', 'address', 'description', 'user_name', 'chat_id']),
+      `${slug}: no personal data in stats`,
+    );
+  }
+  const noStats = await get(`${PUBLIC}/api/public/stats?territory=nope`);
+  check(noStats.res.status === 404, 'stats: unknown territory is 404', String(noStats.res.status));
   const staffScreen = await get(`${PUBLIC}/d/voice-abai/topics`, { redirect: 'follow' });
   check(!staffScreen.res.url.includes('/topics'), 'staff screens are not on the residents site', staffScreen.res.url);
   const signIn = await get(`${PUBLIC}/auth/sign-in`, { redirect: 'follow' });
