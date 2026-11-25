@@ -7,7 +7,9 @@ import {
   getProblemAppeals,
   resolveVoiceProblem,
 } from '../../lib/client/api';
+import { uploadPhoto } from '../../lib/client/photoUpload';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { PhotoPicker } from '../ui/PhotoPicker';
 import {
   BUTTON_DANGER,
   BUTTON_PRIMARY,
@@ -89,6 +91,8 @@ export function ProblemStatus({ problem }) {
 export function ResolveForm({ problem, roleId, onDone }) {
   const { t, errorText } = useI18n();
   const [note, setNote] = useState('');
+  // Optional photo «после»: sent only with «Закрыть», shown to residents.
+  const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -96,7 +100,8 @@ export function ResolveForm({ problem, roleId, onDone }) {
     setBusy(true);
     setError(null);
     try {
-      await resolveVoiceProblem(problem.id, note, roleId);
+      const afterPhotoUrl = photo ? await uploadPhoto(photo, { prefix: 'after' }) : null;
+      await resolveVoiceProblem(problem.id, note, roleId, afterPhotoUrl);
       await onDone();
     } catch (resolveError) {
       setError(errorText(resolveError, 'resolve.failed'));
@@ -129,7 +134,11 @@ export function ResolveForm({ problem, roleId, onDone }) {
           className="mt-1 w-full rounded-lg border border-city-border p-2 text-[13px] text-city-text"
         />
       </label>
-      <div className="mt-1 flex flex-wrap gap-2">
+      <div className="mt-2">
+        <PhotoPicker file={photo} onChange={setPhoto} label={t('resolve.afterPhoto')} />
+        <p className="mt-1 text-[12px] text-city-muted">{t('resolve.afterPhotoHint')}</p>
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
         <button
           type="button"
           disabled={busy || (Boolean(problem.in_progress_at) && !note.trim())}
@@ -451,6 +460,18 @@ export function ProblemDrawer({ problem, roleId, open, onClose, onDone }) {
               </Fact>
               {problem.resolution_note && (
                 <Fact label={text('result')}>{problem.resolution_note}</Fact>
+              )}
+              {problem.status === 'resolved' && problem.after_photo_url && (
+                <Fact label={t('task.after')}>
+                  <a href={problem.after_photo_url} target="_blank" rel="noreferrer">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={problem.after_photo_url}
+                      alt={t('task.after')}
+                      className="ml-auto h-24 w-32 rounded-lg border border-city-border object-cover"
+                    />
+                  </a>
+                </Fact>
               )}
               {problem.ratings && (
                 <Fact label={text('ratings')}>

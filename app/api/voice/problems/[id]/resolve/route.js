@@ -8,6 +8,10 @@ import { scrubPersonalData } from '../../../../../../lib/voice/privacy.js';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+// The same rule as the database: only photos from this project's storage.
+const PHOTO_URL =
+  /^https:\/\/dvwfjpqbnusjegwtpyau\.supabase\.co\/storage\/v1\/object\/public\/reports-images\/[A-Za-z0-9._-]+$/;
+
 export async function POST(request, { params }) {
   const limit = await enforceRateLimit(request, {
     bucket: 'voice-resolve',
@@ -33,6 +37,13 @@ export async function POST(request, { params }) {
   }
 
   const body = await request.json().catch(() => ({}));
+  const afterPhotoUrl =
+    typeof body?.after_photo_url === 'string' && body.after_photo_url.trim()
+      ? body.after_photo_url.trim()
+      : null;
+  if (afterPhotoUrl && !PHOTO_URL.test(afterPhotoUrl)) {
+    return NextResponse.json({ error: 'Фото не принято. Загрузите его ещё раз.' }, { status: 400 });
+  }
 
   // The note is shown publicly, so it goes through the same scrubbing.
   const result = await supabase.rpc('voice_resolve_problem', {
@@ -40,6 +51,8 @@ export async function POST(request, { params }) {
     p_note: typeof body?.note === 'string' ? scrubPersonalData(body.note) : null,
     p_actor_role: actor.role,
     p_via_demo: actor.viaDemo,
+    // Optional photo «после»; the database accepts only this project's storage.
+    p_after_photo_url: afterPhotoUrl,
   });
   return respondToRule('voice_resolve_problem', result);
 }

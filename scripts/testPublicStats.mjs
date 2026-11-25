@@ -340,6 +340,44 @@ assert(doneItem.description.endsWith('Яма заделана.'), 'resolved: the
 assert(!JSON.stringify(doneItem).includes('Внутренняя заметка'), 'resolved: no progress notes');
 assert(!('updates' in doneItem), 'no updates field');
 
+console.log('photo «после» of a voice problem');
+const AFTER =
+  'https://dvwfjpqbnusjegwtpyau.supabase.co/storage/v1/object/public/reports-images/after-1.jpg';
+const photoItem = voiceReportItem(
+  problem({
+    status: 'resolved',
+    resolved_at: ago(1),
+    resolution_note: 'Сделано.',
+    after_photo_url: AFTER,
+  }),
+  names,
+);
+assert(
+  photoItem.completion_image_url === AFTER,
+  'resolved: completion_image_url from after_photo_url',
+);
+assert(doneItem.completion_image_url === null, 'resolved without a photo: null');
+assert(
+  voiceReportItem(problem({ after_photo_url: AFTER }), names).completion_image_url === null,
+  'open problem: no photo shown',
+);
+assert(
+  voiceReportItem(
+    problem({
+      status: 'resolved',
+      resolved_at: ago(1),
+      after_photo_url: 'https://example.com/a.jpg',
+    }),
+    names,
+  ).completion_image_url === null,
+  'a URL outside the project storage is not published',
+);
+const photoStats = computeStats([photoItem], { now: Date.now(), periodDays: 30 });
+assert(
+  photoStats.recent_resolved.length === 1 && photoStats.recent_resolved[0].photo_after === AFTER,
+  'stats: the voice photo appears in «Недавно решено»',
+);
+
 if (failed > 0) {
   console.log(`\n${failed} failed`);
   process.exit(1);
