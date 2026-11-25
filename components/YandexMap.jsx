@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { createMap, MAP_ENGINE } from '../lib/client/mapEngine';
+import { createMap, fitYandexMap, MAP_ENGINE } from '../lib/client/mapEngine';
 import { loadYmapsModule, waitForYmaps } from '../lib/client/yandexMapLoader';
 import {
   buildHeatmapLayerConfig,
@@ -86,6 +86,11 @@ function createPinPlacemark(ymaps, pin, selectedReportId, markerStyle = 'pin') {
       hideIconOnBalloonOpen: false,
     },
   );
+}
+
+/** The margin for fitPoints: the page's function, or the default. */
+function fitMarginOf(fitPoints) {
+  return typeof fitPoints === 'function' ? fitPoints() : undefined;
 }
 
 /** How many dots and heat points are on the map now, readable from the page (data-dots, data-heat). */
@@ -269,11 +274,16 @@ function YandexMapClassic({
   onReportSelect,
   center = DEFAULT_CENTER,
   zoom = DEFAULT_ZOOM,
+  // The whole region: once the dots arrive, show them all (`zoom` for one).
+  // true, or a function giving the margin [top, right, bottom, left] that
+  // the page's own panels cover.
+  fitPoints = false,
 }) {
   // Starting position only. To move to another place, remount with a new key.
   const initialViewRef = useRef({ center, zoom });
   const containerRef = useRef(null);
   const mapRef = useRef(null);
+  const fittedRef = useRef(false);
   const userPlacemarkRef = useRef(null);
   const pinsRef = useRef([]);
   const clustererRef = useRef(null);
@@ -550,6 +560,17 @@ function YandexMapClassic({
     hotspotObjectsRef.current = nextObjects;
   }, [heatmapMode, hotspots, mapState]);
 
+  // Once, before a selected dot is centred: a dot chosen by link wins.
+  useEffect(() => {
+    if (!fitPoints || fittedRef.current || !mapRef.current || mapState !== 'ready') return;
+    const points = reports.map(getCoords).filter(Boolean);
+    if (points.length === 0) return;
+    fittedRef.current = true;
+    if (selectedReportId == null) {
+      fitYandexMap(mapRef.current, points, initialViewRef.current.zoom, fitMarginOf(fitPoints));
+    }
+  }, [fitPoints, mapState, reports, selectedReportId]);
+
   useEffect(() => {
     if (!mapRef.current || interactive) return;
 
@@ -602,10 +623,15 @@ function TwoGisMap({
   onReportSelect,
   center = DEFAULT_CENTER,
   zoom = DEFAULT_ZOOM,
+  // The whole region: once the dots arrive, show them all (`zoom` for one).
+  // true, or a function giving the margin [top, right, bottom, left] that
+  // the page's own panels cover.
+  fitPoints = false,
 }) {
   const initialViewRef = useRef({ center, zoom });
   const containerRef = useRef(null);
   const mapRef = useRef(null);
+  const fittedRef = useRef(false);
   const handlersRef = useRef({ onLocationSelect, onReportSelect });
   const [selectedAddress, setSelectedAddress] = useState('');
   const [mapState, setMapState] = useState('loading');
@@ -761,6 +787,18 @@ function TwoGisMap({
     }
     return () => objects.forEach((object) => object.remove());
   }, [mapState, heatmapPoints, hotspots, showHeat]);
+
+  // Once, before a selected dot is centred: a dot chosen by link wins.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!fitPoints || fittedRef.current || !map || mapState !== 'ready') return;
+    const points = reports.map(getCoords).filter(Boolean);
+    if (points.length === 0) return;
+    fittedRef.current = true;
+    if (selectedReportId == null) {
+      map.fitTo(points, initialViewRef.current.zoom, fitMarginOf(fitPoints));
+    }
+  }, [fitPoints, mapState, reports, selectedReportId]);
 
   useEffect(() => {
     const map = mapRef.current;

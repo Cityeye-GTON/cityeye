@@ -118,6 +118,18 @@ const YandexMap = dynamic(() => import('../YandexMap'), {
   loading: () => <div className="absolute inset-0 bg-[#dfe6df]" />,
 });
 
+/**
+ * The map's edges the residents' panels cover, [top, right, bottom, left] in
+ * pixels: the header with the numbers, the bottom sheet, and on a wide screen
+ * the list on the left (shown from lg, 1024 px).
+ */
+function clearOfPanels() {
+  const width = window.innerWidth;
+  if (width < 640) return [200, 24, 170, 24];
+  if (width < 1024) return [180, 40, 190, 40];
+  return [180, 60, 190, 380];
+}
+
 const FILTERS = [
   { id: 'all', label: 'Все обращения', color: '#0b4ea2', icon: Sparkles },
   { id: 'priority', label: 'Срочные', color: '#dc2626', icon: CircleAlert },
@@ -378,6 +390,8 @@ export default function MapPageClient() {
                 : undefined
           }
           zoom={place?.zoom ?? territory?.map_zoom}
+          // Residents with «Вся область»: open on all the dots, not the stored centre.
+          fitPoints={IS_PUBLIC_SITE && !place ? clearOfPanels : false}
           reports={filteredReports}
           heatmapPoints={filteredHeatmapPoints}
           // Hotspot captions belong to the staff view; residents see the heat itself.

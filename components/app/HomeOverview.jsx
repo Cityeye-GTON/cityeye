@@ -172,6 +172,8 @@ function MiniMap({ territory, slug, place }) {
             markerStyle="dot"
             center={place ? [place.lat, place.lng] : [territory.map_lat, territory.map_lng]}
             zoom={place?.zoom ?? territory.map_zoom}
+            // «Вся область»: the stored centre may leave whole towns off-screen.
+            fitPoints={!place}
             reports={dots}
             heatmapPoints={[]}
             hotspots={[]}
