@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { enforceRateLimit, rateLimitResponse } from '../../../../../../lib/server/rateLimit.js';
 import { forgetPublicReports } from '../../../../../../lib/server/publicReports.js';
 import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
-import { UUID, clientIp, supportHash } from '../../../../../../lib/server/support.js';
+import { UUID, addressKey, clientIp, supportHash } from '../../../../../../lib/server/support.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,7 @@ const reply = (body, status = 200) => NextResponse.json(body, { status, headers:
 const FAILURES = {
   P0002: [404, 'Проблема не найдена'],
   P0001: [409, 'Проблема уже решена'],
-  P0003: [429, 'Слишком много поддержек с этого адреса, попробуйте позже'],
+  P0003: [429, 'С этого адреса уже поддержали — попробуйте позже'],
   22023: [400, 'Неверный запрос'],
 };
 
@@ -25,7 +25,12 @@ const FAILURES = {
  * come back.
  */
 export async function POST(request, { params }) {
-  const limit = await enforceRateLimit(request, { bucket: 'public-support', max: 30, windowSec: 60 });
+  const limit = await enforceRateLimit(request, {
+    bucket: 'public-support',
+    max: 30,
+    windowSec: 60,
+    ipOnly: true,
+  });
   if (!limit.allowed) return rateLimitResponse(limit);
 
   const id = (await params).id;
@@ -45,7 +50,7 @@ export async function POST(request, { params }) {
     const { data, error } = await createServiceSupabaseClient().rpc('voice_support_toggle', {
       p_problem_id: id.toLowerCase(),
       p_supporter_hash: await supportHash(`supporter:${supporter.toLowerCase()}`),
-      p_ip_hash: await supportHash(`ip:${clientIp(request)}`),
+      p_ip_hash: await supportHash(`ip:${addressKey(clientIp(request))}`),
       p_on: body.on,
     });
     if (error) {
@@ -56,9 +61,12 @@ export async function POST(request, { params }) {
     }
     // The new number should show on the map and in the feed at once.
     forgetPublicReports('voice-abai');
-    return reply({ support_count: Number(data?.support_count) || 0, supported: data?.supported === true });
-  } catch {
-    console.error('[support] failed');
+    return reply({
+      support_count: Number(data?.support_count) || 0,
+      supported: data?.supported === true,
+    });
+  } catch (error) {
+    console.error('[support] failed:', error?.name, error?.code);
     return reply({ error: 'Не удалось сохранить' }, 500);
   }
 }

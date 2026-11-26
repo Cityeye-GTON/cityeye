@@ -64,10 +64,13 @@ async function cleanup() {
         if (error) throw error;
       },
     ],
-    ['problem', async () => {
-      const errs = await deleteAppeals([], id ? [id] : []);
-      if (errs.length) throw new Error(errs.join('; '));
-    }],
+    [
+      'problem',
+      async () => {
+        const errs = await deleteAppeals([], id ? [id] : []);
+        if (errs.length) throw new Error(errs.join('; '));
+      },
+    ],
     [
       'leftovers',
       async () => {
@@ -111,12 +114,21 @@ async function main() {
   check(again.json?.support_count === 1, 'same supporter again: still 1', again.text);
   const other = await vote(id, b, true);
   check(other.res.status === 429, 'another supporter from the same address: 429', other.text);
+  check(
+    other.json?.error === 'С этого адреса уже поддержали — попробуйте позже',
+    'refusal message is the neutral one',
+    other.text,
+  );
   check(leaks(other.text).length === 0, 'refusal leaks nothing');
 
   console.log('\nThe count reaches the residents');
   const feed = await call('GET', `/api/public/reports?territory=${TERRITORY}`);
   const item = (feed.json?.items ?? []).find((x) => x.problem_id === id);
-  check(item?.support_count === 1, 'public report shows support_count 1', String(item?.support_count));
+  check(
+    item?.support_count === 1,
+    'public report shows support_count 1',
+    String(item?.support_count),
+  );
 
   console.log('\nRemove');
   const off = await vote(id, a, false);
@@ -131,7 +143,10 @@ async function main() {
   check(badId.res.status === 400, 'bad problem id: 400', String(badId.res.status));
   const badSupporter = await vote(id, 'nope', true);
   check(badSupporter.res.status === 400, 'bad supporter: 400', String(badSupporter.res.status));
-  const badOn = await call('POST', `/api/public/problems/${id}/support`, { supporter: a, on: 'yes' });
+  const badOn = await call('POST', `/api/public/problems/${id}/support`, {
+    supporter: a,
+    on: 'yes',
+  });
   check(badOn.res.status === 400, 'on not boolean: 400', String(badOn.res.status));
   const unknown = await vote(randomUUID(), a, true);
   check(unknown.res.status === 404, 'unknown problem: 404', String(unknown.res.status));
