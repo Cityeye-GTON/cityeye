@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Check } from 'lucide-react';
 import { isSupported, rememberSupport, supporterId } from '../../lib/client/supporter';
 
@@ -20,6 +20,10 @@ function subscribe(callback) {
  * «Поддержать» a «Голос района» problem: one vote per browser, a second press
  * takes it back. Only visible: the queue and deadlines do not change.
  * A closed problem shows its count only.
+ *
+ * The «supported» mark is this browser's own memory (lib/client/supporter):
+ * it is not checked against the server on load, only replaced by the
+ * server's answer after a press. The shown count never goes below zero.
  */
 export default function SupportButton({ problemId, count = 0, closed = false, className = '' }) {
   const stored = useSyncExternalStore(
@@ -31,6 +35,8 @@ export default function SupportButton({ problemId, count = 0, closed = false, cl
   const [local, setLocal] = useState(null);
   const [baseCount, setBaseCount] = useState(count);
   const [busy, setBusy] = useState(false);
+  // Set synchronously: a second press before React re-renders sends nothing.
+  const inFlight = useRef(false);
   const [solved, setSolved] = useState(false);
   const [note, setNote] = useState('');
 
@@ -47,7 +53,7 @@ export default function SupportButton({ problemId, count = 0, closed = false, cl
   }, [note]);
 
   const supported = local?.supported ?? stored;
-  const shown = local?.count ?? baseCount;
+  const shown = Math.max(0, local?.count ?? baseCount);
   const label = `Поддержали: ${shown}`;
 
   if (closed || solved) {
@@ -59,7 +65,8 @@ export default function SupportButton({ problemId, count = 0, closed = false, cl
   }
 
   async function toggle() {
-    if (busy) return;
+    if (inFlight.current) return;
+    inFlight.current = true;
     const on = !supported;
     const before = { supported, count: shown };
     setLocal({ supported: on, count: Math.max(0, shown + (on ? 1 : -1)) });
@@ -73,7 +80,10 @@ export default function SupportButton({ problemId, count = 0, closed = false, cl
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setLocal({ supported: data.supported === true, count: Number(data.support_count) || 0 });
+        setLocal({
+          supported: data.supported === true,
+          count: Math.max(0, Number(data.support_count) || 0),
+        });
         rememberSupport(problemId, data.supported === true);
         window.dispatchEvent(new Event(EVENT));
         return;
@@ -86,6 +96,7 @@ export default function SupportButton({ problemId, count = 0, closed = false, cl
       setLocal(before);
       setNote('Нет связи, попробуйте ещё раз');
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

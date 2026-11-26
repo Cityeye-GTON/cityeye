@@ -482,7 +482,7 @@ export default function MapPageClient() {
                             </span>
                           )}
                           <span className="mt-0.5 block text-[12px]" style={{ color: stage.color }}>
-                            {stage.label}
+                            {stage.one ?? stage.label}
                           </span>
                         </span>
                       </button>

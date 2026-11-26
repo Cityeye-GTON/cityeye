@@ -33,7 +33,7 @@ function Stage({ report }) {
         className="h-2.5 w-2.5 rounded-full"
         style={{ background: stage.color }}
       />
-      {stage.label}
+      {stage.one ?? stage.label}
     </span>
   );
 }
@@ -142,7 +142,12 @@ export default function FeedTab({ reports = [], loading = false, onOpenReportOnM
             </Link>
           )}
         </div>
-        <div role="group" aria-label="Отбор" className="mt-3 flex flex-wrap gap-2">
+        {/* One row; on a phone it scrolls sideways instead of wrapping. */}
+        <div
+          role="group"
+          aria-label="Отбор"
+          className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 sm:gap-2 [scrollbar-width:none] sm:mx-0 sm:px-0"
+        >
           {FEED_FILTERS.map((item) => {
             const active = filter === item.id;
             return (
@@ -151,7 +156,7 @@ export default function FeedTab({ reports = [], loading = false, onOpenReportOnM
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(item.id)}
-                className={`inline-flex h-9 items-center rounded-[10px] border px-3 text-[13px] font-medium ${
+                className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-[10px] border px-2.5 text-[13px] sm:px-3 font-medium ${
                   active
                     ? 'border-gov-600 bg-gov-600 text-white'
                     : 'border-city-border bg-white text-city-text hover:border-gov-600'
