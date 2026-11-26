@@ -31,6 +31,8 @@ import { useAnalyticsOverview, useReportsResource } from './useRouteData';
 import { IS_PUBLIC_SITE } from '../../lib/site';
 import { filterByPlace } from '../../lib/placeFilter';
 import { DOT_STAGES, dotStage } from '../../lib/client/yandexMapVisuals';
+import { supportable } from '../../lib/client/feed';
+import SupportButton from './SupportButton';
 import { useCurrentPlace, useTerritory } from '../../lib/client/territory';
 import {
   heatPointsFor,
@@ -720,6 +722,16 @@ export default function MapPageClient() {
                 </span>
               </div>
 
+              {supportable(selectedReport) ? (
+                <SupportButton
+                  key={selectedReport.id}
+                  className="mt-4"
+                  problemId={selectedReport.problem_id}
+                  count={selectedReport.support_count ?? 0}
+                  closed={selectedReport.status === 'resolved'}
+                />
+              ) : null}
+
               <div className={isSite ? 'hidden' : 'mt-4 grid grid-cols-2 gap-2'}>
                 <InfoCard label="Источник" value={getReporterName(selectedReport)} />
                 <InfoCard
@@ -785,6 +797,15 @@ export default function MapPageClient() {
                   </>
                 )}
               </div>
+              {supportable(selectedReport) ? (
+                <SupportButton
+                  key={selectedReport.id}
+                  className="mt-3"
+                  problemId={selectedReport.problem_id}
+                  count={selectedReport.support_count ?? 0}
+                  closed={selectedReport.status === 'resolved'}
+                />
+              ) : null}
             </div>
           </div>
         </>
