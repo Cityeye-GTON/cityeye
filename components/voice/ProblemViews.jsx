@@ -321,6 +321,7 @@ const TEXT = {
     district: 'Район',
     service: 'Ответственный',
     appeals: 'Обращений',
+    supports: 'Поддержали',
     deadline: 'Срок',
     result: 'Результат',
     ratings: 'Оценки жителей',
@@ -347,6 +348,7 @@ const TEXT = {
     district: 'Аудан',
     service: 'Жауапты',
     appeals: 'Өтініш',
+    supports: 'Қолдағандар',
     deadline: 'Мерзім',
     result: 'Нәтиже',
     ratings: 'Тұрғындар бағасы',
@@ -455,6 +457,7 @@ export function ProblemDrawer({ problem, roleId, open, onClose, onDone }) {
               <Fact label={text('district')}>{problem.districtName ?? t('voice.noDistrict')}</Fact>
               <Fact label={text('service')}>{problem.serviceName}</Fact>
               <Fact label={text('appeals')}>{problem.appeal_count}</Fact>
+              <Fact label={text('supports')}>{problem.support_count ?? 0}</Fact>
               <Fact label={text('deadline')}>
                 <ProblemStatus problem={problem} />
               </Fact>
@@ -531,7 +534,7 @@ export function ProblemItem({ problem, roleId, onDone }) {
           </span>
           <span className="block truncate text-[13px] text-city-muted">
             {problem.districtName ?? t('voice.noDistrict')} · {problem.serviceName} ·{' '}
-            {problem.appeal_count}
+            {problem.appeal_count} · {text('supports')}: {problem.support_count ?? 0}
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">

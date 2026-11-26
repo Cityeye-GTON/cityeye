@@ -160,6 +160,21 @@ await checkPage('Сайт для жителей', PUBLIC);
     'stats: not kept by browsers (no-store)',
     String(fresh.res.headers.get('cache-control')),
   );
+  // «Поддержать»: only refusals; a real vote is never cast on live data.
+  const supportUrl = (id) => `${PUBLIC}/api/public/problems/${id}/support`;
+  const post = (url, body) =>
+    get(url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    });
+  const unknown = await post(supportUrl(crypto.randomUUID()), {
+    supporter: crypto.randomUUID(),
+    on: true,
+  });
+  check(unknown.res.status === 404, 'support: unknown problem is 404', String(unknown.res.status));
+  const garbage = await post(supportUrl(NOBODY), 'not json');
+  check(garbage.res.status === 400, 'support: garbage body is 400', String(garbage.res.status));
   const staffScreen = await get(`${PUBLIC}/d/voice-abai/topics`, { redirect: 'follow' });
   check(
     !staffScreen.res.url.includes('/topics'),
