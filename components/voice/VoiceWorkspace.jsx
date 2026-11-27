@@ -16,6 +16,7 @@ import {
 import { VoiceInput } from '../VoiceInput';
 import { MapPanel } from '../ui/MapPanel';
 import { KeepAlive } from '../directions/KeepAlive';
+import SituationScreen from '../directions/SituationScreen';
 import { RuleSettingsForm } from '../directions/RuleSettingsForm';
 import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
@@ -45,6 +46,50 @@ const STAFF_ROLES = ['operator', 'service', 'akimat'];
 const PERIOD_OPTIONS = [7, 30, 90];
 const DEFAULT_DAYS = 30;
 
+function VoiceLegend() {
+  const { t } = useI18n();
+  return (
+    <MapLegend storageKey="voice-legend">
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-red-600" />
+        {t('voice.legendProblem')}
+      </li>
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-slate-400" />
+        {t('voice.legendClosed')}
+      </li>
+      <li className="flex items-center gap-1.5">
+        <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-gov-600/40" />
+        {t('voice.legendCells')}
+      </li>
+    </MapLegend>
+  );
+}
+
+/** The situation center with the cabinet's own map: every problem and the appeal cells. */
+function SituationTab({ direction, overview, roleId, refresh, active }) {
+  return (
+    <SituationScreen
+      kind="voice"
+      direction={direction}
+      roleId={roleId}
+      active={active}
+      onRefreshed={refresh}
+      map={
+        <>
+          <VoiceMap
+            center={[direction.map_lat, direction.map_lng]}
+            zoom={direction.map_zoom}
+            problems={overview.problems}
+            cells={overview.cells}
+          />
+          <VoiceLegend />
+        </>
+      }
+    />
+  );
+}
+
 function MapScreen({ direction, overview, roleId, refresh }) {
   const [selectedId, setSelectedId] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -68,20 +113,7 @@ function MapScreen({ direction, overview, roleId, refresh }) {
             }}
           />
         </div>
-        <MapLegend storageKey="voice-legend">
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-red-600" />
-            {t('voice.legendProblem')}
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-            {t('voice.legendClosed')}
-          </li>
-          <li className="flex items-center gap-1.5">
-            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-gov-600/40" />
-            {t('voice.legendCells')}
-          </li>
-        </MapLegend>
+        <VoiceLegend />
       </div>
       <MapPanel
         title={selected ? selected.topicName : t('voice.openCount', { n: open.length })}
@@ -700,6 +732,9 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
       </KeepAlive>
       <KeepAlive active={screenId === 'topics'}>
         <ProblemsScreen {...props} actions={<VoiceExcelButton overview={overview} days={days} />} />
+      </KeepAlive>
+      <KeepAlive active={screenId === 'situation'}>
+        <SituationTab {...props} active={screenId === 'situation'} />
       </KeepAlive>
       <KeepAlive active={screenId === 'log'}>
         <LogScreen {...props} />

@@ -107,6 +107,23 @@ for (const [moduleId, roleId] of [
   );
   assert(main.length <= 4, `${moduleId}/${roleId}: at most 4 main menu items (${main.length})`);
 }
+console.log('situation center');
+for (const moduleId of ['waste_sites', 'district_voice']) {
+  const situation = screen(moduleId, 'situation');
+  assert(Boolean(situation), `${moduleId}: has the situation center`);
+  assert(
+    JSON.stringify([...(situation?.roles ?? [])].sort()) === JSON.stringify(['akimat', 'leader']),
+    `${moduleId}: situation center is for akimat and leader only`,
+  );
+  assert(
+    situation?.label === 'Ситуационный центр' && situation?.label_kk === 'Жағдай орталығы',
+    `${moduleId}: situation center is named in both languages`,
+  );
+  assert(situation?.ready === true, `${moduleId}: situation center is ready`);
+  for (const roleId of ['resident', 'operator', 'service', 'inspector', 'carrier']) {
+    assert(!canSeeScreen(situation, roleId), `${moduleId}: ${roleId} does not see it`);
+  }
+}
 assert(
   !canSeeScreen(screen('district_voice', 'appeals'), 'resident'),
   'public does not see appeals',

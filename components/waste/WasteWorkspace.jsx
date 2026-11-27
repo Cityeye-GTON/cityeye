@@ -10,6 +10,7 @@ import { MapPanel } from '../ui/MapPanel';
 import { PhotoPicker } from '../ui/PhotoPicker';
 import { useDirectionNav } from '../directions/DirectionNav';
 import { KeepAlive } from '../directions/KeepAlive';
+import SituationScreen from '../directions/SituationScreen';
 import { RuleSettingsForm } from '../directions/RuleSettingsForm';
 import { TelegramLinkCard } from '../directions/TelegramLinkCard';
 import { MembersPanel } from '../directions/MembersPanel';
@@ -1358,6 +1359,45 @@ function SettingsScreen({ direction, data, roleId, refresh }) {
   );
 }
 
+/** The situation center with the cabinet's own map: every site in its current state. */
+function SituationTab({ direction, data, roleId, refresh, active }) {
+  const { t, localized } = useI18n();
+  return (
+    <SituationScreen
+      kind="waste"
+      direction={direction}
+      roleId={roleId}
+      active={active}
+      onRefreshed={refresh}
+      map={
+        <>
+          <SiteMap
+            center={[direction.map_lat, direction.map_lng]}
+            zoom={direction.map_zoom}
+            sites={data.sites}
+            settings={data.settings}
+          />
+          <MapLegend storageKey="waste-legend">
+            {[
+              ...Object.entries(SITE_STATUSES).map(([id, meta]) => ({
+                id,
+                color: meta.color,
+                label: localized(meta),
+              })),
+              { id: 'stale', color: '#94a3b8', label: t('waste.noFresh') },
+            ].map((entry) => (
+              <li key={entry.id} className="flex min-h-6 items-center gap-1.5 px-1.5">
+                <StatusDot color={entry.color} />
+                {entry.label}
+              </li>
+            ))}
+          </MapLegend>
+        </>
+      }
+    />
+  );
+}
+
 const SCREENS = {
   today: WasteToday,
   map: MapScreen,
@@ -1366,6 +1406,7 @@ const SCREENS = {
   log: LogScreen,
   settings: SettingsScreen,
   summary: SummaryScreen,
+  situation: SituationTab,
 };
 
 export default function WasteWorkspace({ direction, screenId, roleId, navKey }) {

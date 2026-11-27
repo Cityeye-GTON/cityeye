@@ -14,6 +14,7 @@ import {
   Map as MapIcon,
   MapPin,
   MessagesSquare,
+  MonitorPlay,
   PieChart,
   ScrollText,
   Settings,
@@ -50,7 +51,6 @@ const MODULE_WORKSPACES = {
   }),
 };
 
-
 const YandexMap = dynamic(() => import('../YandexMap'), {
   ssr: false,
   loading: () => <div className="h-full w-full bg-city-surface2" />,
@@ -67,6 +67,7 @@ const SCREEN_ICONS = {
   appeals: MessagesSquare,
   topics: PieChart,
   settings: Settings,
+  situation: MonitorPlay,
 };
 
 // Height of the phone's bottom menu, shared with what sits above it.
