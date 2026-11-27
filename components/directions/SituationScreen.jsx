@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { getSituation } from '../../lib/client/api';
-import { INITIAL_ACCESS, nextAccessState } from '../../lib/directions/situationView';
+import {
+  createRefreshGate,
+  INITIAL_ACCESS,
+  nextAccessState,
+} from '../../lib/directions/situationView';
 import { useI18n } from '../../lib/i18n/useI18n';
 import {
   EmptyText,
@@ -262,6 +266,9 @@ export default function SituationScreen({ kind, direction, roleId, active, map, 
   const accessRef = useRef(INITIAL_ACCESS);
   const recheckRef = useRef(null);
   const loadRef = useRef(null);
+  // One request at a time; a late older answer never replaces newer figures.
+  const [gate] = useState(createRefreshGate);
+  useEffect(() => () => gate.stop(), [gate]);
 
   const applyStatus = useCallback((status) => {
     const next = nextAccessState(accessRef.current, status);
@@ -272,14 +279,18 @@ export default function SituationScreen({ kind, direction, roleId, active, map, 
 
   const load = useCallback(async () => {
     window.clearTimeout(recheckRef.current);
+    const { id, signal } = gate.begin();
     try {
-      const next = await getSituation(kind, direction.slug, roleId);
+      const next = await getSituation(kind, direction.slug, roleId, { signal });
+      if (!gate.isLatest(id)) return;
       hasDataRef.current = true;
       setData(next);
       setOffline(false);
       applyStatus(200);
       onRefreshedRef.current?.();
     } catch (error) {
+      // Aborted by a newer request, or answered after one: that one decides.
+      if (!gate.isLatest(id) || signal.aborted) return;
       const status = error?.status;
       if (status === 401 || status === 403) {
         // One "no access" may be a hiccup: old figures stay, and the next minute
@@ -292,7 +303,7 @@ export default function SituationScreen({ kind, direction, roleId, active, map, 
         setOffline(true);
       }
     }
-  }, [kind, direction.slug, roleId, applyStatus]);
+  }, [kind, direction.slug, roleId, applyStatus, gate]);
   useEffect(() => {
     loadRef.current = load;
   }, [load]);

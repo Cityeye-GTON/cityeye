@@ -8,6 +8,11 @@
 
 const RU = 'ru-RU';
 
+// Times are the territory's (Asia/Almaty), not the browser's.
+import { formatClock, formatEventTime } from '../../lib/directions/situationView';
+
+export { formatClock, formatEventTime };
+
 /** 1 день, 2 дня, 5 дней. */
 export function plural(n, [one, few, many]) {
   const tens = Math.abs(n) % 100;
@@ -28,22 +33,6 @@ export function formatNumber(value, digits = 0) {
 
 export function formatPercent(value) {
   return value === null || value === undefined ? '—' : `${formatNumber(value)}%`;
-}
-
-export function formatClock(value) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleTimeString(RU, { hour: '2-digit', minute: '2-digit' });
-}
-
-/** Today: only the time; earlier: the date too. */
-export function formatEventTime(value, now = new Date()) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '—';
-  const sameDay = date.toDateString() === now.toDateString();
-  return sameDay
-    ? formatClock(date)
-    : `${date.toLocaleDateString(RU, { day: '2-digit', month: '2-digit' })} ${formatClock(date)}`;
 }
 
 /** "↑ 3" against the previous period; nothing when there is none to compare with. */
