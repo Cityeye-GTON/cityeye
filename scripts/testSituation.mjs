@@ -291,6 +291,35 @@ console.log('No personal keys');
   assert(!keys(w).some((k) => FORBIDDEN.test(k)), 'waste answer has no personal keys');
 }
 
+{
+  console.log('\ndeterminism and null-safety');
+  // Same due date and appeal count: the id decides, whatever the input order.
+  const same = [problem('b', { due_at: ahead(1) }), problem('a', { due_at: ahead(1) })];
+  const hotIds = (rows) =>
+    computeVoiceSituation({ ...base, problems: rows }, { now }).hot.map((h) => h.id);
+  assert(hotIds(same).join() === 'a,b', 'hot tie is broken by id');
+  assert(hotIds([...same].reverse()).join() === 'a,b', 'hot order does not depend on input order');
+
+  const nullName = computeVoiceSituation(
+    {
+      ...base,
+      services: [...services, { id: 's9', name: null }],
+      districts: [...districts, { id: 'd9', name: null }],
+      problems: [problem('x')],
+    },
+    { now },
+  );
+  assert(nullName.services.length >= 4 && nullName.districts.length >= 3, 'null names do not throw');
+
+  const siteRows = [
+    { id: 'z', code: null, address: 'a', is_active: true, current_status: 'clean', status_at: null },
+    { id: 'y', code: 'B', address: 'a', is_active: true, current_status: 'clean', status_at: null },
+    { id: 'x', code: 'B', address: 'a', is_active: true, current_status: 'clean', status_at: null },
+  ];
+  const ranked = computeWasteSituation({ sites: siteRows, tasks: [], reports: [], events: [] }, { now });
+  assert(ranked.sites.length === 3, 'null site code does not throw');
+}
+
 if (failed > 0) {
   console.error(`\n${failed} check(s) failed`);
   process.exit(1);
