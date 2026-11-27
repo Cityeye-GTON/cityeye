@@ -227,5 +227,18 @@ await checkPage('Мусорные площадки (сотрудники)', KONA
   );
 }
 
+// The situation center is for signed-in leadership only.
+for (const [name, base, path] of [
+  ['voice', ABAI, 'voice/directions/voice-abai'],
+  ['waste', KONAEV, 'waste/directions/waste-konaev'],
+]) {
+  const { res, json } = await get(`${base}/api/${path}/situation`);
+  check(
+    res.status === 401 && !json?.kpi,
+    `${name} situation without sign-in is refused (401)`,
+    String(res.status),
+  );
+}
+
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

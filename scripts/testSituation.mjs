@@ -46,11 +46,20 @@ const problem = (id, over = {}) => ({
 
 console.log('Voice: empty');
 {
-  const r = computeVoiceSituation({ problems: [], appeals: [], services: [], districts: [], topics: [], events: [] }, { now });
+  const r = computeVoiceSituation(
+    { problems: [], appeals: [], services: [], districts: [], topics: [], events: [] },
+    { now },
+  );
   assert(r.kpi.open === 0 && r.kpi.overdue === 0 && r.kpi.systemic === 0, 'zero counts');
   assert(r.kpi.new_appeals_7d.value === 0 && r.kpi.new_appeals_7d.prev === 0, 'appeals 0/0');
   assert(r.kpi.resolved_7d.value === 0 && r.kpi.avg_days_30d === 0, 'resolved and average 0');
-  assert(r.hot.length === 0 && r.services.length === 0 && r.districts.length === 0 && r.events.length === 0, 'empty lists');
+  assert(
+    r.hot.length === 0 &&
+      r.services.length === 0 &&
+      r.districts.length === 0 &&
+      r.events.length === 0,
+    'empty lists',
+  );
   assert(!/NaN|Infinity/.test(JSON.stringify(r)), 'no NaN or Infinity');
   const r2 = computeVoiceSituation(undefined, { now });
   assert(r2.kpi.open === 0, 'undefined input does not throw');
@@ -69,7 +78,12 @@ console.log('Voice: open, overdue, hot');
   assert(r.hot[0].id === 'a' && r.hot[0].overdue_days === 3, 'overdue first with overdue_days 3');
   assert(r.hot[0].due_in_days === undefined, 'overdue has no due_in_days');
   assert(r.hot[1].id === 'b' && r.hot[1].due_in_days === 2, 'second has due_in_days 2');
-  assert(r.hot[0].topic === 'Нет воды' && r.hot[0].service === 'Водоканал' && r.hot[0].district === 'Центральный', 'names resolved');
+  assert(
+    r.hot[0].topic === 'Нет воды' &&
+      r.hot[0].service === 'Водоканал' &&
+      r.hot[0].district === 'Центральный',
+    'names resolved',
+  );
   assert(r.hot[0].appeal_count === 2, 'appeal_count passed');
 }
 
@@ -88,7 +102,10 @@ console.log('Voice: dismissed');
     problem('y', { status: 'resolved', resolved_at: ago(1) }),
   ];
   const r = computeVoiceSituation({ ...base, problems }, { now });
-  assert(r.kpi.open === 0 && r.kpi.overdue === 0 && r.kpi.systemic === 0, 'dismissed not open, not overdue, not systemic');
+  assert(
+    r.kpi.open === 0 && r.kpi.overdue === 0 && r.kpi.systemic === 0,
+    'dismissed not open, not overdue, not systemic',
+  );
   assert(r.kpi.resolved_7d.value === 1, 'dismissed not in resolved_7d');
   assert(r.hot.length === 0, 'dismissed not hot');
   const sv = r.services.find((s) => s.name === 'Водоканал');
@@ -120,7 +137,11 @@ console.log('Voice: 7-day comparison');
 console.log('Voice: average days');
 {
   const problems = [2, 4, 6].map((d, i) =>
-    problem(`v${i}`, { status: 'resolved', created_at: ago(10), resolved_at: new Date(now - 10 * DAY + d * DAY).toISOString() }),
+    problem(`v${i}`, {
+      status: 'resolved',
+      created_at: ago(10),
+      resolved_at: new Date(now - 10 * DAY + d * DAY).toISOString(),
+    }),
   );
   const r = computeVoiceSituation({ ...base, problems }, { now });
   assert(r.kpi.avg_days_30d === 4, 'average 4.0');
@@ -129,14 +150,29 @@ console.log('Voice: average days');
 console.log('Voice: services');
 {
   const problems = [
-    problem('a', { service_id: 's1', status: 'resolved', created_at: ago(6), due_at: ago(1), resolved_at: ago(2) }),
-    problem('b', { service_id: 's1', status: 'resolved', created_at: ago(6), due_at: ago(4), resolved_at: ago(2) }),
+    problem('a', {
+      service_id: 's1',
+      status: 'resolved',
+      created_at: ago(6),
+      due_at: ago(1),
+      resolved_at: ago(2),
+    }),
+    problem('b', {
+      service_id: 's1',
+      status: 'resolved',
+      created_at: ago(6),
+      due_at: ago(4),
+      resolved_at: ago(2),
+    }),
     problem('c', { service_id: 's2', due_at: ago(2) }),
     problem('d', { service_id: 's2', due_at: ago(1) }),
     problem('e', { service_id: 's3', due_at: ago(1) }),
   ];
   const r = computeVoiceSituation({ ...base, problems }, { now });
-  assert(r.services[0].name === 'Электросети' && r.services[0].overdue === 2, 'more overdue ranks higher');
+  assert(
+    r.services[0].name === 'Электросети' && r.services[0].overdue === 2,
+    'more overdue ranks higher',
+  );
   const s1 = r.services.find((s) => s.name === 'Водоканал');
   assert(s1.on_time_pct === 50 && s1.resolved_30d === 2, 'on_time_pct 50');
   const s2 = r.services.find((s) => s.name === 'Электросети');
@@ -157,9 +193,15 @@ console.log('Voice: missing district or service');
   assert(nd.open === 2 && nd.overdue === 1, 'Без района counts both unknown districts');
   assert(r.districts.find((d) => d.name === 'Центральный').open === 1, 'known district counted');
   const ns = r.services.find((s) => s.name === 'Без службы');
-  assert(ns && ns.overdue === 0 && r.services.find((s) => s.name === 'Водоканал').overdue === 1, 'Без службы row exists');
+  assert(
+    ns && ns.overdue === 0 && r.services.find((s) => s.name === 'Водоканал').overdue === 1,
+    'Без службы row exists',
+  );
   const hotNames = r.hot.map((h) => `${h.district}|${h.service}`);
-  assert(hotNames.includes('Без района|Водоканал') && hotNames.includes('Центральный|Без службы'), 'hot falls back to labels');
+  assert(
+    hotNames.includes('Без района|Водоканал') && hotNames.includes('Центральный|Без службы'),
+    'hot falls back to labels',
+  );
 }
 
 console.log('Waste');
@@ -183,7 +225,10 @@ const task = (id, siteId, over = {}) => ({
 });
 {
   const e = computeWasteSituation({ sites: [], tasks: [], reports: [], events: [] }, { now });
-  assert(e.kpi.overflowing === 0 && e.kpi.tasks_open === 0 && e.kpi.tasks_overdue === 0, 'empty zeros');
+  assert(
+    e.kpi.overflowing === 0 && e.kpi.tasks_open === 0 && e.kpi.tasks_overdue === 0,
+    'empty zeros',
+  );
   assert(e.kpi.closed_24h.value === 0 && e.kpi.closed_24h.prev === 0, 'closed_24h 0/0');
   assert(e.kpi.avg_close_hours_30d === 0 && e.kpi.on_time_pct_30d === null, 'avg 0, on-time null');
   assert(e.hot.length === 0 && e.sites.length === 0, 'empty lists');
@@ -198,8 +243,18 @@ const task = (id, siteId, over = {}) => ({
   const tasks = [
     task('t1', 'A', { due_at: agoH(5) }),
     task('t2', 'C', { status: 'needs_review', due_at: ahead(1) }),
-    task('t3', 'C', { status: 'done', created_at: agoH(20), due_at: agoH(10), closed_at: agoH(12) }),
-    task('t4', 'C', { status: 'done', created_at: agoH(40), due_at: agoH(30), closed_at: agoH(35) }),
+    task('t3', 'C', {
+      status: 'done',
+      created_at: agoH(20),
+      due_at: agoH(10),
+      closed_at: agoH(12),
+    }),
+    task('t4', 'C', {
+      status: 'done',
+      created_at: agoH(40),
+      due_at: agoH(30),
+      closed_at: agoH(35),
+    }),
     task('t5', 'C', { status: 'done', created_at: ago(5), due_at: ago(4), closed_at: ago(3) }),
     task('t6', 'C', { status: 'done', created_at: ago(5), due_at: ago(4), closed_at: ago(4.5) }),
   ];
@@ -215,26 +270,48 @@ const task = (id, siteId, over = {}) => ({
   assert(r.kpi.tasks_overdue === 1, 'tasks_overdue 1');
   assert(r.hot[0].site === 'K-A' && r.hot[0].overdue_hours === 5, 'hot[0] overdue 5 hours');
   assert(r.hot[0].address === 'ул. A, 1', 'hot has address');
-  assert(r.hot[1].site === 'K-B' && r.hot[1].since_hours === 8 && r.hot[1].overdue_hours === undefined, 'overflowing without task after overdue');
+  assert(
+    r.hot[1].site === 'K-B' && r.hot[1].since_hours === 8 && r.hot[1].overdue_hours === undefined,
+    'overflowing without task after overdue',
+  );
   assert(r.hot.length === 2, 'overflowing with a task is not listed twice');
   assert(r.kpi.closed_24h.value === 1 && r.kpi.closed_24h.prev === 1, 'closed_24h 1 vs 1');
   assert(r.kpi.on_time_pct_30d === 75, 'on_time 3 of 4 closed in 30d = 75');
   // closed in 30d: t3 8h, t4 5h, t5 48h, t6 12h -> 18.25 -> 18.3
   assert(r.kpi.avg_close_hours_30d === 18.3, 'avg close hours 18.3');
-  assert(r.sites[0].code === 'K-A' && r.sites[0].overdue_tasks === 1, 'sites ranked by overdue first');
+  assert(
+    r.sites[0].code === 'K-A' && r.sites[0].overdue_tasks === 1,
+    'sites ranked by overdue first',
+  );
   assert(r.sites[0].overflow_reports_30d === 2, 'only overflow reports in 30d counted');
   const sc = r.sites.find((s) => s.code === 'K-C');
   assert(sc.tasks_30d === 5 && sc.on_time_pct === 75, 'site tasks_30d and on_time_pct');
-  assert(r.sites.every((s) => s.code !== 'K-D'), 'inactive site not rated');
-  const only = computeWasteSituation({ sites: [site('Z')], tasks: [], reports: [], events: [] }, { now });
+  assert(
+    r.sites.every((s) => s.code !== 'K-D'),
+    'inactive site not rated',
+  );
+  const only = computeWasteSituation(
+    { sites: [site('Z')], tasks: [], reports: [], events: [] },
+    { now },
+  );
   assert(only.sites[0].on_time_pct === null, 'site without closed tasks -> null');
   const many = computeWasteSituation(
-    { sites: Array.from({ length: 14 }, (_, i) => site(`m${i}`)), tasks: [], reports: [], events: [] },
+    {
+      sites: Array.from({ length: 14 }, (_, i) => site(`m${i}`)),
+      tasks: [],
+      reports: [],
+      events: [],
+    },
     { now },
   );
   assert(many.sites.length === 10, 'sites capped at 10');
   const hotMany = computeWasteSituation(
-    { sites: Array.from({ length: 9 }, (_, i) => site(`h${i}`, { current_status: 'overflowing' })), tasks: [], reports: [], events: [] },
+    {
+      sites: Array.from({ length: 9 }, (_, i) => site(`h${i}`, { current_status: 'overflowing' })),
+      tasks: [],
+      reports: [],
+      events: [],
+    },
     { now },
   );
   assert(hotMany.hot.length === 5, 'waste hot <= 5');
@@ -242,17 +319,37 @@ const task = (id, siteId, over = {}) => ({
 
 console.log('Events');
 {
-  const known = describeEvent({ created_at: ago(1), rule: 'problem_resolved', summary: 'secret name', details: { phone: '1' } });
-  assert(known.at === ago(1) && typeof known.text === 'string' && known.text !== 'Событие системы', 'known rule has caption');
+  const known = describeEvent({
+    created_at: ago(1),
+    rule: 'problem_resolved',
+    summary: 'secret name',
+    details: { phone: '1' },
+  });
+  assert(
+    known.at === ago(1) && typeof known.text === 'string' && known.text !== 'Событие системы',
+    'known rule has caption',
+  );
   assert(['alert', 'done', 'info'].includes(known.kind), 'kind is one of alert, done, info');
-  const unknown = describeEvent({ created_at: ago(2), rule: 'something_new', summary: 'x', details: { a: 1 } });
+  const unknown = describeEvent({
+    created_at: ago(2),
+    rule: 'something_new',
+    summary: 'x',
+    details: { a: 1 },
+  });
   assert(unknown.text === 'Событие системы', 'unknown rule -> Событие системы');
   assert(describeEvent({ rule: null }).text === 'Событие системы', 'missing rule ok');
   assert(!JSON.stringify([known, unknown]).includes('secret name'), 'summary is not echoed');
-  const rows = Array.from({ length: 25 }, (_, i) => ({ created_at: ago(i / 10), rule: 'status_stale', details: { x: 1 } }));
+  const rows = Array.from({ length: 25 }, (_, i) => ({
+    created_at: ago(i / 10),
+    rule: 'status_stale',
+    details: { x: 1 },
+  }));
   const r = computeVoiceSituation({ ...base, problems: [], events: rows }, { now });
   assert(r.events.length === 20, 'events capped at 20');
-  assert(r.events.every((e, i, a) => i === 0 || a[i - 1].at >= e.at), 'newest first');
+  assert(
+    r.events.every((e, i, a) => i === 0 || a[i - 1].at >= e.at),
+    'newest first',
+  );
 }
 
 console.log('No personal keys');
@@ -268,7 +365,14 @@ console.log('No personal keys');
     }
     return out;
   };
-  const dirty = { body: 'b', phone: 'p', chat_id: 1, user_name: 'u', description: 'd', details: {} };
+  const dirty = {
+    body: 'b',
+    phone: 'p',
+    chat_id: 1,
+    user_name: 'u',
+    description: 'd',
+    details: {},
+  };
   const v = computeVoiceSituation(
     {
       ...base,
@@ -309,14 +413,27 @@ console.log('No personal keys');
     },
     { now },
   );
-  assert(nullName.services.length >= 4 && nullName.districts.length >= 3, 'null names do not throw');
+  assert(
+    nullName.services.length >= 4 && nullName.districts.length >= 3,
+    'null names do not throw',
+  );
 
   const siteRows = [
-    { id: 'z', code: null, address: 'a', is_active: true, current_status: 'clean', status_at: null },
+    {
+      id: 'z',
+      code: null,
+      address: 'a',
+      is_active: true,
+      current_status: 'clean',
+      status_at: null,
+    },
     { id: 'y', code: 'B', address: 'a', is_active: true, current_status: 'clean', status_at: null },
     { id: 'x', code: 'B', address: 'a', is_active: true, current_status: 'clean', status_at: null },
   ];
-  const ranked = computeWasteSituation({ sites: siteRows, tasks: [], reports: [], events: [] }, { now });
+  const ranked = computeWasteSituation(
+    { sites: siteRows, tasks: [], reports: [], events: [] },
+    { now },
+  );
   assert(ranked.sites.length === 3, 'null site code does not throw');
 }
 
