@@ -5,11 +5,13 @@
  * It reads /api/public/reports and /api/public/places, then computes the feed
  * ids (lib/client/feed.js) and the map ids (lib/client/mapLayers.js, every
  * layer on) with the same shared modules the pages use, for Абай «Вся область»,
- * Семей and Қонаев/Шенгельды. Voice: feed ids == map work + resolved ids.
- * Waste: feed == open tasks + tasks closed within 30 days (written here again,
- * not through the shared modules). Exits non-zero on any mismatch.
+ * Семей and Қонаев/Шенгельды. Voice: feed ids == map work + resolved ids, and
+ * == every problem not resolved or resolved within 30 days. Waste: feed ==
+ * open tasks + tasks closed within 30 days. Both expectations are written here
+ * again, not through the shared modules. Every case must be non-empty. Exits
+ * non-zero on any mismatch.
  *
- * Run: node scripts/verifyFeedLive.mjs   (PUBLIC_URL overrides the site)
+ * Run: npm run verify:feed-live   (PUBLIC_URL overrides the site)
  */
 import { filterByPlace } from '../lib/placeFilter.js';
 import { feedItems } from '../lib/client/feed.js';
@@ -41,14 +43,34 @@ const now = Date.now();
 const rows = [];
 let failed = 0;
 
+/** Not closed, or closed within the last 30 days. */
+function openOrRecent(r) {
+  if (r.status !== 'resolved') return true;
+  const t = Date.parse(r.closed_at ?? '');
+  return Number.isFinite(t) && now - t <= 30 * DAY;
+}
+
 function record(label, feed, map, expectLabel, expectIds) {
-  const ok = same(feed, map) && (expectIds === null || same(feed, expectIds));
+  const ok = feed.length > 0 && same(feed, map) && (expectIds === null || same(feed, expectIds));
+  if (feed.length === 0) console.error(`${label}: the feed is empty, nothing was checked`);
   if (!ok) failed += 1;
-  rows.push({ case: label, feed: feed.length, map: map.length, [expectLabel]: expectIds?.length ?? '-', ok: ok ? 'ok' : 'MISMATCH' });
+  rows.push({
+    case: label,
+    feed: feed.length,
+    map: map.length,
+    [expectLabel]: expectIds?.length ?? '-',
+    ok: ok ? 'ok' : 'MISMATCH',
+  });
   if (!ok) {
     const miss = (a, b) => a.filter((id) => !b.includes(id));
     console.error(`${label}: feed-not-map`, miss(feed, map), 'map-not-feed', miss(map, feed));
-    if (expectIds) console.error(`${label}: feed-not-expected`, miss(feed, expectIds), 'expected-not-feed', miss(expectIds, feed));
+    if (expectIds)
+      console.error(
+        `${label}: feed-not-expected`,
+        miss(feed, expectIds),
+        'expected-not-feed',
+        miss(expectIds, feed),
+      );
   }
 }
 
@@ -62,7 +84,10 @@ for (const [label, place] of [
   const feed = feedItems(voice, place, 'all', now).map((r) => r.id);
   const split = splitByLayer(filterByPlace(voice, place), 'voice', now);
   const map = [...split.work, ...split.resolved].map((r) => r.id);
-  record(label, feed, map, 'expected', null);
+  const expected = filterByPlace(voice, place)
+    .filter(openOrRecent)
+    .map((r) => r.id);
+  record(label, feed, map, 'open+closed30d', expected);
 }
 
 // ---- waste (Қонаев / Шенгельды) ----
@@ -76,12 +101,7 @@ for (const [label, place] of wasteCases) {
   const feed = feedItems(waste, place, 'all', now).map((r) => r.id);
   const tasks = filterByPlace(waste, place).filter((r) => r.source !== 'waste_site');
   const open = tasks.filter((r) => r.status !== 'resolved').map((r) => r.id);
-  const closed = tasks
-    .filter((r) => {
-      const t = Date.parse(r.closed_at ?? '');
-      return r.status === 'resolved' && Number.isFinite(t) && now - t <= 30 * DAY;
-    })
-    .map((r) => r.id);
+  const closed = tasks.filter((r) => r.status === 'resolved' && openOrRecent(r)).map((r) => r.id);
   const mapTasks = splitByLayer(filterByPlace(waste, place), 'waste', now).tasks.map((r) => r.id);
   // The map's task dots are exactly the open tasks; the feed adds the recently closed ones.
   const mapOk = same(mapTasks, open);

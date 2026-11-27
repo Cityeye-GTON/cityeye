@@ -1,4 +1,5 @@
--- Tests for «Поддержать проблему» (20261127100000_voice_problem_supports.sql).
+-- Tests for «Поддержать проблему» (20261127100000_voice_problem_supports.sql,
+-- 20261127100100_voice_support_toggle_slug.sql).
 --
 -- Run the whole file as one statement through the Supabase SQL tool. It is a
 -- single DO block that ends by raising the sentinel 'SUPPORTS_TEST_PASSED',
@@ -47,11 +48,14 @@ begin
   v_r := public.voice_support_toggle(v_problem, v_browser_a, v_ip_1, true);
   assert (v_r ->> 'support_count')::int = 1, 'first support → 1, got ' || v_r::text;
   assert (v_r ->> 'supported')::boolean, 'first support → supported';
+  assert (v_r ->> 'changed')::boolean, 'first support → changed';
+  assert v_r ->> 'direction_slug' = 'voice-abai', 'slug comes back, got ' || v_r::text;
 
   -- 2. Same browser again: still 1, no error, no limit hit.
   v_r := public.voice_support_toggle(v_problem, v_browser_a, v_ip_1, true);
   assert (v_r ->> 'support_count')::int = 1, 'repeat → still 1, got ' || v_r::text;
   assert (v_r ->> 'supported')::boolean, 'repeat → supported';
+  assert not (v_r ->> 'changed')::boolean, 'repeat → nothing changed';
 
   -- 3. Another browser, same address, same day → P0003.
   v_code := null;
@@ -97,13 +101,15 @@ begin
   v_r := public.voice_support_toggle(v_problem2, v_browser_a, v_ip_3, false);
   assert (v_r ->> 'support_count')::int = 0, 'removed → 0, got ' || v_r::text;
   assert not (v_r ->> 'supported')::boolean, 'removed → not supported';
+  assert (v_r ->> 'changed')::boolean, 'removed → changed';
 
   -- 6. Removing a support that does not exist: 0, no error.
   v_r := public.voice_support_toggle(v_problem2, v_browser_b, v_ip_2, false);
   assert (v_r ->> 'support_count')::int = 0, 'remove nonexistent → 0';
   assert not (v_r ->> 'supported')::boolean, 'remove nonexistent → not supported';
+  assert not (v_r ->> 'changed')::boolean, 'remove nonexistent → nothing changed';
 
-  -- 7. Closed problems (resolved or dismissed) → P0001.
+  -- 7. Closed problems (resolved or dismissed) → P0011.
   insert into public.voice_problems (direction_id, topic_id, service_id, center_lat, center_lng, appeal_count, is_demo, due_at)
   values (v_dir, v_topic, v_service, 50.44, 80.25, 1, true, now() + interval '10 days')
   returning id into v_closed;
@@ -114,7 +120,7 @@ begin
   exception when others then
     v_code := sqlstate;
   end;
-  assert v_code = 'P0001', 'resolved problem → P0001, got ' || coalesce(v_code, 'no error');
+  assert v_code = 'P0011', 'resolved problem → P0011, got ' || coalesce(v_code, 'no error');
 
   insert into public.voice_problems (direction_id, topic_id, service_id, center_lat, center_lng, appeal_count, is_demo, due_at)
   values (v_dir, v_topic, v_service, 50.45, 80.26, 1, true, now() + interval '10 days')
@@ -127,7 +133,7 @@ begin
   exception when others then
     v_code := sqlstate;
   end;
-  assert v_code = 'P0001', 'dismissed problem → P0001, got ' || coalesce(v_code, 'no error');
+  assert v_code = 'P0011', 'dismissed problem → P0011, got ' || coalesce(v_code, 'no error');
 
   -- 8. Unknown problem → P0002.
   v_code := null;

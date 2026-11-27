@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Check } from 'lucide-react';
 import { isSupported, rememberSupport, supporterId } from '../../lib/client/supporter';
 
-// One browser tab: every button of a problem (feed card, map card) agrees.
+// One browser tab: every button of a problem (feed card, map card) agrees,
+// on the mark and on the count. detail: { problemId, supported, count }.
 const EVENT = 'cityeye-supported';
 
 function subscribe(callback) {
@@ -46,6 +47,17 @@ export default function SupportButton({ problemId, count = 0, closed = false, cl
     setLocal(null);
   }
 
+  // Another button of the same problem got the server's answer: show its count.
+  useEffect(() => {
+    function onSupported(event) {
+      const detail = event.detail;
+      if (!detail || detail.problemId !== problemId || inFlight.current) return;
+      setLocal({ supported: detail.supported === true, count: Math.max(0, detail.count) });
+    }
+    window.addEventListener(EVENT, onSupported);
+    return () => window.removeEventListener(EVENT, onSupported);
+  }, [problemId]);
+
   useEffect(() => {
     if (!note) return undefined;
     const timer = window.setTimeout(() => setNote(''), 4000);
@@ -80,12 +92,13 @@ export default function SupportButton({ problemId, count = 0, closed = false, cl
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        setLocal({
+        const answer = {
           supported: data.supported === true,
           count: Math.max(0, Number(data.support_count) || 0),
-        });
-        rememberSupport(problemId, data.supported === true);
-        window.dispatchEvent(new Event(EVENT));
+        };
+        setLocal(answer);
+        rememberSupport(problemId, answer.supported);
+        window.dispatchEvent(new CustomEvent(EVENT, { detail: { problemId, ...answer } }));
         return;
       }
       setLocal(before);
