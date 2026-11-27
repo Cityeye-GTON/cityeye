@@ -459,5 +459,28 @@ console.log('ticket subscription');
   );
 }
 
+console.log('the live session read');
+{
+  // Fake stores return whatever was saved, so only the source shows what
+  // getSession really reads: every field the flows read must be selected.
+  const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const storeSource = read('../lib/server/telegramStore.js');
+  const select = /async getSession\([\s\S]*?\.select\(\s*'([^']+)'/.exec(storeSource)?.[1] ?? '';
+  const selected = new Set(select.split(',').map((field) => field.trim()));
+  const flows = readdirSync(new URL('../lib/telegram/', import.meta.url))
+    .filter((name) => name.endsWith('.js'))
+    .map((name) => read(`../lib/telegram/${name}`))
+    .join('\n');
+  const used = new Set(
+    [...`${flows}\n${storeSource}`.matchAll(/\bsession\??\.(\w+)/g)].map((match) => match[1]),
+  );
+  used.delete('chat_id'); // added by the flow before submitAppeal, not a column read
+  const missing = [...used].filter((field) => !selected.has(field));
+  assert(
+    missing.length === 0,
+    `getSession selects every field the flows read (${missing.join(', ')})`,
+  );
+}
+
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
