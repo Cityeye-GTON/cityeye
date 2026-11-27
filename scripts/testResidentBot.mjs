@@ -1131,6 +1131,18 @@ console.log('Қонаев stays Қонаев');
     c.inline().some((k) => k.callback_data === 'vt:roads'),
     'after the switch «Сообщить» gives the Abai topics',
   );
+  // Any other voice_<slug> (unknown, or the Қонаев waste slug) keeps Қонаев.
+  for (const payload of ['voice_waste-konaev', 'voice_nope']) {
+    const d = setup({ consented: true });
+    await d.send(start('konaev'));
+    await d.send(start(payload));
+    await d.send(msg({ text: '/new' }));
+    assert(
+      d.session().resident_territory === 'konaev' &&
+        !d.inline().some((k) => k.callback_data === 'vt:roads'),
+      `${payload} does not switch a Қонаев chat to Абай`,
+    );
+  }
 }
 {
   // A draft left from before the fix: a Қонаев chat cannot send it.

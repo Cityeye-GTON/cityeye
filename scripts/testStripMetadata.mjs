@@ -54,6 +54,27 @@ console.log('JPEG');
   const clean = bytesOf([0xff, 0xd8], app0, dqt, scan, [0xff, 0xd9]);
   assert(stripJpegMetadata(clean).length === clean.length, 'a clean JPEG stays the same');
 }
+{
+  // Phones append previews / HDR gain maps after the main image, each with its own Exif.
+  const appended = bytesOf([0xff, 0xd8], exif, dqt, scan, [0xff, 0xd9]);
+  const withAppended = bytesOf([0xff, 0xd8], app0, dqt, scan, [0xff, 0xd9], appended);
+  const out = stripJpegMetadata(withAppended);
+  const expected = bytesOf([0xff, 0xd8], app0, dqt, scan, [0xff, 0xd9]);
+  assert(out !== null && !has(out, 'GPS') && !has(out, 'Exif'), 'drops Exif of an appended image');
+  assert(out !== null && out.length === expected.length, 'cuts the file at the end of the main image');
+  // Progressive JPEG: metadata between two scans is dropped, both scans are kept.
+  const progressive = bytesOf([0xff, 0xd8], app0, dqt, scan, exif, scan, [0xff, 0xd9]);
+  const outProgressive = stripJpegMetadata(progressive);
+  const twoScans = bytesOf([0xff, 0xd8], app0, dqt, scan, scan, [0xff, 0xd9]);
+  assert(
+    outProgressive !== null && !has(outProgressive, 'GPS') && outProgressive.length === twoScans.length,
+    'keeps every scan and drops metadata between them',
+  );
+  assert(
+    stripJpegMetadata(bytesOf([0xff, 0xd8], app0, dqt, scan)) === null,
+    'image data without an end marker is refused',
+  );
+}
 assert(stripJpegMetadata(new Uint8Array(16)) === null, 'zero bytes are not a JPEG');
 assert(stripJpegMetadata(bytesOf([0xff, 0xd8, 0xff, 0xe1, 0x40, 0x00])) === null, 'cut-off JPEG');
 
