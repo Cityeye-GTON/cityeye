@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Maximize2, Minimize2 } from 'lucide-react';
 import { getSituation } from '../../lib/client/api';
+import { INITIAL_ACCESS, nextAccessState } from '../../lib/directions/situationView';
 import { useI18n } from '../../lib/i18n/useI18n';
 import {
   EmptyText,
@@ -18,6 +19,8 @@ import {
 } from './SituationParts';
 
 const REFRESH_MS = 60_000;
+// The first "no access" before any figures: ask again soon, not in a minute.
+const RECHECK_MS = 5_000;
 // A wall screen fits without scrolling from this size up; smaller ones scroll below the map.
 const FILL_MIN_WIDTH = 1280;
 const FILL_MIN_HEIGHT = 860;
@@ -233,7 +236,7 @@ function useFullscreen(rootRef, active) {
  * The leadership's screen: six figures, the map, what is urgent now, rankings
  * and the latest events. It refreshes every minute while it is open and the
  * tab is visible. A lost connection keeps the last figures on screen; a lost
- * role stops the refresh and says so.
+ * role (two "no access" answers in a row) stops the refresh and says so.
  *
  * @param {'voice'|'waste'} kind which API and which blocks
  * @param {React.ReactNode} map the cabinet's own map, with all its layers
@@ -245,7 +248,8 @@ export default function SituationScreen({ kind, direction, roleId, active, map, 
   const rootRef = useRef(null);
   const [data, setData] = useState(null);
   const [offline, setOffline] = useState(false);
-  const [denied, setDenied] = useState(false);
+  const [access, setAccess] = useState(INITIAL_ACCESS);
+  const denied = access.denied;
   const fullscreen = useFullscreen(rootRef, active);
   const fillHeight = useFillHeight(rootRef, fullscreen.on, active);
 
@@ -254,17 +258,44 @@ export default function SituationScreen({ kind, direction, roleId, active, map, 
     onRefreshedRef.current = onRefreshed;
   }, [onRefreshed]);
 
+  const hasDataRef = useRef(false);
+  const accessRef = useRef(INITIAL_ACCESS);
+  const recheckRef = useRef(null);
+  const loadRef = useRef(null);
+
+  const applyStatus = useCallback((status) => {
+    const next = nextAccessState(accessRef.current, status);
+    accessRef.current = next;
+    setAccess(next);
+    return next;
+  }, []);
+
   const load = useCallback(async () => {
+    window.clearTimeout(recheckRef.current);
     try {
       const next = await getSituation(kind, direction.slug, roleId);
+      hasDataRef.current = true;
       setData(next);
       setOffline(false);
+      applyStatus(200);
       onRefreshedRef.current?.();
     } catch (error) {
-      if (error?.status === 401 || error?.status === 403) setDenied(true);
-      else setOffline(true);
+      const status = error?.status;
+      if (status === 401 || status === 403) {
+        // One "no access" may be a hiccup: old figures stay, and the next minute
+        // asks again. With nothing on screen yet, ask again sooner.
+        const next = applyStatus(status);
+        if (!next.denied && !hasDataRef.current) {
+          recheckRef.current = window.setTimeout(() => loadRef.current?.(), RECHECK_MS);
+        }
+      } else {
+        setOffline(true);
+      }
     }
-  }, [kind, direction.slug, roleId]);
+  }, [kind, direction.slug, roleId, applyStatus]);
+  useEffect(() => {
+    loadRef.current = load;
+  }, [load]);
 
   // Ask once on opening, then every minute, but only while someone can see it.
   useEffect(() => {
@@ -283,6 +314,7 @@ export default function SituationScreen({ kind, direction, roleId, active, map, 
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.clearInterval(timer);
+      window.clearTimeout(recheckRef.current);
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, [active, denied, load]);
