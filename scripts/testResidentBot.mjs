@@ -983,6 +983,95 @@ console.log('«Решено?» and the score');
   assert(b.last().text === VOICE_TEXTS.kk.dailyLimit, 'Kazakh: the daily limit');
 }
 
+console.log('Қонаев stays Қонаев');
+{
+  const reportLabel = menuLabels('ru').report;
+  const entries = [
+    ['«📝 Сообщить о проблеме»', msg({ text: reportLabel })],
+    ['/new', msg({ text: '/new' })],
+    ['«Сообщить» under «Мои обращения»', press('rs:new')],
+    ['an old direction button', press('vd:voice-abai')],
+  ];
+  for (const [name, update] of entries) {
+    for (const consented of [false, true]) {
+      const b = setup({ consented });
+      await b.send(press('terr:konaev'));
+      await b.send(update);
+      const label = `${name}${consented ? ' (consent given)' : ''}`;
+      assert(
+        !b.inline().some((k) => k.callback_data?.startsWith('vt:')),
+        `${label}: no Abai topics`,
+      );
+      assert(!b.session().voice_step, `${label}: no draft`);
+      assert(b.last().text === RESIDENT_TEXTS.ru.konaevIntro, `${label}: the Қонаев screen`);
+      const data = b.inline().map((k) => k.callback_data);
+      assert(
+        data.includes('rs:my') && data.includes('rs:terr') && b.inline().some((k) => k.url),
+        `${label}: «Мои обращения», «Найти по номеру», «Сменить территорию»`,
+      );
+      assert(b.session().resident_territory === 'konaev', `${label}: still Қонаев`);
+    }
+  }
+}
+{
+  const b = setup();
+  await b.send(start('konaev'));
+  await b.send(press('rs:my'));
+  assert(b.last().text.includes('Обращений пока нет'), 'Қонаев: an empty «Мои обращения»');
+  assert(
+    !b.inline().some((k) => k.callback_data === 'rs:new'),
+    'Қонаев: an empty list offers no «Сообщить»',
+  );
+  await b.send(press('rs:terr'));
+  assert(
+    b.last().text === RESIDENT_TEXTS.ru.chooseTerritory &&
+      b.inline().some((k) => k.callback_data === 'terr:abai'),
+    '«Сменить территорию» asks the territory',
+  );
+  await b.send(press('terr:abai'));
+  assert(
+    b.session().resident_territory === 'abai' && b.session().voice_step === 'consent',
+    'switching to Абай starts an appeal',
+  );
+}
+{
+  const b = setup({ consented: true });
+  await b.send(start('konaev'));
+  await b.send(start('abai'));
+  assert(
+    b.session().resident_territory === 'abai' && b.session().voice_step === 'topic',
+    '?start=abai switches a Қонаев chat to Абай',
+  );
+  const c = setup({ consented: true });
+  await c.send(start('konaev'));
+  await c.send(start('voice_voice-abai'));
+  assert(
+    c.session().resident_territory === 'abai' && c.session().voice_step === 'topic',
+    'voice_voice-abai switches a Қонаев chat to Абай',
+  );
+  await c.send(msg({ text: '/new' }));
+  assert(
+    c.inline().some((k) => k.callback_data === 'vt:roads'),
+    'after the switch «Сообщить» gives the Abai topics',
+  );
+}
+{
+  // A draft left from before the fix: a Қонаев chat cannot send it.
+  const b = setup({ consented: true });
+  await toConfirm(b, 'other');
+  b.state.sessions.set(CHAT, { ...b.session(), resident_territory: 'konaev' });
+  await b.send(press('vc:send'));
+  assert(b.state.submitted.length === 0, 'a Қонаев chat sends no Abai appeal');
+  assert(b.last().text === RESIDENT_TEXTS.ru.konaevIntro, 'and gets the Қонаев screen');
+  assert(!b.session().voice_step, 'the draft is dropped');
+}
+{
+  const b = setup();
+  await b.send({ message: { chat, from: { language_code: 'kk' }, text: '/start konaev' } });
+  await b.send({ message: { chat, from: { language_code: 'kk' }, text: '/new' } });
+  assert(b.last().text === RESIDENT_TEXTS.kk.konaevIntro, 'Kazakh: the Қонаев screen on /new');
+}
+
 console.log('every Russian text has a Kazakh one');
 const stageKeys = Object.keys(STAGE_LABELS).filter((key) => !STAGE_LABELS_KK[key]);
 assert(stageKeys.length === 0, 'stages: all in KZ', stageKeys.join(', '));
