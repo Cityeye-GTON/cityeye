@@ -4,13 +4,16 @@
  * out-of-pilot place check. Fake Telegram and database: nothing is sent or
  * written anywhere. Run: node scripts/testResidentBot.mjs
  */
+import { createTelegramStore } from '../lib/server/telegramStore.js';
 import { handleTelegramUpdate } from '../lib/telegram/bot.js';
 import { CONSENT_TEXTS, CONSENT_VERSION } from '../lib/telegram/consent.js';
 import { parseTerritoryPayload, parseVoicePayload } from '../lib/telegram/deepLink.js';
 import { matchButton, menuLabels } from '../lib/telegram/menu.js';
 import { MAX_PHOTO_BYTES, PHOTO_TEXTS } from '../lib/telegram/photoStep.js';
 import { RESIDENT_TEXTS } from '../lib/telegram/residentEntry.js';
+import { TICKET_TEXTS } from '../lib/telegram/ticketFlow.js';
 import { VOICE_TEXTS } from '../lib/telegram/voiceFlow.js';
+import { STAGE_LABELS, STAGE_LABELS_KK } from '../lib/tickets/labels.js';
 
 let failed = 0;
 function assert(cond, label, detail) {
@@ -30,6 +33,7 @@ const TOPICS = [
   { id: 'other', name: 'Другое', name_kk: 'Басқа', photo_required: false },
 ];
 const SEMEY = { latitude: 50.41, longitude: 80.23 };
+const TICKET_SECRET = '1a2b3c4d-0000-4000-8000-000000000012';
 const ALMATY = { latitude: 43.24, longitude: 76.89 };
 
 function setup({ consented = false, downloadFails = false, bigFile = false } = {}) {
@@ -42,6 +46,12 @@ function setup({ consented = false, downloadFails = false, bigFile = false } = {
     uploads: [],
     submitted: [],
     cleared: [],
+    appealPhotos: [],
+    issuedFor: [],
+    subscriptions: [],
+    watchers: [],
+    confirms: [],
+    rates: [],
     clock: T0,
   };
   const tg = {
@@ -79,11 +89,36 @@ function setup({ consented = false, downloadFails = false, bigFile = false } = {
     },
     listVoiceDirections: async () => [{ slug: 'voice-abai', name: 'Голос района' }],
     listMyAppeals: async () => [],
+    listMyTickets: async (chatId) => {
+      state.listedFor = chatId;
+      return state.tickets ?? [];
+    },
     submitAppeal: async (session, body) => {
       state.submitted.push({ ...session, body });
       return { appeal_id: 'appeal-1' };
     },
-    addVoiceWatcher: async () => {},
+    countAppealsSince: async (chatId, sinceIso) => {
+      state.countedSince = { chatId, sinceIso };
+      return state.dailyCount ?? 0;
+    },
+    setAppealPhoto: async (appealId, url) => state.appealPhotos.push({ appealId, url }),
+    issueAppealTicket: async (appealId) => {
+      state.issuedFor.push(appealId);
+      return state.ticket === undefined ? { code: 'АБ-0012', secret: TICKET_SECRET } : state.ticket;
+    },
+    subscribeTicket: async (code, secretPrefix, chatId) => {
+      state.subscriptions.push({ code, secretPrefix, chatId });
+      return { subscribed: true, code, stage: 'received', can_confirm: false };
+    },
+    addVoiceWatcher: async (chatId, appealId) => state.watchers.push({ chatId, appealId }),
+    confirmTicketByChat: async (code, chatId, solved) => {
+      state.confirms.push({ code, chatId, solved });
+      return state.confirmResult ?? { data: { stage: solved ? 'resolved' : 'reopened' } };
+    },
+    rateTicket: async (code, chatId, score) => {
+      state.rates.push({ code, chatId, score });
+      return state.rateResult ?? { data: { code: 'АБ-0012', score } };
+    },
     isStaffChat: async () => Boolean(state.staff),
   };
   const send = (update) =>
@@ -95,6 +130,7 @@ function setup({ consented = false, downloadFails = false, bigFile = false } = {
 }
 
 const chat = { id: CHAT, type: 'private' };
+const inlineOf = (entry) => entry?.extra?.reply_markup?.inline_keyboard?.flat() ?? [];
 const msg = (fields) => ({ message: { chat, ...fields } });
 const start = (payload) => msg({ text: payload ? `/start ${payload}` : '/start' });
 const press = (data) => ({
@@ -218,7 +254,10 @@ for (const payload of [null, 'zzz']) {
   );
   assert(!b.session().voice_step, 'no appeal is started for Қонаев');
   await b.send(press('rs:my'));
-  assert(b.last().text.includes('ещё не отправляли'), '«Мои обращения» lists this chat');
+  assert(
+    b.last().text.includes('Обращений пока нет') && b.state.listedFor === CHAT,
+    '«Мои обращения» lists this chat',
+  );
 
   await b.send(press('terr:abai'));
   assert(
@@ -586,12 +625,295 @@ console.log('Kazakh');
   assert(b.last().text === PHOTO_TEXTS.ru.askRequired, 'switching language repeats the photo step');
 }
 
+/** A whole appeal up to «Отправить»: topic, photo (or none), point, text. */
+async function toConfirm(b, topic = 'roads') {
+  await toPhoto(b, topic);
+  if (topic === 'roads') await b.send(photoMsg());
+  else await b.send(press('vp:skip'));
+  await b.send(msg({ location: SEMEY }));
+  await b.send(msg({ text: 'яма у дома' }));
+}
+const STATUS_URL = `https://cityeye.cityeye-mvp.workers.dev/status/${encodeURIComponent('АБ-0012')}?s=${TICKET_SECRET}`;
+
+console.log('submit: the ticket number');
+{
+  const b = setup({ consented: true });
+  await toConfirm(b, 'roads');
+  await b.send(press('vc:send'));
+  assert(b.state.submitted.length === 1, 'the appeal is submitted');
+  assert(
+    b.state.appealPhotos.length === 1 &&
+      b.state.appealPhotos[0].appealId === 'appeal-1' &&
+      b.state.appealPhotos[0].url.endsWith('tg-1.jpg'),
+    'the photo is written to the appeal',
+  );
+  assert(b.state.issuedFor[0] === 'appeal-1', 'a number is issued for the appeal');
+  assert(
+    b.state.subscriptions.length === 1 &&
+      b.state.subscriptions[0].code === 'АБ-0012' &&
+      b.state.subscriptions[0].secretPrefix === '1a2b3c4d' &&
+      b.state.subscriptions[0].chatId === CHAT,
+    'this chat follows the ticket (code, secret prefix, chat)',
+  );
+  assert(b.state.watchers.length === 0, 'no voice watcher: the ticket tells about the decision');
+  const reply = b.last();
+  assert(
+    reply.text.includes('Обращение принято. Номер АБ-0012'),
+    'the reply names the number',
+    reply.text,
+  );
+  assert(reply.text.includes(STATUS_URL), 'with the status link, as on the site', reply.text);
+  assert(
+    reply.extra?.reply_markup?.keyboard?.flat().some((k) => k.text === menuLabels('ru').my),
+    'and the «Мои обращения» button',
+  );
+  assert(!b.session().voice_step && !b.session().voice_photo_url, 'the draft is cleared');
+  assert(!/ИИ/.test(reply.text), 'no «ИИ»');
+}
+{
+  const b = setup({ consented: true });
+  b.state.ticket = null;
+  await toConfirm(b, 'other');
+  await b.send(press('vc:send'));
+  assert(b.state.submitted.length === 1, 'without a number the appeal still stands');
+  assert(b.state.appealPhotos.length === 0, 'no photo, nothing written');
+  assert(b.last().text.includes('Обращение принято'), '«Обращение принято»');
+  assert(!b.last().text.includes('Номер'), 'without a number');
+  assert(b.state.subscriptions.length === 0, 'no subscription');
+  assert(
+    b.state.watchers.length === 1 && b.state.watchers[0].appealId === 'appeal-1',
+    'the voice watcher is added, as before',
+  );
+}
+{
+  // The subscription did not go through: the old watcher keeps the resident informed.
+  const b = setup({ consented: true });
+  b.store.subscribeTicket = async () => ({ subscribed: false, reason: 'limit' });
+  await toConfirm(b, 'other');
+  await b.send(press('vc:send'));
+  assert(b.last().text.includes('Номер АБ-0012'), 'the number is still given');
+  assert(b.state.watchers.length === 1, 'and the watcher is the fallback');
+}
+
+console.log('submit: limits');
+{
+  const b = setup({ consented: true });
+  b.state.dailyCount = 10;
+  await toConfirm(b, 'other');
+  await b.send(press('vc:send'));
+  assert(b.state.submitted.length === 0, 'the 11th appeal in a day is not submitted');
+  assert(b.last().text.includes('Лимит на сегодня исчерпан'), '«Лимит на сегодня исчерпан»');
+  assert(
+    b.state.countedSince?.chatId === CHAT &&
+      Date.parse(b.state.countedSince.sinceIso) === T0 - 24 * 3600 * 1000,
+    'counts this chat over the last 24 hours',
+  );
+  assert(b.session().voice_step === 'confirm', 'the draft is kept');
+}
+{
+  const b = setup({ consented: true });
+  b.state.dailyCount = 9;
+  await toConfirm(b, 'other');
+  await b.send(press('vc:send'));
+  assert(b.state.submitted.length === 1, 'the 10th appeal goes through');
+  b.state.clock += 10_000;
+  await toConfirm(b, 'other');
+  await b.send(press('vc:send'));
+  assert(b.state.submitted.length === 1, 'a repeat after 10 s is not submitted');
+  assert(b.last().text === VOICE_TEXTS.ru.tooOften, 'the usual «too often»');
+}
+
+console.log('«Мои обращения»');
+{
+  const b = setup({ consented: true });
+  await b.send(msg({ text: menuLabels('ru').my }));
+  assert(b.last().text.includes('Обращений пока нет'), 'empty: «Обращений пока нет»');
+  const report = b.inline().find((k) => k.text.includes('Сообщить'));
+  assert(report?.callback_data === 'rs:new', 'with a «Сообщить» button');
+  await b.send(press('rs:new'));
+  assert(b.session().voice_step === 'topic', '«Сообщить» starts an appeal');
+
+  b.state.tickets = [
+    {
+      code: 'АБ-0012',
+      topic: { name: 'Дороги и тротуары', name_kk: 'Жолдар мен тротуарлар' },
+      stage: 'assigned',
+      due_at: '2026-12-05T10:00:00Z',
+    },
+    { code: 'АБ-0007', topic: null, stage: null, due_at: null },
+  ];
+  await b.send(msg({ text: '/my' }));
+  const text = b.last().text;
+  assert(text.includes('АБ-0012'), 'the number', text);
+  assert(text.includes('Дороги и тротуары'), 'the topic');
+  assert(text.includes('Передано службе'), 'the stage, named as on the site');
+  assert(text.includes('05.12.2026'), 'the due date');
+  assert(/АБ-0007[^\n]*—/.test(text), 'an unknown stage is shown as «—»', text);
+
+  await b.send({ message: { chat, from: { language_code: 'kk' }, text: '/my' } });
+  const kk = b.last().text;
+  assert(kk.includes('Жолдар мен тротуарлар'), 'Kazakh: the topic in Kazakh', kk);
+  assert(kk.includes('Қызметке берілді'), 'Kazakh: the stage in Kazakh', kk);
+}
+
+console.log('store: one unreadable ticket does not hide the list');
+{
+  // A fake database: every query chain ends in a promise of {data, error}.
+  const answers = {
+    voice_appeal_owners: [
+      {
+        appeal_id: 'a1',
+        created_at: '2026-11-27T09:00:00Z',
+        voice_appeals: { voice_topics: { name: 'Свет' } },
+      },
+      {
+        appeal_id: 'a2',
+        created_at: '2026-11-26T09:00:00Z',
+        voice_appeals: { voice_topics: null },
+      },
+    ],
+    public_tickets: [
+      { code: 'АБ-0002', secret: 's1', ref_id: 'a1' },
+      { code: 'АБ-0001', secret: 's2', ref_id: 'a2' },
+    ],
+  };
+  const chain = (table) => {
+    const result = Promise.resolve({ data: answers[table], error: null });
+    const query = { then: (ok, bad) => result.then(ok, bad) };
+    for (const name of ['select', 'eq', 'order', 'limit', 'in']) query[name] = () => query;
+    return query;
+  };
+  const fakeDb = {
+    from: chain,
+    rpc: async (name, args) =>
+      args.p_code === 'АБ-0001'
+        ? { data: null, error: { message: 'boom' } }
+        : { data: { stage: 'in_progress', due_at: '2026-12-01T00:00:00Z' }, error: null },
+  };
+  const realError = console.error;
+  console.error = () => {};
+  let rows;
+  try {
+    rows = await createTelegramStore(fakeDb).listMyTickets(CHAT);
+  } catch (error) {
+    rows = error;
+  } finally {
+    console.error = realError;
+  }
+  assert(Array.isArray(rows) && rows.length === 2, 'both tickets are listed', String(rows));
+  assert(rows?.[0]?.stage === 'in_progress', 'the readable one has its stage');
+  assert(rows?.[1]?.code === 'АБ-0001' && rows[1].stage === null, 'the failing one: stage null');
+}
+
+console.log('«Решено?» and the score');
+{
+  const b = setup();
+  await b.send(press('tc:AB0012:y'));
+  assert(
+    b.state.confirms[0]?.code === 'AB0012' && b.state.confirms[0].solved === true,
+    '«Да» is recorded',
+  );
+  const ask = b.last();
+  const keys = inlineOf(ask).map((k) => k.callback_data);
+  assert(
+    ['1', '2', '3', '4', '5'].every((n) => keys.includes(`ts:AB0012:${n}`)) &&
+      keys.includes('ts:AB0012:skip'),
+    'then buttons 1–5 and «Пропустить»',
+    keys.join(','),
+  );
+  assert(
+    keys.every((k) => k.length <= 64),
+    'buttons fit the limit',
+  );
+
+  await b.send(press('ts:AB0012:4'));
+  assert(
+    b.state.rates[0]?.code === 'AB0012' &&
+      b.state.rates[0].score === 4 &&
+      b.state.rates[0].chatId === CHAT,
+    'rateTicket(code, chat, 4)',
+  );
+  assert(b.last().text.includes('Спасибо'), '«Спасибо»');
+  await b.send(press('ts:AB0012:4'));
+  assert(
+    b.state.rates.length === 2 && b.last().text.includes('Спасибо'),
+    'a repeat: «Спасибо», no error',
+  );
+  assert(!b.sent.some((entry) => entry.text.includes('Не получилось')), 'no failure message');
+
+  b.state.rateResult = { refused: 'Оценка возможна после ответа «Да»' };
+  await b.send(press('ts:AB0012:3'));
+  assert(b.last().text === 'Оценка возможна после ответа «Да»', 'refused: the reason');
+  b.state.rateResult = { notFound: true };
+  await b.send(press('ts:AB0012:3'));
+  assert(b.last().text.includes('не найдено'), 'not found: says so');
+
+  const before = b.state.rates.length;
+  await b.send(press('ts:AB0012:skip'));
+  assert(b.state.rates.length === before, '«Пропустить» stores nothing');
+  assert(b.last().text === TICKET_TEXTS.ru.skipped, '«Пропустить» answers');
+  await b.send(press('ts:AB0012:9'));
+  assert(b.state.rates.length === before, 'a forged score is ignored');
+}
+{
+  const b = setup();
+  await b.send(press('tc:AB0012:n'));
+  assert(b.last().text === 'Вернули в работу', '«Нет»: back to work');
+  assert(
+    !b.sent.some((entry) => inlineOf(entry).some((k) => k.callback_data?.startsWith('ts:'))),
+    '«Нет»: no score asked',
+  );
+}
+{
+  const b = setup();
+  b.state.confirmResult = { refused: 'Ответ уже принят' };
+  await b.send(press('tc:AB0012:y'));
+  assert(
+    !b.sent.some((entry) => inlineOf(entry).some((k) => k.callback_data?.startsWith('ts:'))),
+    'a refused «Да» asks no score',
+  );
+}
+{
+  const b = setup();
+  const kk = (data) => ({
+    callback_query: { ...press(data).callback_query, from: { language_code: 'kk' } },
+  });
+  await b.send(kk('tc:AB0012:y'));
+  assert(b.last().text === TICKET_TEXTS.kk.askScore, 'Kazakh: the score question');
+  assert(
+    inlineOf(b.last()).some((k) => k.text === TICKET_TEXTS.kk.skip),
+    'Kazakh: «Пропустить» in Kazakh',
+  );
+  await b.send(kk('ts:AB0012:5'));
+  assert(b.last().text === TICKET_TEXTS.kk.scored, 'Kazakh: thanks for the score');
+  b.state.rateResult = { refused: 'Оценка возможна после ответа «Да»' };
+  await b.send(kk('ts:AB0012:5'));
+  assert(b.last().text === TICKET_TEXTS.kk.rateRefused, 'Kazakh: the refusal in Kazakh');
+  await b.send(kk('ts:AB0012:skip'));
+  assert(b.last().text === TICKET_TEXTS.kk.skipped, 'Kazakh: skipped');
+}
+{
+  const b = setup({ consented: true });
+  b.state.sessions.set(CHAT, { lang: 'kk' });
+  await toConfirm(b, 'other');
+  await b.send(press('vc:send'));
+  assert(b.last().text.includes('Нөмірі АБ-0012'), 'Kazakh: the number', b.last().text);
+  b.state.dailyCount = 10;
+  b.state.clock += 60_000;
+  await toConfirm(b, 'other');
+  await b.send(press('vc:send'));
+  assert(b.last().text === VOICE_TEXTS.kk.dailyLimit, 'Kazakh: the daily limit');
+}
+
 console.log('every Russian text has a Kazakh one');
+const stageKeys = Object.keys(STAGE_LABELS).filter((key) => !STAGE_LABELS_KK[key]);
+assert(stageKeys.length === 0, 'stages: all in KZ', stageKeys.join(', '));
 for (const [name, texts] of Object.entries({
   consent: CONSENT_TEXTS,
   photo: PHOTO_TEXTS,
   resident: RESIDENT_TEXTS,
   voice: VOICE_TEXTS,
+  ticket: TICKET_TEXTS,
 })) {
   const missing = Object.keys(texts.ru).filter((key) => !(key in texts.kk));
   assert(missing.length === 0, `${name}: all keys in KZ`, missing.join(', '));

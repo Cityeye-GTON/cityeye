@@ -165,7 +165,11 @@ function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
       return state.submitResult ?? { district: 'город Семей', appeal_id: 'appeal-1' };
     },
     addVoiceWatcher: async (chatId, appealId) => state.watchers.push({ chatId, appealId }),
-    listMyAppeals: async () => state.mine ?? [],
+    listMyTickets: async () => state.mine ?? [],
+    // Numbers, the daily limit and the score are tested in testResidentBot.mjs;
+    // here no number is issued, so the old watcher path is what is checked.
+    countAppealsSince: async () => 0,
+    issueAppealTicket: async () => null,
     rateProblem: async (problemId, chatId, solved) => {
       state.rated = { problemId, chatId, solved };
       return { rated: true };
@@ -186,21 +190,14 @@ console.log('resident follows up');
 {
   const b = setup();
   await b.send(msg({ text: '/my' }));
-  assert(b.last().text.includes('ещё не отправляли'), 'an empty list says so');
+  assert(b.last().text.includes('Обращений пока нет'), 'an empty list says so');
   b.state.mine = [
-    { created_at: '2026-11-01T10:00:00Z', topic: { name: 'Вода' }, problem: null },
-    {
-      created_at: '2026-11-02T10:00:00Z',
-      topic: { name: 'Свет' },
-      problem: { status: 'resolved', resolution_note: 'Заменили лампы' },
-    },
+    { code: 'АБ-0001', topic: { name: 'Вода' }, stage: 'received', due_at: null },
+    { code: 'АБ-0002', topic: { name: 'Свет' }, stage: 'resolved', due_at: null },
   ];
   await b.send(msg({ text: '/my' }));
-  assert(b.last().text.includes('Вода: принято'), 'a new appeal is accepted');
-  assert(
-    b.last().text.includes('Свет: решено: Заменили лампы'),
-    'a solved one shows what was done',
-  );
+  assert(b.last().text.includes('АБ-0001 · Вода · Принято'), 'a new appeal is accepted');
+  assert(b.last().text.includes('АБ-0002 · Свет · Решено'), 'a solved one says so');
 
   const problemId = '11111111-2222-3333-4444-555555555555';
   await b.send(press(`rate:${problemId}:n`));

@@ -434,8 +434,15 @@ console.log('ticket subscription');
     const b = ticketSetup();
     await b.send(pressTicket('tc:AB0001:y'));
     assert(
-      b.calls.confirm[0]?.solved === true && b.last().text === 'Спасибо, ответ учтён',
+      b.calls.confirm[0]?.solved === true && b.sent.at(-2)?.text === 'Спасибо, ответ учтён',
       '«Решено» is recorded',
+    );
+    assert(
+      b
+        .last()
+        .extra?.reply_markup?.inline_keyboard?.flat()
+        .some((k) => k.callback_data === 'ts:AB0001:5'),
+      'then the score is asked',
     );
     await b.send(pressTicket('tc:AB0009:n'));
     assert(
