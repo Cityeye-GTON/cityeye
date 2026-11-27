@@ -2,6 +2,8 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { useTerritorySlug } from '../../lib/client/territory';
+import { residentBotLink } from '../../lib/telegram/deepLink';
 import { PageLayout } from './PageLayout';
 
 const BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME || '';
@@ -60,6 +62,7 @@ function Pending({ error }) {
 
 export function AboutContent() {
   const { territories, error } = usePublicRules();
+  const botLink = residentBotLink(useTerritorySlug(), BOT);
   const voice = territories?.filter((item) => item.module === 'district_voice') ?? [];
   const waste = territories?.filter((item) => item.module === 'waste_sites') ?? [];
 
@@ -151,19 +154,30 @@ export function AboutContent() {
         </Section>
 
         <Section title="Telegram-бот">
-          {BOT ? (
-            <p>
-              В Telegram можно сообщить о проблеме, узнать, что с вашими обращениями, и отметить
-              состояние контейнерной площадки по QR-коду:{' '}
+          {botLink ? (
+            <>
+              <p>
+                В Telegram можно сообщить о проблеме, узнать, что с вашими обращениями, и отметить
+                состояние контейнерной площадки по QR-коду. Бот —{' '}
+                <a
+                  href={`https://t.me/${BOT}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-gov-700 underline underline-offset-2"
+                >
+                  @{BOT}
+                </a>
+                .
+              </p>
               <a
-                href={`https://t.me/${BOT}`}
+                href={botLink}
                 target="_blank"
                 rel="noreferrer"
-                className="text-gov-700 underline underline-offset-2"
+                className="mt-3 inline-flex items-center rounded-[10px] border border-city-border bg-white px-4 py-2 text-[14px] font-semibold text-gov-700 hover:bg-city-surface2"
               >
-                @{BOT}
+                Написать в Telegram
               </a>
-            </p>
+            </>
           ) : (
             <p>Ссылка на бота будет указана здесь.</p>
           )}

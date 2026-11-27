@@ -117,6 +117,26 @@ await checkPage('Сайт для жителей', PUBLIC);
     '/about answers 200 with the rules',
     String(about.res.status),
   );
+  // The bot webhook takes only Telegram's calls (the secret header). The update
+  // is a harmless /start from a made-up chat; refused before it is read.
+  const fakeUpdate = JSON.stringify({
+    update_id: 1,
+    message: { message_id: 1, chat: { id: -999000002, type: 'private' }, text: '/start' },
+  });
+  for (const [label, headers] of [
+    ['without the secret', { 'content-type': 'application/json' }],
+    [
+      'with a wrong secret',
+      { 'content-type': 'application/json', 'x-telegram-bot-api-secret-token': 'wrong' },
+    ],
+  ]) {
+    const hook = await get(`${PUBLIC}/api/telegram/webhook`, {
+      method: 'POST',
+      headers,
+      body: fakeUpdate,
+    });
+    check(hook.res.status === 401, `bot webhook ${label} is 401`, String(hook.res.status));
+  }
   for (const path of ['/', '/map', '/about']) {
     const page = await get(`${PUBLIC}${path}`);
     check(!/Алматы|кейс/i.test(page.text), `${path}: no «Алматы» or «кейс»`);

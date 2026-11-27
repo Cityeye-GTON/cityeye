@@ -9,7 +9,11 @@ import { createTelegramStore } from '../lib/server/telegramStore.js';
 import { BOT_TICKET_TERRITORY } from '../lib/site.js';
 import { handleTelegramUpdate } from '../lib/telegram/bot.js';
 import { CONSENT_TEXTS, CONSENT_VERSION } from '../lib/telegram/consent.js';
-import { parseTerritoryPayload, parseVoicePayload } from '../lib/telegram/deepLink.js';
+import {
+  parseTerritoryPayload,
+  parseVoicePayload,
+  residentBotLink,
+} from '../lib/telegram/deepLink.js';
 import { matchButton, menuLabels } from '../lib/telegram/menu.js';
 import { MAX_PHOTO_BYTES, PHOTO_TEXTS } from '../lib/telegram/photoStep.js';
 import { RESIDENT_TEXTS } from '../lib/telegram/residentEntry.js';
@@ -1000,6 +1004,26 @@ for (const [name, texts] of Object.entries({
 }
 const labelKeys = Object.keys(menuLabels('ru')).filter((key) => !(key in menuLabels('kk')));
 assert(labelKeys.length === 0, 'menu: all keys in KZ', labelKeys.join(', '));
+
+console.log('site links to the bot');
+assert(
+  residentBotLink('voice-abai', 'cityeye_bot') === 'https://t.me/cityeye_bot?start=abai',
+  'voice-abai → ?start=abai',
+);
+assert(
+  residentBotLink('waste-konaev', 'cityeye_bot') === 'https://t.me/cityeye_bot?start=konaev',
+  'waste-konaev → ?start=konaev',
+);
+assert(
+  residentBotLink('unknown', 'cityeye_bot') === 'https://t.me/cityeye_bot',
+  'unknown territory → the bot asks for one',
+);
+assert(residentBotLink('voice-abai', '') === null, 'no bot name → null');
+assert(residentBotLink('voice-abai', undefined) === null, 'undefined bot name → null');
+assert(
+  parseTerritoryPayload('abai') === 'abai' && parseTerritoryPayload('konaev') === 'konaev',
+  'the bot reads both payloads the site builds',
+);
 
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

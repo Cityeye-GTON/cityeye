@@ -15,7 +15,7 @@ import { buildCollaborationFields } from '../../lib/client/reportCollaboration';
 import { VoiceInput } from '../VoiceInput';
 import { useOfflineReportQueue } from '../../lib/client/useOfflineReportQueue';
 import { rememberTicket } from '../../lib/client/myTickets';
-import { ticketDeepLink } from '../../lib/telegram/deepLink';
+import { residentBotLink, ticketDeepLink } from '../../lib/telegram/deepLink';
 import { waitForYmaps } from '../../lib/client/yandexMapLoader';
 
 const MIN_CONTEXT_COMMENT = 8;
@@ -531,6 +531,10 @@ async function buildAnalyzePreview(file) {
 
 export default function ReportTab({ onNewReport, user, onRequireAuth }) {
   const { slug: territorySlug, territory } = useTerritory();
+  // «Написать в Telegram»: residents' site only, hidden without a bot name.
+  const botLink = IS_PUBLIC_SITE
+    ? residentBotLink(territorySlug, process.env.NEXT_PUBLIC_TELEGRAM_BOT_USERNAME)
+    : null;
   const { place } = useCurrentPlace();
   // Where the form map opens: the chosen place, else the territory.
   const view = place
@@ -1140,9 +1144,12 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
             </div>
           )}
 
-          <button onClick={reset} style={btnPrimary}>
-            Подать ещё одно обращение
-          </button>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button onClick={reset} style={btnPrimary}>
+              Подать ещё одно обращение
+            </button>
+            {botLink && <TelegramLink href={botLink} />}
+          </div>
         </div>
       </div>
     );
@@ -1150,13 +1157,24 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
 
   return (
     <div className="report-tab-root" style={pageStyle}>
-      <div>
-        <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0f172a' }}>
-          Сообщить о проблеме
-        </h1>
-        <p style={{ margin: '6px 0 0', fontSize: 14, color: '#64748b' }}>
-          Добавьте фото, выберите тип и укажите место. Дальше обращение идёт по правилам.
-        </p>
+      <div
+        style={{
+          display: 'flex',
+          gap: 12,
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ minWidth: 0, flex: '1 1 320px' }}>
+          <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, color: '#0f172a' }}>
+            Сообщить о проблеме
+          </h1>
+          <p style={{ margin: '6px 0 0', fontSize: 14, color: '#64748b' }}>
+            Добавьте фото, выберите тип и укажите место. Дальше обращение идёт по правилам.
+          </p>
+        </div>
+        {botLink && <TelegramLink href={botLink} />}
       </div>
 
       {isBusinessAuthor && (
@@ -1727,6 +1745,27 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
         }
       `}</style>
     </div>
+  );
+}
+
+/** Secondary link that opens the resident bot on the chosen territory. */
+function TelegramLink({ href }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      style={{
+        ...btnSecondary,
+        color: '#0b4ea2',
+        textDecoration: 'none',
+        display: 'inline-flex',
+        alignItems: 'center',
+        whiteSpace: 'nowrap',
+      }}
+    >
+      Написать в Telegram
+    </a>
   );
 }
 
