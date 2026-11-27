@@ -156,7 +156,11 @@ export function TicketStatus({ code }) {
         const url = new URL(window.location.href);
         if (stored && url.searchParams.has('s')) {
           url.searchParams.delete('s');
-          window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+          window.history.replaceState(
+            window.history.state,
+            '',
+            `${url.pathname}${url.search}${url.hash}`,
+          );
         }
         setState({ phase: 'full', data });
       } else {

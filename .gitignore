@@ -12,3 +12,6 @@ dist/
 .vercel
 .vinext/
 .cloudflare/
+
+# Playwright MCP screenshots (local only)
+.playwright-mcp/
