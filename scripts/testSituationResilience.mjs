@@ -101,7 +101,8 @@ try {
   );
   assert(actor.lookupFailed === true, 'profile read 500 → lookupFailed');
 
-  for (const status of [401, 403]) {
+  // 400: Supabase answers an ended session (session_not_found) with 400.
+  for (const status of [400, 401, 403, 404]) {
     actor = await resolveDirectionActor(
       withToken,
       { slug: 'abai' },
