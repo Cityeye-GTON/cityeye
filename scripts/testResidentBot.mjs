@@ -1149,6 +1149,73 @@ console.log('Қонаев stays Қонаев');
   assert(b.last().text === RESIDENT_TEXTS.kk.konaevIntro, 'Kazakh: the Қонаев screen on /new');
 }
 
+console.log('«Назад» from the place keeps the photo');
+{
+  const b = setup({ consented: true });
+  await toPhoto(b, 'roads');
+  await b.send(photoMsg());
+  const url = b.session().voice_photo_url;
+  assert(b.session().voice_step === 'place' && url, 'at the place step with a photo');
+  await b.send(msg({ text: menuLabels('ru').back }));
+  assert(b.session().voice_step === 'photo', '«Назад» goes to the photo step');
+  assert(b.session().voice_photo_url === url, 'the photo is kept');
+  assert(b.last().text === PHOTO_TEXTS.ru.attached, 'says the photo is attached');
+  assert(
+    b.inline().some((k) => k.callback_data === 'vp:next'),
+    'offers «Дальше»',
+  );
+  await b.send(press('vp:next'));
+  assert(
+    b.session().voice_step === 'place' && b.session().voice_photo_url === url,
+    '«Дальше» goes on with the same photo',
+  );
+  await b.send(msg({ text: menuLabels('ru').back }));
+  await b.send(msg({ document: { file_id: 'png', mime_type: 'image/png', file_size: 1_000 } }));
+  assert(
+    b.state.uploads.length === 2 && b.session().voice_photo_url !== url,
+    'another photo replaces it',
+  );
+  await b.send(msg({ location: SEMEY }));
+  await b.send(msg({ text: 'яма' }));
+  b.state.clock += 60_000;
+  await b.send(press('vc:send'));
+  assert(
+    b.state.submitted[0]?.voice_photo_url === b.state.appealPhotos[0]?.url &&
+      b.state.appealPhotos[0]?.url?.endsWith('tg-2.jpg'),
+    'the appeal is sent with the last photo',
+  );
+}
+{
+  const b = setup({ consented: true });
+  await toPhoto(b, 'other');
+  await b.send(photoMsg());
+  await b.send(msg({ text: menuLabels('ru').back }));
+  assert(
+    b.inline().some((k) => k.callback_data === 'vp:skip'),
+    'an optional topic still offers «Без фото»',
+  );
+  await b.send(press('vp:skip'));
+  assert(
+    b.session().voice_step === 'place' && !b.session().voice_photo_url,
+    '«Без фото» drops the attached photo',
+  );
+}
+{
+  const b = setup({ consented: true });
+  await toPhoto(b, 'roads');
+  await b.send(press('vp:next'));
+  assert(b.session().voice_step === 'photo', '«Дальше» without a photo keeps the photo step');
+}
+
+console.log('the status link is not previewed');
+{
+  const b = setup({ consented: true });
+  await toConfirm(b, 'other');
+  await b.send(press('vc:send'));
+  assert(b.last().text.includes('?s='), 'the accepted message has the status link');
+  assert(b.last().extra?.link_preview_options?.is_disabled === true, 'sent with link previews off');
+}
+
 console.log('every Russian text has a Kazakh one');
 const stageKeys = Object.keys(STAGE_LABELS).filter((key) => !STAGE_LABELS_KK[key]);
 assert(stageKeys.length === 0, 'stages: all in KZ', stageKeys.join(', '));
