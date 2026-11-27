@@ -123,6 +123,17 @@ begin
   end;
   assert v_state = 'P0002', 'unknown code: P0002, got ' || coalesce(v_state, 'no error');
 
+  ------------------------------------------------- session steps (task 3)
+  insert into public.telegram_sessions (chat_id, voice_step) values (c_a, 'consent');
+  update public.telegram_sessions set voice_step = 'photo' where chat_id = c_a;
+  v_state := null;
+  begin
+    update public.telegram_sessions set voice_step = 'nonsense' where chat_id = c_a;
+  exception when check_violation then
+    v_state := sqlstate;
+  end;
+  assert v_state = '23514', 'an unknown step is refused';
+
   ---------------------------------------------------------------- access
   assert not has_function_privilege('anon', 'public.ticket_rate_by_chat(text, bigint, smallint)', 'execute'),
     'anon: no ticket_rate_by_chat';

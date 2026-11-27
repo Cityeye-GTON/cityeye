@@ -151,6 +151,10 @@ function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
     getSession: async () => state.session,
     saveSession: async (_c, fields) => (state.session = { ...state.session, ...fields }),
     getSite: async () => null,
+    // Consent, the photo step and the pilot box are tested in testResidentBot.mjs.
+    hasConsent: async () => true,
+    topicNeedsPhoto: async () => false,
+    isInsideTerritory: async () => true,
     transcribe: async () => {
       if (sttFails) throw new Error('stt down');
       return transcript;
@@ -214,6 +218,7 @@ console.log('resident follows up');
   };
   await joined.send(msg({ text: '/start voice_voice-abai' }));
   await joined.send(press('vt:tid'));
+  await joined.send(press('vp:skip'));
   await joined.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
   await joined.send(msg({ text: 'опять нет воды' }));
   await joined.send(press('vc:send'));
@@ -228,6 +233,7 @@ console.log('resident hears back');
   const b = setup();
   await b.send(msg({ text: '/start voice_voice-abai' }));
   await b.send(press('vt:tid'));
+  await b.send(press('vp:skip'));
   await b.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
   await b.send(msg({ text: 'нет воды' }));
   await b.send(press('vc:send'));
@@ -238,6 +244,7 @@ console.log('resident hears back');
   const noPoint = setup();
   await noPoint.send(msg({ text: '/start voice_voice-abai' }));
   await noPoint.send(press('vt:tid'));
+  await noPoint.send(press('vp:skip'));
   await noPoint.send(msg({ text: 'Семей, Абая 1' }));
   await noPoint.send(msg({ text: 'нет воды' }));
   await noPoint.send(press('vc:send'));
@@ -248,6 +255,7 @@ console.log('resident hears back');
 const toDetails = async (b) => {
   await b.send(msg({ text: '/start voice_voice-abai' }));
   await b.send(press('vt:tid'));
+  await b.send(press('vp:skip'));
   await b.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
 };
 
@@ -266,6 +274,7 @@ const toDetails = async (b) => {
     'buttons fit the limit',
   );
   await b.send(press('vt:tid'));
+  await b.send(press('vp:skip'));
   assert(b.last().extra.reply_markup.keyboard[0][0].request_location === true, 'asks for location');
   await b.send(msg({ location: { latitude: 50.41, longitude: 80.22 } }));
   assert(
@@ -305,6 +314,7 @@ const toDetails = async (b) => {
   const b = setup();
   await b.send(msg({ text: '/start voice_voice-abai' }));
   await b.send(press('vt:tid'));
+  await b.send(press('vp:skip'));
   await b.send(msg({ text: 'Семей, ул. Абая' }));
   await b.send(press('vs:skip'));
   await b.send(press('vc:send'));
@@ -336,6 +346,7 @@ const toDetails = async (b) => {
 {
   const b = setup();
   await b.send(press('vt:tid'));
+  await b.send(press('vp:skip'));
   assert(b.last().text.includes('Сообщить о проблеме'), 'button without a conversation');
   await b.send(msg({ text: '/start voice_voice-abai' }));
   await b.send(press('vt:forged'));
@@ -361,8 +372,8 @@ console.log('menu and steps');
 {
   const b = setup();
   await b.send(msg({ text: '/start' }));
-  const menu = b
-    .last()
+  const menu = b.sent
+    .at(-2)
     .extra.reply_markup.keyboard.flat()
     .map((k) => k.text);
   assert(
@@ -383,6 +394,7 @@ console.log('menu and steps');
   );
 
   await b.send(press('vt:tid'));
+  await b.send(press('vp:skip'));
   const placeKeys = b
     .last()
     .extra.reply_markup.keyboard.flat()
@@ -392,9 +404,9 @@ console.log('menu and steps');
     'place step can go back',
   );
   await b.send(msg({ text: '⬅️ Назад' }));
-  assert(b.state.session.voice_step === 'topic', '"Back" is not taken for an address');
+  assert(b.state.session.voice_step === 'photo', '"Back" is not taken for an address');
 
-  await b.send(press('vt:tid'));
+  await b.send(press('vp:skip'));
   await b.send(msg({ text: 'Семей, Абая 1' }));
   await b.send(press('vc:back'));
   assert(

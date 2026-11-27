@@ -42,7 +42,7 @@ while (Date.now() < stopAt) {
     for (const update of updates) {
       offset = update.update_id + 1;
       console.log(`update: ${describeUpdate(update)}`);
-      await handleTelegramUpdate(update, { tg, store });
+      await handleTelegramUpdate(update, { tg, store, voice: true });
     }
     const delivery = await deliverTelegramOutbox();
     if (delivery.processed > 0)

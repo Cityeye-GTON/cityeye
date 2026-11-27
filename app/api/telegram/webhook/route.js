@@ -29,6 +29,7 @@ export async function POST(request) {
     await handleTelegramUpdate(update, {
       tg: createTelegramClient(token),
       store: createTelegramStore(),
+      voice: true,
     });
   }
 
