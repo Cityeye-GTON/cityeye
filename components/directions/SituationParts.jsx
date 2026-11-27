@@ -62,7 +62,7 @@ function Comparison({ figure, period }) {
   );
 }
 
-export function KpiTile({ label, value, unit, figure, period, urgent = false }) {
+export function KpiTile({ label, value, unit, note, figure, period, urgent = false }) {
   return (
     <div
       className={`flex min-w-0 flex-col justify-between rounded-[16px] border bg-white px-4 py-3 ${
@@ -85,7 +85,11 @@ export function KpiTile({ label, value, unit, figure, period, urgent = false }) 
         )}
       </div>
       <div className="mt-1.5 min-h-[18px] leading-tight">
-        <Comparison figure={figure} period={period} />
+        {note ? (
+          <span className="text-[13px] text-city-muted">{note}</span>
+        ) : (
+          <Comparison figure={figure} period={period} />
+        )}
       </div>
     </div>
   );

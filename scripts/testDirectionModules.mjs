@@ -120,6 +120,12 @@ for (const moduleId of ['waste_sites', 'district_voice']) {
     `${moduleId}: situation center is named in both languages`,
   );
   assert(situation?.ready === true, `${moduleId}: situation center is ready`);
+  // Placement must not depend on where the entry sits in the array.
+  const log = screen(moduleId, 'log');
+  assert(
+    Number.isFinite(situation?.order) && situation.order < (log?.order ?? 5),
+    `${moduleId}: situation center has its own order, before the journal`,
+  );
   for (const roleId of ['resident', 'operator', 'service', 'inspector', 'carrier']) {
     assert(!canSeeScreen(situation, roleId), `${moduleId}: ${roleId} does not see it`);
   }

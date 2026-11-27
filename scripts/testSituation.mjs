@@ -52,7 +52,8 @@ console.log('Voice: empty');
   );
   assert(r.kpi.open === 0 && r.kpi.overdue === 0 && r.kpi.systemic === 0, 'zero counts');
   assert(r.kpi.new_appeals_7d.value === 0 && r.kpi.new_appeals_7d.prev === 0, 'appeals 0/0');
-  assert(r.kpi.resolved_7d.value === 0 && r.kpi.avg_days_30d === 0, 'resolved and average 0');
+  assert(r.kpi.resolved_7d.value === 0, 'resolved 0');
+  assert(r.kpi.avg_days_30d === null, 'no resolved -> average null, not 0');
   assert(
     r.hot.length === 0 &&
       r.services.length === 0 &&
@@ -176,7 +177,8 @@ console.log('Voice: services');
   const s1 = r.services.find((s) => s.name === 'Водоканал');
   assert(s1.on_time_pct === 50 && s1.resolved_30d === 2, 'on_time_pct 50');
   const s2 = r.services.find((s) => s.name === 'Электросети');
-  assert(s2.on_time_pct === null && s2.avg_days_30d === 0, 'no resolved -> on_time_pct null');
+  assert(s2.on_time_pct === null, 'no resolved -> on_time_pct null');
+  assert(s2.avg_days_30d === null, 'no resolved -> service average null');
 }
 
 console.log('Voice: missing district or service');
@@ -230,7 +232,11 @@ const task = (id, siteId, over = {}) => ({
     'empty zeros',
   );
   assert(e.kpi.closed_24h.value === 0 && e.kpi.closed_24h.prev === 0, 'closed_24h 0/0');
-  assert(e.kpi.avg_close_hours_30d === 0 && e.kpi.on_time_pct_30d === null, 'avg 0, on-time null');
+  assert(
+    e.kpi.avg_close_hours_30d === null && e.kpi.on_time_pct_30d === null,
+    'avg null, on-time null',
+  );
+  assert(e.kpi.stale_sites === 0, 'no sites -> stale_sites 0');
   assert(e.hot.length === 0 && e.sites.length === 0, 'empty lists');
   assert(computeWasteSituation(undefined, { now }).kpi.tasks_open === 0, 'undefined input ok');
 
@@ -264,7 +270,10 @@ const task = (id, siteId, over = {}) => ({
     { site_id: 'A', status: 'full', created_at: ago(1) },
     { site_id: 'B', status: 'overflowing', created_at: ago(40) },
   ];
-  const r = computeWasteSituation({ sites, tasks, reports, events: [] }, { now });
+  const r = computeWasteSituation(
+    { sites, tasks, reports, events: [], settings: { status_stale_hours: 48 } },
+    { now },
+  );
   assert(r.kpi.overflowing === 2, 'overflowing counts active sites only');
   assert(r.kpi.tasks_open === 2, 'open tasks (open + needs_review)');
   assert(r.kpi.tasks_overdue === 1, 'tasks_overdue 1');
@@ -290,6 +299,48 @@ const task = (id, siteId, over = {}) => ({
     r.sites.every((s) => s.code !== 'K-D'),
     'inactive site not rated',
   );
+  console.log('Waste: freshness follows the map');
+  const fresh = computeWasteSituation(
+    {
+      sites: [
+        site('old', { current_status: 'overflowing', status_at: agoH(25) }),
+        site('new', { current_status: 'overflowing', status_at: agoH(23) }),
+        site('none', { current_status: null, status_at: null }),
+        site('old2', { current_status: 'overflowing', status_at: agoH(30) }),
+      ],
+      tasks: [task('tOld', 'old', { due_at: agoH(2) })],
+      reports: [],
+      events: [],
+      settings: { status_stale_hours: 24 },
+    },
+    { now },
+  );
+  assert(fresh.kpi.overflowing === 1, '25 h old with a 24 h limit is not counted, 23 h is');
+  assert(fresh.kpi.stale_sites === 3, 'stale and status-less sites count as no fresh data');
+  assert(
+    fresh.hot.some((h) => h.site === 'K-old' && h.overdue_hours === 2),
+    'overdue task on a stale site stays hot',
+  );
+  assert(
+    fresh.hot
+      .filter((h) => h.since_hours !== undefined)
+      .map((h) => h.site)
+      .join() === 'K-new',
+    'only fresh overflowing sites are listed without a task',
+  );
+  const defaults = computeWasteSituation(
+    {
+      sites: [site('d', { current_status: 'overflowing', status_at: agoH(25) })],
+      tasks: [],
+      reports: [],
+      events: [],
+    },
+    { now },
+  );
+  assert(
+    defaults.kpi.overflowing === 0 && defaults.hot.length === 0,
+    'no settings -> the map default of 24 h',
+  );
   const only = computeWasteSituation(
     { sites: [site('Z')], tasks: [], reports: [], events: [] },
     { now },
@@ -307,7 +358,9 @@ const task = (id, siteId, over = {}) => ({
   assert(many.sites.length === 10, 'sites capped at 10');
   const hotMany = computeWasteSituation(
     {
-      sites: Array.from({ length: 9 }, (_, i) => site(`h${i}`, { current_status: 'overflowing' })),
+      sites: Array.from({ length: 9 }, (_, i) =>
+        site(`h${i}`, { current_status: 'overflowing', status_at: agoH(1) }),
+      ),
       tasks: [],
       reports: [],
       events: [],

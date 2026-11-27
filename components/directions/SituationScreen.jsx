@@ -52,7 +52,8 @@ const KINDS = {
       {
         label: 'Среднее время решения, 30 дней',
         value: formatNumber(kpi.avg_days_30d, 1),
-        unit: 'дн.',
+        // No resolved problems: a dash, and no unit next to it.
+        unit: kpi.avg_days_30d === null ? null : 'дн.',
       },
       { label: 'Системные проблемы', value: formatNumber(kpi.systemic) },
     ],
@@ -116,7 +117,12 @@ const KINDS = {
   },
   waste: {
     kpis: (kpi) => [
-      { label: 'Переполнены сейчас', value: formatNumber(kpi.overflowing) },
+      {
+        label: 'Переполнены сейчас',
+        value: formatNumber(kpi.overflowing),
+        // Old statuses are not counted, as on the map; say how many there are.
+        note: kpi.stale_sites > 0 ? `нет свежих данных: ${formatNumber(kpi.stale_sites)}` : null,
+      },
       { label: 'Открытые задания', value: formatNumber(kpi.tasks_open) },
       {
         label: 'Просрочено',
@@ -132,7 +138,7 @@ const KINDS = {
       {
         label: 'Среднее время закрытия, 30 дней',
         value: formatNumber(kpi.avg_close_hours_30d, 1),
-        unit: 'ч',
+        unit: kpi.avg_close_hours_30d === null ? null : 'ч',
       },
       { label: 'Закрыто в срок, 30 дней', value: formatPercent(kpi.on_time_pct_30d) },
     ],
@@ -182,10 +188,11 @@ const BUTTON =
   'inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-city-border-hover bg-white px-3 text-[14px] font-medium text-city-text hover:border-gov-600 hover:text-gov-700';
 
 /** On a big screen the page fits the window exactly; smaller ones scroll as usual. */
-function useFillHeight(rootRef, fullscreen) {
+// Measured again whenever the screen is shown: while hidden its position reads as 0.
+function useFillHeight(rootRef, fullscreen, active) {
   const [height, setHeight] = useState(null);
   useLayoutEffect(() => {
-    if (fullscreen) return undefined;
+    if (fullscreen || !active) return undefined;
     const measure = () => {
       const root = rootRef.current;
       if (!root) return;
@@ -196,11 +203,11 @@ function useFillHeight(rootRef, fullscreen) {
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [rootRef, fullscreen]);
+  }, [rootRef, fullscreen, active]);
   return fullscreen ? null : height;
 }
 
-function useFullscreen(rootRef) {
+function useFullscreen(rootRef, active) {
   const [supported] = useState(() => Boolean(document.fullscreenEnabled));
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -209,6 +216,12 @@ function useFullscreen(rootRef) {
     document.addEventListener('fullscreenchange', sync);
     return () => document.removeEventListener('fullscreenchange', sync);
   }, [supported, rootRef]);
+  // Another cabinet screen hides this one: a fullscreen hidden element would be a blank wall.
+  useEffect(() => {
+    if (!active && document.fullscreenElement && document.fullscreenElement === rootRef.current) {
+      document.exitFullscreen().catch(() => {});
+    }
+  }, [active, rootRef]);
   const toggle = useCallback(() => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else rootRef.current?.requestFullscreen().catch(() => {});
@@ -233,8 +246,8 @@ export default function SituationScreen({ kind, direction, roleId, active, map, 
   const [data, setData] = useState(null);
   const [offline, setOffline] = useState(false);
   const [denied, setDenied] = useState(false);
-  const fullscreen = useFullscreen(rootRef);
-  const fillHeight = useFillHeight(rootRef, fullscreen.on);
+  const fullscreen = useFullscreen(rootRef, active);
+  const fillHeight = useFillHeight(rootRef, fullscreen.on, active);
 
   const onRefreshedRef = useRef(onRefreshed);
   useEffect(() => {
@@ -403,10 +416,7 @@ export default function SituationScreen({ kind, direction, roleId, active, map, 
                 <RatingTable columns={rating.columns} rows={rating.rows} rowKey={rating.rowKey} />
               </Panel>
             ))}
-            <Panel
-              title="Последние события"
-              className={fill ? '' : 'max-h-[420px] lg:col-span-2'}
-            >
+            <Panel title="Последние события" className={fill ? '' : 'max-h-[420px] lg:col-span-2'}>
               <EventList events={data.events} />
             </Panel>
           </div>
