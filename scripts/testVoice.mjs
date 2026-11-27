@@ -155,6 +155,7 @@ function setup({ transcript = 'су жоқ', sttFails = false } = {}) {
     hasConsent: async () => true,
     topicNeedsPhoto: async () => false,
     isInsideTerritory: async () => true,
+    isStaffChat: async () => false,
     transcribe: async () => {
       if (sttFails) throw new Error('stt down');
       return transcript;

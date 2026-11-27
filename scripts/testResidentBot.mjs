@@ -84,6 +84,7 @@ function setup({ consented = false, downloadFails = false, bigFile = false } = {
       return { appeal_id: 'appeal-1' };
     },
     addVoiceWatcher: async () => {},
+    isStaffChat: async () => Boolean(state.staff),
   };
   const send = (update) =>
     handleTelegramUpdate(update, { tg, store, now: () => state.clock, voice: true });
@@ -402,6 +403,168 @@ console.log('menu');
     .map((k) => k.text);
   assert(menu.includes(menuLabels('ru').territory), 'the menu has «Сменить территорию»');
   assert(matchButton(menuLabels('kk').territory) === 'territory', 'in Kazakh too');
+}
+
+console.log('drafts from before the consent and photo steps');
+{
+  // A draft left at «confirm» by the old flow, and no consent yet.
+  const b = setup();
+  b.state.sessions.set(CHAT, {
+    voice_slug: 'voice-abai',
+    voice_step: 'confirm',
+    voice_topic_id: 'other',
+    voice_address: 'Семей, Абая 1',
+    voice_body: 'нет света',
+  });
+  await b.send(press('vc:send'));
+  assert(b.state.submitted.length === 0, 'an old draft without consent is not submitted');
+  assert(b.session().voice_step === 'consent', 'consent is asked first');
+}
+{
+  // Consent given, but the old draft has no photo for a topic that needs one.
+  const b = setup({ consented: true });
+  b.state.sessions.set(CHAT, {
+    voice_slug: 'voice-abai',
+    voice_step: 'confirm',
+    voice_topic_id: 'roads',
+    voice_address: 'Семей, Абая 1',
+    voice_body: 'яма',
+  });
+  await b.send(press('vc:send'));
+  assert(b.state.submitted.length === 0, 'a draft without the required photo is not submitted');
+  assert(b.session().voice_step === 'photo', 'the photo is asked for');
+  await b.send(photoMsg());
+  assert(b.session().voice_step === 'place', 'then the draft goes on');
+}
+{
+  // An old draft at «topic» without consent: picking a topic asks consent first.
+  const b = setup();
+  b.state.sessions.set(CHAT, { voice_slug: 'voice-abai', voice_step: 'topic' });
+  await b.send(press('vt:other'));
+  assert(b.session().voice_step === 'consent', 'a topic in an old draft asks consent first');
+}
+{
+  const b = setup({ consented: true });
+  await toPhoto(b, 'other');
+  await b.send(press('vp:skip'));
+  await b.send(msg({ text: 'Семей, Абая 1' }));
+  await b.send(msg({ text: 'нет света' }));
+  await b.send(press('vc:send'));
+  assert(b.state.submitted.length === 1, 'a complete draft is still submitted');
+  assert(b.state.submitted[0]?.voice_photo_url == null, 'without a photo for an optional topic');
+}
+
+console.log('photo types');
+for (const mime of ['image/svg+xml', 'image/gif', 'image/tiff']) {
+  const b = setup({ consented: true });
+  await toPhoto(b, 'roads');
+  await b.send(msg({ document: { file_id: 'f', mime_type: mime, file_size: 100 } }));
+  assert(b.state.uploads.length === 0 && b.session().voice_step === 'photo', `${mime} is refused`);
+}
+for (const mime of ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']) {
+  const b = setup({ consented: true });
+  await toPhoto(b, 'roads');
+  await b.send(msg({ document: { file_id: 'f', mime_type: mime, file_size: 100 } }));
+  assert(b.state.uploads[0]?.contentType === mime, `${mime} is taken`);
+}
+
+console.log('a stale «Не согласен»');
+{
+  const b = setup();
+  await b.send(start('abai'));
+  await b.send(press('cs:yes'));
+  await b.send(press('vt:other'));
+  await b.send(press('cs:no'));
+  assert(b.session().voice_step === 'photo', 'the draft stays');
+  assert(!b.last().text.includes('нельзя'), 'does not say the appeal cannot be taken');
+  assert(b.last().text === CONSENT_TEXTS.ru.already, 'says the consent is already given');
+}
+
+console.log('staff and carriers under voice: true');
+{
+  const b = setup();
+  b.state.staff = true;
+  await b.send(start());
+  assert(
+    !b.sent.some((entry) => entry.text === RESIDENT_TEXTS.ru.chooseTerritory),
+    '/start for a staff chat asks no territory',
+  );
+  assert(b.last().text.includes('контейнерных площадок'), 'and greets as before');
+  await b.send(msg({ text: '/help' }));
+  assert(b.last().text.includes('/tasks'), '/help for a staff chat keeps /tasks');
+}
+{
+  const b = setup();
+  await b.send(msg({ text: '/help' }));
+  assert(b.last().text.includes('/tasks'), 'resident /help mentions /tasks for carriers');
+  assert(b.last().text.includes('фото'), 'and the photo step');
+}
+
+console.log('the rest of the bot under voice: true');
+{
+  const SITE = '6aaef31d-c139-4c32-b656-51c710a7e11e';
+  const b = setup();
+  const statuses = [];
+  const watchers = [];
+  b.store.getSite = async (id) => (id === SITE ? { id, address: 'ул. Абая 1' } : null);
+  b.store.submitStatus = async (siteId, status, url) => statuses.push({ siteId, status, url });
+  b.store.addWatcher = async (chatId, siteId) => watchers.push({ chatId, siteId });
+  await b.send(start(`site_${SITE}`));
+  assert(b.last().text.includes('ул. Абая 1'), 'a site QR shows the site');
+  await b.send(press(`st:overflowing:${SITE}`));
+  await b.send(photoMsg());
+  assert(statuses[0]?.status === 'overflowing', 'site status saved with the photo');
+  assert(watchers[0]?.siteId === SITE, 'the resident waits for the "after" photo');
+}
+{
+  const b = setup();
+  const subscribed = [];
+  b.store.subscribeTicket = async (code, prefix, chatId) => {
+    subscribed.push({ code, prefix, chatId });
+    return { subscribed: true, code: 'АБ-0001', stage: 'assigned', can_confirm: false };
+  };
+  await b.send(start('t_AB0001_1a2b3c4d'));
+  assert(subscribed[0]?.code === 'AB0001', 'a t_ link subscribes');
+  assert(b.last().text.includes('АБ-0001'), 'and names the ticket');
+}
+{
+  const b = setup();
+  const connected = new Set();
+  b.store.acceptInvite = async (token, chatId) => {
+    connected.add(chatId);
+    return { accepted: true, purpose: 'carrier', direction: 'Площадки', region: 'Қонаев' };
+  };
+  b.store.linkAccount = async () => ({ linked: true });
+  b.store.disconnectChat = async (chatId) => (connected.delete(chatId) ? 1 : 0);
+  await b.send(start(`invite_${'a'.repeat(40)}`));
+  assert(b.last().text.includes('новые задания'), 'an invite connects a carrier');
+  await b.send(start(`link_${'b'.repeat(40)}`));
+  assert(b.last().text.startsWith('Готово'), 'an account link works');
+  await b.send(msg({ text: '/stop' }));
+  assert(b.last().text.includes('больше не придут'), '/stop disconnects');
+}
+{
+  const TASK = '11111111-1111-4111-8111-111111111111';
+  const b = setup();
+  const closed = [];
+  const task = { id: TASK, status: 'open', assignee_id: 'u1', due_at: '2026-11-27T12:00:00Z' };
+  const site = { code: 'S-1', address: 'Абая 1', lat: 43.9, lng: 77.1, direction_id: 'd' };
+  b.store.chatUser = async () => 'u1';
+  b.store.taskForUser = async (id) =>
+    id === TASK ? { task, site, zone: 'Asia/Almaty', role: 'carrier' } : null;
+  b.store.listCarrierTasks = async () => ({
+    tasks: [{ ...task, waste_sites: site }],
+    zone: 'Asia/Almaty',
+  });
+  b.store.closeTask = async (id, role, url) => {
+    closed.push({ id, role, url });
+    return {};
+  };
+  await b.send(msg({ text: '/tasks' }));
+  assert(b.last().text.includes('S-1'), '/tasks lists a carrier’s tasks');
+  b.state.sessions.set(CHAT, { carrier_step: 'after_photo', carrier_task_id: TASK });
+  await b.send(photoMsg());
+  assert(closed[0]?.id === TASK && closed[0].url, 'the carrier’s "after" photo closes the task');
 }
 
 console.log('Kazakh');
