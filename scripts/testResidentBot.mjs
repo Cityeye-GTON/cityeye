@@ -4,7 +4,9 @@
  * out-of-pilot place check. Fake Telegram and database: nothing is sent or
  * written anywhere. Run: node scripts/testResidentBot.mjs
  */
+import { readFileSync } from 'node:fs';
 import { createTelegramStore } from '../lib/server/telegramStore.js';
+import { BOT_TICKET_TERRITORY } from '../lib/site.js';
 import { handleTelegramUpdate } from '../lib/telegram/bot.js';
 import { CONSENT_TEXTS, CONSENT_VERSION } from '../lib/telegram/consent.js';
 import { parseTerritoryPayload, parseVoicePayload } from '../lib/telegram/deepLink.js';
@@ -750,10 +752,65 @@ console.log('«Мои обращения»');
   assert(text.includes('05.12.2026'), 'the due date');
   assert(/АБ-0007[^\n]*—/.test(text), 'an unknown stage is shown as «—»', text);
 
+  b.state.tickets.push({
+    code: null,
+    topic: { name: 'Вода', name_kk: 'Су' },
+    created_at: '2026-11-20T09:00:00Z',
+    problem: { status: 'resolved', resolution_note: 'Починили' },
+  });
+  await b.send(msg({ text: '/my' }));
+  const mixed = b.last().text;
+  assert(
+    mixed.includes('АБ-0012') && /20\.11\.2026 · Вода · решено: Починили/.test(mixed),
+    'numbered and unnumbered appeals are both listed',
+    mixed,
+  );
+}
+{
+  const b = setup({ consented: true });
+  b.state.tickets = [
+    { code: null, topic: { name: 'Свет' }, created_at: '2026-11-01T09:00:00Z', problem: null },
+  ];
+  await b.send(msg({ text: '/my' }));
+  const text = b.last().text;
+  assert(!text.includes('Обращений пока нет'), 'only unnumbered appeals: not «пока нет»', text);
+  assert(/01\.11\.2026 · Свет · принято/.test(text), 'the unnumbered appeal is listed', text);
+}
+{
+  const b = setup({ consented: true });
+  b.state.tickets = [
+    {
+      code: 'АБ-0012',
+      topic: { name: 'Дороги и тротуары', name_kk: 'Жолдар мен тротуарлар' },
+      stage: 'assigned',
+      due_at: '2026-12-05T10:00:00Z',
+    },
+    {
+      code: null,
+      topic: { name: 'Вода', name_kk: 'Су' },
+      created_at: '2026-11-20T09:00:00Z',
+      problem: null,
+    },
+  ];
   await b.send({ message: { chat, from: { language_code: 'kk' }, text: '/my' } });
   const kk = b.last().text;
   assert(kk.includes('Жолдар мен тротуарлар'), 'Kazakh: the topic in Kazakh', kk);
   assert(kk.includes('Қызметке берілді'), 'Kazakh: the stage in Kazakh', kk);
+  assert(/20\.11\.2026 · Су · қабылданды/.test(kk), 'Kazakh: an unnumbered appeal', kk);
+}
+
+console.log('one territory gets ticket numbers');
+{
+  const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  assert(BOT_TICKET_TERRITORY === 'voice-abai', 'the territory is voice-abai');
+  assert(
+    /issueTicket\(BOT_TICKET_TERRITORY,/.test(source('../lib/server/telegramStore.js')),
+    'the store issues numbers for that constant',
+  );
+  assert(
+    !/'voice-abai'/.test(source('../lib/telegram/voiceFlow.js')),
+    'the bot flow does not repeat the slug',
+  );
 }
 
 console.log('store: one unreadable ticket does not hide the list');
@@ -770,6 +827,15 @@ console.log('store: one unreadable ticket does not hide the list');
         appeal_id: 'a2',
         created_at: '2026-11-26T09:00:00Z',
         voice_appeals: { voice_topics: null },
+      },
+      {
+        appeal_id: 'a3',
+        created_at: '2026-11-20T09:00:00Z',
+        voice_appeals: {
+          created_at: '2026-11-20T09:00:00Z',
+          voice_topics: { name: 'Вода' },
+          voice_problems: { status: 'resolved', resolution_note: 'Починили' },
+        },
       },
     ],
     public_tickets: [
@@ -800,7 +866,15 @@ console.log('store: one unreadable ticket does not hide the list');
   } finally {
     console.error = realError;
   }
-  assert(Array.isArray(rows) && rows.length === 2, 'both tickets are listed', String(rows));
+  assert(Array.isArray(rows) && rows.length === 3, 'all three appeals are listed', String(rows));
+  assert(
+    rows?.[2]?.code === null &&
+      rows[2].topic?.name === 'Вода' &&
+      rows[2].created_at === '2026-11-20T09:00:00Z' &&
+      rows[2].problem?.status === 'resolved',
+    'an appeal without a number is listed too, with its date and problem',
+    JSON.stringify(rows?.[2]),
+  );
   assert(rows?.[0]?.stage === 'in_progress', 'the readable one has its stage');
   assert(rows?.[1]?.code === 'АБ-0001' && rows[1].stage === null, 'the failing one: stage null');
 }
