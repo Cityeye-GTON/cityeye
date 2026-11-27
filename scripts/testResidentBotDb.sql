@@ -1,0 +1,136 @@
+-- Tests for the resident bot database pieces (P8, task 1).
+--
+-- Run the whole file as one statement through the Supabase SQL tool. It is a
+-- single DO block that ends by raising the sentinel 'RESIDENT_BOT_TEST_PASSED',
+-- so every row it creates is rolled back. Any other error is a failure.
+-- Chat ids 9000000001xx are made up and belong to no real chat.
+
+do $test$
+declare
+  c_a constant bigint := 900000000101;
+  c_b constant bigint := 900000000102;
+  v_voice_dir uuid;
+  v_topic uuid;
+  v_service uuid;
+  v_appeal uuid;
+  v_problem uuid;
+  v_t jsonb;
+  v_r jsonb;
+  v_state text;
+  v_names text[];
+begin
+  select id into v_voice_dir from public.directions where slug = 'voice-abai';
+  select t.id, t.service_id into v_topic, v_service
+  from public.voice_topics t
+  where t.direction_id = v_voice_dir and t.service_id is not null
+  limit 1;
+  assert v_topic is not null, 'voice-abai has a topic with a service';
+
+  ------------------------------------------------------------- consents
+  assert (select relrowsecurity from pg_class where oid = 'public.telegram_consents'::regclass),
+    'RLS on telegram_consents';
+  assert not has_table_privilege('anon', 'public.telegram_consents', 'select'), 'anon cannot read consents';
+  assert not has_table_privilege('authenticated', 'public.telegram_consents', 'insert'), 'authenticated cannot write consents';
+  assert has_table_privilege('service_role', 'public.telegram_consents', 'insert'), 'service_role writes consents';
+  insert into public.telegram_consents (chat_id, version) values (c_a, '2026-11-27');
+  insert into public.telegram_consents (chat_id, version) values (c_a, '2026-11-27') on conflict do nothing;
+  assert (select count(*) from public.telegram_consents where chat_id = c_a) = 1, 'repeat consent: one row';
+  assert (select accepted_at is not null from public.telegram_consents where chat_id = c_a), 'accepted_at is set';
+
+  ------------------------------------------------------- photo_required
+  select array_agg(name order by name) into v_names
+  from public.voice_topics where direction_id = v_voice_dir and photo_required;
+  assert v_names = array['Дороги и тротуары', 'Мусор и благоустройство', 'Уличное освещение'],
+    'photo_required exactly for the three topics of voice-abai: ' || coalesce(v_names::text, 'null');
+  assert not exists (
+    select 1 from public.voice_topics
+    where photo_required and name not in ('Дороги и тротуары', 'Уличное освещение', 'Мусор и благоустройство')
+  ), 'no other topic requires a photo';
+
+  ------------------------------------------------------ session columns
+  assert exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'telegram_sessions' and column_name = 'voice_photo_url'),
+    'telegram_sessions.voice_photo_url';
+  assert exists (select 1 from information_schema.columns
+                 where table_schema = 'public' and table_name = 'telegram_sessions' and column_name = 'resident_territory'),
+    'telegram_sessions.resident_territory';
+
+  ------------------------------------------------------------ rating
+  insert into public.voice_appeals (direction_id, topic_id, lat, lng, body, source, is_demo, created_at)
+  values (v_voice_dir, v_topic, 50.41, 80.22, 'ТЕСТ-ОЦЕНКА', 'web', false, now() - interval '2 days')
+  returning id into v_appeal;
+  v_t := public.ticket_issue('voice-abai', 'voice_appeal', v_appeal);
+  v_r := public.ticket_subscribe(v_t ->> 'code', left(v_t ->> 'secret', 8), c_a);
+  assert v_r ->> 'subscribed' = 'true', 'subscribed: ' || coalesce(v_r::text, 'null');
+
+  insert into public.voice_problems (direction_id, topic_id, service_id, center_lat, center_lng, appeal_count, is_demo, due_at, created_at)
+  values (v_voice_dir, v_topic, v_service, 50.41, 80.22, 1, false, now() + interval '10 days', now() - interval '1 day')
+  returning id into v_problem;
+  update public.voice_appeals set problem_id = v_problem where id = v_appeal;
+  update public.voice_problems
+  set status = 'resolved', resolved_at = now() - interval '1 hour', resolution_note = 'Сделано'
+  where id = v_problem;
+
+  -- No «Да» yet.
+  begin
+    perform public.ticket_rate_by_chat(v_t ->> 'code', c_a, 4::smallint);
+    v_state := null;
+  exception when others then
+    v_state := sqlstate;
+  end;
+  assert v_state = 'P0001', 'score before «Да»: P0001, got ' || coalesce(v_state, 'no error');
+
+  v_r := public.ticket_confirm(v_t ->> 'code', (v_t ->> 'secret')::uuid, true);
+  assert (select confirm_answer from public.public_tickets where code = v_t ->> 'code') is true, '«Да» stored';
+
+  v_r := public.ticket_rate_by_chat(v_t ->> 'code', c_a, 4::smallint);
+  assert v_r = jsonb_build_object('code', v_t ->> 'code', 'score', 4), 'score 4: ' || v_r::text;
+  assert (select resident_score from public.public_tickets where code = v_t ->> 'code') = 4, 'score 4 stored';
+
+  v_r := public.ticket_rate_by_chat(lower(v_t ->> 'code'), c_a, 5::smallint);
+  assert v_r ->> 'score' = '5', 'repeat overwrites: ' || v_r::text;
+  assert (select resident_score from public.public_tickets where code = v_t ->> 'code') = 5, 'score 5 stored';
+
+  begin
+    perform public.ticket_rate_by_chat(v_t ->> 'code', c_a, 0::smallint);
+    v_state := null;
+  exception when others then
+    v_state := sqlstate;
+  end;
+  assert v_state = '22023', 'score 0: 22023, got ' || coalesce(v_state, 'no error');
+  begin
+    perform public.ticket_rate_by_chat(v_t ->> 'code', c_a, 6::smallint);
+    v_state := null;
+  exception when others then
+    v_state := sqlstate;
+  end;
+  assert v_state = '22023', 'score 6: 22023, got ' || coalesce(v_state, 'no error');
+  assert (select resident_score from public.public_tickets where code = v_t ->> 'code') = 5, 'bad scores change nothing';
+
+  -- A chat that does not follow the ticket, and an unknown code.
+  begin
+    perform public.ticket_rate_by_chat(v_t ->> 'code', c_b, 3::smallint);
+    v_state := null;
+  exception when others then
+    v_state := sqlstate;
+  end;
+  assert v_state = 'P0002', 'foreign chat: P0002, got ' || coalesce(v_state, 'no error');
+  begin
+    perform public.ticket_rate_by_chat('AB-99999999', c_a, 3::smallint);
+    v_state := null;
+  exception when others then
+    v_state := sqlstate;
+  end;
+  assert v_state = 'P0002', 'unknown code: P0002, got ' || coalesce(v_state, 'no error');
+
+  ---------------------------------------------------------------- access
+  assert not has_function_privilege('anon', 'public.ticket_rate_by_chat(text, bigint, smallint)', 'execute'),
+    'anon: no ticket_rate_by_chat';
+  assert not has_function_privilege('authenticated', 'public.ticket_rate_by_chat(text, bigint, smallint)', 'execute'),
+    'authenticated: no ticket_rate_by_chat';
+  assert has_function_privilege('service_role', 'public.ticket_rate_by_chat(text, bigint, smallint)', 'execute'),
+    'service_role: ticket_rate_by_chat';
+
+  raise exception 'RESIDENT_BOT_TEST_PASSED';
+end;
+$test$;
