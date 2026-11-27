@@ -14,6 +14,10 @@ declare
   v_service uuid;
   v_appeal uuid;
   v_problem uuid;
+  v_appeal2 uuid;
+  v_appeal3 uuid;
+  v_problem2 uuid;
+  v_t2 jsonb;
   v_t jsonb;
   v_r jsonb;
   v_state text;
@@ -122,6 +126,41 @@ begin
     v_state := sqlstate;
   end;
   assert v_state = 'P0002', 'unknown code: P0002, got ' || coalesce(v_state, 'no error');
+
+  ------------------------------- one «Решено?» per chat (task 4, migration
+  -- 20261128120000): a chat that follows the ticket of its appeal hears from
+  -- the ticket notifier only, not also from voice_ask_rating ('rate:…').
+  insert into public.voice_appeals (direction_id, topic_id, lat, lng, body, source, is_demo, created_at)
+  values (v_voice_dir, v_topic, 50.42, 80.23, 'ТЕСТ-ОДИН-ВОПРОС-1', 'telegram', false, now() - interval '2 days')
+  returning id into v_appeal2;
+  insert into public.voice_appeals (direction_id, topic_id, lat, lng, body, source, is_demo, created_at)
+  values (v_voice_dir, v_topic, 50.42, 80.23, 'ТЕСТ-ОДИН-ВОПРОС-2', 'telegram', false, now() - interval '2 days')
+  returning id into v_appeal3;
+  insert into public.voice_appeal_owners (appeal_id, chat_id) values (v_appeal2, c_a), (v_appeal3, c_b);
+  v_t2 := public.ticket_issue('voice-abai', 'voice_appeal', v_appeal2);
+  v_r := public.ticket_subscribe(v_t2 ->> 'code', left(v_t2 ->> 'secret', 8), c_a);
+  assert v_r ->> 'subscribed' = 'true', 'second ticket subscribed: ' || coalesce(v_r::text, 'null');
+
+  insert into public.voice_problems (direction_id, topic_id, service_id, center_lat, center_lng, appeal_count, is_demo, due_at, created_at)
+  values (v_voice_dir, v_topic, v_service, 50.42, 80.23, 2, false, now() + interval '10 days', now() - interval '1 day')
+  returning id into v_problem2;
+  update public.voice_appeals set problem_id = v_problem2 where id in (v_appeal2, v_appeal3);
+  update public.voice_problems
+  set status = 'resolved', resolved_at = now(), resolution_note = 'Сделано'
+  where id = v_problem2;
+
+  assert not exists (
+    select 1 from public.telegram_outbox
+    where chat_id = c_a and reply_markup::text like '%rate:' || v_problem2 || '%'
+  ), 'a chat following the ticket gets no rate: question';
+  assert (
+    select count(*) from public.telegram_outbox
+    where chat_id = c_b and reply_markup::text like '%rate:' || v_problem2 || ':y%'
+  ) = 1, 'a chat without a ticket still gets one rate: question';
+  -- The ticket asks instead: its stage is resolved and «Решено?» is open.
+  v_r := public.ticket_details((select t from public.public_tickets t where code = v_t2 ->> 'code'));
+  assert v_r ->> 'stage' = 'resolved' and (v_r ->> 'can_confirm')::boolean,
+    'the ticket asks «Решено?»: ' || coalesce(v_r::text, 'null');
 
   ------------------------------------------------- session steps (task 3)
   insert into public.telegram_sessions (chat_id, voice_step) values (c_a, 'consent');
