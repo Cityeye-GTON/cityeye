@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import { enforceRateLimit, rateLimitResponse } from '../../../../../../lib/server/rateLimit.js';
 import { forgetPublicReports } from '../../../../../../lib/server/publicReports.js';
 import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
-import { UUID, addressKey, clientIp, supportHash } from '../../../../../../lib/server/support.js';
+import {
+  UUID,
+  addressKey,
+  pickClientIp,
+  supportHash,
+} from '../../../../../../lib/server/support.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +18,7 @@ const reply = (body, status = 200) => NextResponse.json(body, { status, headers:
 // The database's own error codes (see voice_support_toggle).
 const FAILURES = {
   P0002: [404, 'Проблема не найдена'],
-  P0001: [409, 'Проблема уже решена'],
+  P0011: [409, 'Проблема уже решена'],
   P0003: [429, 'С этого адреса уже поддержали — попробуйте позже'],
   22023: [400, 'Неверный запрос'],
 };
@@ -50,7 +55,7 @@ export async function POST(request, { params }) {
     const { data, error } = await createServiceSupabaseClient().rpc('voice_support_toggle', {
       p_problem_id: id.toLowerCase(),
       p_supporter_hash: await supportHash(`supporter:${supporter.toLowerCase()}`),
-      p_ip_hash: await supportHash(`ip:${addressKey(clientIp(request))}`),
+      p_ip_hash: await supportHash(`ip:${addressKey(pickClientIp(request))}`),
       p_on: body.on,
     });
     if (error) {
@@ -59,8 +64,11 @@ export async function POST(request, { params }) {
       console.error('[support] toggle failed, code:', error.code);
       return reply({ error: 'Не удалось сохранить' }, 500);
     }
-    // The new number should show on the map and in the feed at once.
-    forgetPublicReports('voice-abai');
+    // The new number should show on the map and in the feed at once, for the
+    // problem's own territory; a repeat or an empty removal changes nothing.
+    if (data?.changed !== false && typeof data?.direction_slug === 'string') {
+      forgetPublicReports(data.direction_slug);
+    }
     return reply({
       support_count: Number(data?.support_count) || 0,
       supported: data?.supported === true,
