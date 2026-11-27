@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * A quick check of both live sites after a deploy. It only reads, except one
+ * A quick check of the live sites after a deploy. It only reads, except one
  * form post with the bot trap filled in, which the server drops unsaved.
  * Run: npm run smoke:live
  */
@@ -54,21 +54,21 @@ async function checkPage(name, url) {
 
 await checkPage('Голос района', ABAI);
 {
-  const { res, json } = await get(`${ABAI}/api/voice/directions/voice-abai?days=30`);
+  // The staff overview (notes, ratings, log) is not for visitors: residents read /api/public/*.
+  const overview = await get(`${ABAI}/api/voice/directions/voice-abai?days=30`);
   check(
-    res.status === 200 && Array.isArray(json?.problems),
-    'public overview loads',
-    String(res.status),
+    overview.res.status === 403 && !Array.isArray(overview.json?.problems),
+    'staff overview without sign-in is refused (403)',
+    String(overview.res.status),
   );
+  const fakeToken = await get(`${ABAI}/api/voice/directions/voice-abai?days=30`, {
+    headers: { authorization: 'Bearer not-a-real-token', 'x-cityeye-direction-role': 'akimat' },
+  });
   check(
-    !hasKeyDeep(json, ['body', 'address', 'dismiss_reason', 'chat_id']),
-    'no appeal text, address or staff notes',
+    fakeToken.res.status === 403,
+    'staff overview with a made-up token or demo role is refused (403)',
+    String(fakeToken.res.status),
   );
-  check(
-    !(json?.problems ?? []).some((p) => p.status === 'dismissed'),
-    'dismissed problems are not shown',
-  );
-  check(typeof json?.demo?.appeals === 'number', 'demo counter is present');
 
   const trap = await get(`${ABAI}/api/voice/directions/voice-abai/resident`, {
     method: 'POST',
@@ -191,8 +191,20 @@ await checkPage('Сайт для жителей', PUBLIC);
 
 await checkPage('Мусорные площадки (сотрудники)', KONAEV);
 {
-  const { res } = await get(`${KONAEV}/api/waste/directions/waste-konaev`);
-  check(res.status === 200, 'waste workspace data loads', String(res.status));
+  const { res, json } = await get(`${KONAEV}/api/waste/directions/waste-konaev`);
+  check(
+    res.status === 403 && !Array.isArray(json?.tasks),
+    'waste workspace without sign-in is refused (403)',
+    String(res.status),
+  );
+  const demo = await get(`${KONAEV}/api/waste/directions/waste-konaev`, {
+    headers: { 'x-cityeye-direction-role': 'inspector' },
+  });
+  check(
+    demo.res.status === 403,
+    'a demo role is not accepted on the live site',
+    String(demo.res.status),
+  );
 }
 
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);

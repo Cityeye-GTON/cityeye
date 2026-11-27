@@ -1369,7 +1369,7 @@ const SCREENS = {
 };
 
 export default function WasteWorkspace({ direction, screenId, roleId, navKey }) {
-  const { data, loading, error, refresh } = useWasteWorkspace(direction.slug);
+  const { data, loading, error, refresh } = useWasteWorkspace(direction.slug, roleId);
   const { t } = useI18n();
 
   if (loading) {

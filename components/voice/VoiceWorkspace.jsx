@@ -616,7 +616,10 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
   const [days, setDays] = useState(DEFAULT_DAYS);
   const { t, localized } = useI18n();
 
-  const fetcher = useCallback(() => getVoiceOverview(direction.slug, days), [direction.slug, days]);
+  const fetcher = useCallback(
+    () => getVoiceOverview(direction.slug, days, roleId),
+    [direction.slug, days, roleId],
+  );
   const query = useCachedQuery(`voice:${direction.slug}:${days}`, fetcher, {
     persist: true,
     keepPrevious: true,
