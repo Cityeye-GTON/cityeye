@@ -42,6 +42,51 @@ const SEMEY = { latitude: 50.41, longitude: 80.23 };
 const TICKET_SECRET = '1a2b3c4d-0000-4000-8000-000000000012';
 const ALMATY = { latitude: 43.24, longitude: 76.89 };
 
+// Tiny images sent as files, each with a GPS point in its metadata.
+const enc = (text) => [...new TextEncoder().encode(text)];
+const be32 = (n) => [(n >>> 24) & 0xff, (n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
+const le32 = (n) => [n & 0xff, (n >> 8) & 0xff, (n >> 16) & 0xff, (n >>> 24) & 0xff];
+const jpegSegment = (marker, payload) => [
+  0xff,
+  marker,
+  (payload.length + 2) >> 8,
+  (payload.length + 2) & 0xff,
+  ...payload,
+];
+const pngChunk = (type, data) => [...be32(data.length), ...enc(type), ...data, 0, 0, 0, 0];
+const webpChunk = (type, data) => [...enc(type), ...le32(data.length), ...data];
+const webpBody = [
+  ...enc('WEBP'),
+  ...webpChunk('VP8 ', [1, 2]),
+  ...webpChunk('EXIF', enc('GPS50.41')),
+];
+const FILES = {
+  jpeg: new Uint8Array([
+    0xff,
+    0xd8,
+    ...jpegSegment(0xe1, enc('Exif\0\0GPS50.41')),
+    ...jpegSegment(0xda, [1, 1, 0, 0, 63, 0]),
+    9,
+    0xff,
+    0xd9,
+  ]),
+  png: new Uint8Array([
+    0x89,
+    0x50,
+    0x4e,
+    0x47,
+    0x0d,
+    0x0a,
+    0x1a,
+    0x0a,
+    ...pngChunk('IHDR', [0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]),
+    ...pngChunk('eXIf', enc('GPS50.41')),
+    ...pngChunk('IEND', []),
+  ]),
+  webp: new Uint8Array([...enc('RIFF'), ...le32(webpBody.length), ...webpBody]),
+};
+const hasGps = (bytes) => new TextDecoder('latin1').decode(bytes).includes('GPS50.41');
+
 function setup({ consented = false, downloadFails = false, bigFile = false } = {}) {
   const sent = [];
   const state = {
@@ -67,6 +112,9 @@ function setup({ consented = false, downloadFails = false, bigFile = false } = {
     downloadFile: async (fileId) => {
       state.downloads.push(fileId);
       if (downloadFails) throw new Error('telegram getFile: Bad Request');
+      if (!bigFile && FILES[fileId]) {
+        return { bytes: FILES[fileId].slice().buffer, contentType: 'application/octet-stream' };
+      }
       return {
         bytes: new ArrayBuffer(bigFile ? MAX_PHOTO_BYTES + 1 : 16),
         contentType: 'application/octet-stream',
@@ -90,7 +138,7 @@ function setup({ consented = false, downloadFails = false, bigFile = false } = {
     isInsideTerritory: async (slug, lat, lng) =>
       slug === 'voice-abai' && lat > 49 && lat < 52 && lng > 77 && lng < 84,
     uploadPhoto: async (bytes, contentType) => {
-      state.uploads.push({ size: bytes.byteLength, contentType });
+      state.uploads.push({ size: bytes.byteLength, contentType, bytes: new Uint8Array(bytes) });
       return `https://x/storage/v1/object/public/reports-images/tg-${state.uploads.length}.jpg`;
     },
     listVoiceDirections: async () => [{ slug: 'voice-abai', name: 'Голос района' }],
@@ -319,6 +367,7 @@ console.log('photo');
     b.state.uploads[0]?.contentType === 'image/png' && b.session().voice_step === 'place',
     'an image sent as a file counts',
   );
+  assert(b.state.uploads[0] && !hasGps(b.state.uploads[0].bytes), 'without its GPS metadata');
 }
 {
   const b = setup({ consented: true });
@@ -506,11 +555,39 @@ for (const mime of ['image/svg+xml', 'image/gif', 'image/tiff']) {
   await b.send(msg({ document: { file_id: 'f', mime_type: mime, file_size: 100 } }));
   assert(b.state.uploads.length === 0 && b.session().voice_step === 'photo', `${mime} is refused`);
 }
-for (const mime of ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']) {
+for (const [mime, file] of [
+  ['image/jpeg', 'jpeg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+]) {
+  const b = setup({ consented: true });
+  await toPhoto(b, 'roads');
+  assert(hasGps(FILES[file]), `the ${file} fixture has a GPS point`);
+  await b.send(msg({ document: { file_id: file, mime_type: mime, file_size: 100 } }));
+  assert(b.state.uploads[0]?.contentType === mime, `${mime} is taken`);
+  assert(b.state.uploads[0] && !hasGps(b.state.uploads[0].bytes), `${mime} loses its metadata`);
+}
+{
+  const b = setup({ consented: true });
+  await toPhoto(b, 'roads');
+  await b.send(msg({ document: { file_id: 'f', mime_type: 'image/jpeg', file_size: 100 } }));
+  assert(
+    b.state.uploads.length === 0 && b.session().voice_step === 'photo',
+    'a «JPEG» file that is no JPEG is not uploaded',
+  );
+}
+for (const mime of ['image/heic', 'image/heif']) {
   const b = setup({ consented: true });
   await toPhoto(b, 'roads');
   await b.send(msg({ document: { file_id: 'f', mime_type: mime, file_size: 100 } }));
-  assert(b.state.uploads[0]?.contentType === mime, `${mime} is taken`);
+  assert(
+    b.state.downloads.length === 0 && b.state.uploads.length === 0,
+    `${mime} as a file is not uploaded`,
+  );
+  assert(
+    b.last().text === PHOTO_TEXTS.ru.asPhoto && b.session().voice_step === 'photo',
+    `${mime}: asks to send it as a photo`,
+  );
 }
 
 console.log('a stale «Не согласен»');
