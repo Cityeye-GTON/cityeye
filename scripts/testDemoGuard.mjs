@@ -32,11 +32,11 @@ for (const [key] of LINKED) {
 }
 const several = decideRefresh({
   real: zeroReal,
-  linked: { voice_appeal_owners: 3, 'public_tickets.voice_appeal': 1 },
+  linked: { voice_appeal_owners: 3, ticket_subscriptions: 1 },
 });
 assert(
   several.message.includes('voice_appeal_owners 3') &&
-    several.message.includes('public_tickets.voice_appeal 1') &&
+    several.message.includes('ticket_subscriptions 1') &&
     several.message.includes('nothing was changed'),
   'the message lists every table with its count',
 );
