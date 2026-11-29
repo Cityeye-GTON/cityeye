@@ -130,3 +130,4 @@ if (failed || !clean || checks.some((ok) => !ok)) {
   process.exit(1);
 }
 console.log('\nREADY: demo data is fresh, nothing was sent to Telegram.');
+process.exit(0);

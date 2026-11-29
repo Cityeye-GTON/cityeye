@@ -14,18 +14,31 @@
  *   - the carrier's photo «после» goes through waste_close_task;
  *   - resolved problems go through voice_resolve_problem with the photo;
  *   - waste_run_rules and voice_run_rules escalate what is overdue (the same
- *     calls the 5-minute schedule makes).
+ *     calls the 5-minute schedule makes). They act on ALL directions, not only
+ *     the demo rows: safe only while the two pilots are the only directions
+ *     and hold demo data only (the guard below checks the second part).
+ *
+ * Before deleting, it also counts the rows that cascade from or point at the
+ * demo rows (watchers, owners, ratings, tickets...; lib/demo/refreshGuard.js).
+ * Demo data never creates them, so they belong to real people: the refresh
+ * stops and lists them. Telegram sessions on a demo site or task are only
+ * detached (their draft cleared), the chat stays.
  * The rules stamp "now"; the rows are then moved to their place in the
  * timeline.
  */
 import { readFileSync } from 'node:fs';
 import { createClient } from '@supabase/supabase-js';
+import { decideRefresh, LINKED } from '../../lib/demo/refreshGuard.js';
+import { must, mustCount } from './limit.mjs';
+
+export { must };
 
 export const WASTE_SLUG = 'waste-konaev';
 export const VOICE_SLUG = 'voice-abai';
 const BUCKET = 'reports-images';
-const QUERY_LIMIT_MS = 60_000;
 const CHUNK = 500;
+// Ids per `in (...)` filter: keeps the request URL short.
+const ID_CHUNK = 100;
 
 // Photos from the repository, in this project's own storage (upsert: same names every run).
 const PHOTOS = {
@@ -45,24 +58,6 @@ export function createDemoClient() {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
-/** A query that hangs longer than a minute stops the run (Supabase outage of 27.11). */
-export async function must(query, action) {
-  let timer;
-  const hung = new Promise((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`BLOCKED: «${action}» did not answer in 60 s`)),
-      QUERY_LIMIT_MS,
-    );
-  });
-  try {
-    const { data, error } = await Promise.race([query, hung]);
-    if (error) throw new Error(`${action}: ${error.message}`);
-    return data;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 const chunks = (rows) =>
   Array.from({ length: Math.ceil(rows.length / CHUNK) }, (_, i) =>
     rows.slice(i * CHUNK, (i + 1) * CHUNK),
@@ -80,20 +75,15 @@ export async function readDirections(supabase) {
 
 /** How many real rows each direction holds; all zero to go on. */
 export async function countRealRows(supabase, { waste, voice }) {
-  const count = async (table, directionId) => {
-    const { count: total, error } = await Promise.race([
+  const count = (table, directionId) =>
+    mustCount(
       supabase
         .from(table)
         .select('*', { count: 'exact', head: true })
         .eq('direction_id', directionId)
         .eq('is_demo', false),
-      new Promise((_, reject) =>
-        setTimeout(() => reject(new Error(`BLOCKED: count ${table} hung`)), QUERY_LIMIT_MS),
-      ),
-    ]);
-    if (error) throw new Error(`count ${table}: ${error.message}`);
-    return total;
-  };
+      `count ${table}`,
+    );
   return {
     waste_sites: await count('waste_sites', waste.id),
     voice_appeals: await count('voice_appeals', voice.id),
@@ -101,10 +91,115 @@ export async function countRealRows(supabase, { waste, voice }) {
   };
 }
 
+const idChunks = (ids) =>
+  Array.from({ length: Math.ceil(ids.length / ID_CHUNK) }, (_, i) =>
+    ids.slice(i * ID_CHUNK, (i + 1) * ID_CHUNK),
+  );
+
+/** Ids of the demo rows a refresh deletes (and, for the guard, their reports and tickets). */
+export async function readDemoIds(supabase, { waste, voice }) {
+  const ids = (rows) => rows.map((row) => row.id);
+  const sites = ids(
+    await must(
+      supabase.from('waste_sites').select('id').eq('direction_id', waste.id).eq('is_demo', true),
+      'read demo sites',
+    ),
+  );
+  const tasks = [];
+  const reports = [];
+  for (const part of idChunks(sites)) {
+    tasks.push(
+      ...ids(
+        await must(
+          supabase.from('waste_tasks').select('id').in('site_id', part),
+          'read demo tasks',
+        ),
+      ),
+    );
+    for (let from = 0; ; from += 1000) {
+      const rows = await must(
+        supabase
+          .from('waste_status_reports')
+          .select('id')
+          .in('site_id', part)
+          .order('id')
+          .range(from, from + 999),
+        'read demo reports',
+      );
+      reports.push(...ids(rows));
+      if (rows.length < 1000) break;
+    }
+  }
+  const appeals = ids(
+    await must(
+      supabase.from('voice_appeals').select('id').eq('direction_id', voice.id).eq('is_demo', true),
+      'read demo appeals',
+    ),
+  );
+  const problems = ids(
+    await must(
+      supabase.from('voice_problems').select('id').eq('direction_id', voice.id).eq('is_demo', true),
+      'read demo problems',
+    ),
+  );
+  const tickets = [];
+  for (const [kind, refs] of [
+    ['voice_appeal', appeals],
+    ['waste_report', reports],
+  ]) {
+    for (const part of idChunks(refs)) {
+      const rows = await must(
+        supabase.from('public_tickets').select('code').eq('kind', kind).in('ref_id', part),
+        'read tickets of demo rows',
+      );
+      tickets.push(...rows.map((row) => row.code));
+    }
+  }
+  return { sites, tasks, reports, appeals, problems, tickets };
+}
+
+/** Rows pointing at the demo rows, by LINKED key. */
+export async function countLinked(supabase, demo) {
+  const linked = {};
+  for (const [key, table, column, of] of LINKED) {
+    let total = 0;
+    for (const part of idChunks(demo[of])) {
+      let query = supabase.from(table).select('*', { count: 'exact', head: true }).in(column, part);
+      if (key === 'public_tickets.voice_appeal') query = query.eq('kind', 'voice_appeal');
+      if (key === 'public_tickets.waste_report') query = query.eq('kind', 'waste_report');
+      total += await mustCount(query, `count ${key}`);
+    }
+    linked[key] = total;
+  }
+  return linked;
+}
+
+/** Clears the draft of Telegram sessions that point at a demo site or task. */
+async function detachSessions(supabase, demo) {
+  for (const part of idChunks(demo.sites)) {
+    await must(
+      supabase
+        .from('telegram_sessions')
+        .update({ site_id: null, status: null })
+        .in('site_id', part),
+      'detach sessions from demo sites',
+    );
+  }
+  for (const part of idChunks(demo.tasks)) {
+    await must(
+      supabase
+        .from('telegram_sessions')
+        .update({ carrier_task_id: null, carrier_step: null, extension_hours: null })
+        .in('carrier_task_id', part),
+      'detach sessions from demo tasks',
+    );
+  }
+}
+
 /**
- * Removes every demo row of both directions. Runs only after countRealRows
- * gave zeros, so every journal line about a site, task, problem or appeal
- * there is about demo data. Staff lines (members, settings, digests) stay.
+ * Removes every demo row of both directions. Runs only after the guard
+ * (decideRefresh) let it go on, so every journal line about a site, task,
+ * problem or appeal there is about demo data. Staff lines (members, settings, digests) stay.
  */
 export async function clearDemoData(supabase, { waste, voice }) {
   // Tasks, reports and watchers go with their sites (on delete cascade).
@@ -482,17 +577,18 @@ async function writeVoice(supabase, directionId, timeline, photos) {
 
 /**
  * Replaces the demo data of both pilots with `timeline`. Throws, changing
- * nothing, when a direction holds real rows.
+ * nothing, when a direction holds real rows or real rows point at demo rows.
  */
 export async function writeDemoData(supabase, timeline) {
   const directions = await readDirections(supabase);
   const real = await countRealRows(supabase, directions);
-  if (Object.values(real).some((total) => total > 0)) {
-    throw new Error(`Real data found, nothing was changed: ${JSON.stringify(real)}`);
-  }
+  const demo = await readDemoIds(supabase, directions);
+  const decision = decideRefresh({ real, linked: await countLinked(supabase, demo) });
+  if (!decision.go) throw new Error(decision.message);
   const photos = await uploadPhotos(supabase);
+  if (Object.keys(decision.detach).length > 0) await detachSessions(supabase, demo);
   await clearDemoData(supabase, directions);
   const waste = await writeWaste(supabase, directions.waste.id, timeline, photos);
   const voice = await writeVoice(supabase, directions.voice.id, timeline, photos);
-  return { waste, voice };
+  return { detached: decision.detach, waste, voice };
 }
