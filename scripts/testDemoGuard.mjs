@@ -41,6 +41,18 @@ assert(
   'the message lists every table with its count',
 );
 
+console.log('staff notes on demo problems');
+assert(
+  !LINKED.some(
+    ([key, table]) => key === 'voice_problem_updates' || table === 'voice_problem_updates',
+  ),
+  'progress notes are not counted (they go with the demo problem)',
+);
+assert(
+  decideRefresh({ real: zeroReal, linked: { voice_problem_updates: 4 } }).go,
+  'rehearsal notes do not stop a refresh',
+);
+
 console.log('telegram sessions');
 const sessions = decideRefresh({
   real: zeroReal,
