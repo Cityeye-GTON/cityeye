@@ -121,6 +121,11 @@ try {
   await checkPublicStats(expectedStats(timeline, now));
 } catch (error) {
   console.error(`stopped: ${error.message}`);
+  if (error.message.startsWith('Real rows would be touched')) {
+    console.error(
+      'Сначала уберите обращения показа/репетиции: npm run demo:cleanup-show -- --code АБ-… (по каждому номеру), потом повторите demo:refresh.',
+    );
+  }
   failed = true;
 }
 

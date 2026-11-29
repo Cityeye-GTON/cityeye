@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Unit tests for lib/demo/showCheck.js. Run: node scripts/testDemoCheck.mjs */
 import {
+  decideOrphanProblem,
   decideShowCleanup,
   foldChecks,
   isFresh,
@@ -120,6 +121,24 @@ assert(
   'traversal: null',
 );
 assert(ownPhotoKey(null, base) === null, 'no photo: null');
+
+console.log('orphan problem after a stopped run');
+const nowMs = Date.parse('2026-12-06T12:00:00Z');
+const orphan = {
+  id: 'p1',
+  is_demo: false,
+  appeal_count: 1,
+  created_at: '2026-12-06T10:00:00Z',
+  after_photo_url: null,
+};
+assert(decideOrphanProblem({ problem: orphan, appealsLeft: 0, now: nowMs }).ok, 'no appeals left, real, fresh: ok');
+assert(!decideOrphanProblem({ problem: orphan, appealsLeft: 1, now: nowMs }).ok, 'still has an appeal: refused');
+assert(!decideOrphanProblem({ problem: { ...orphan, is_demo: true }, appealsLeft: 0, now: nowMs }).ok, 'demo problem: refused');
+assert(!decideOrphanProblem({ problem: null, appealsLeft: 0, now: nowMs }).ok, 'no such problem: refused');
+assert(
+  !decideOrphanProblem({ problem: { ...orphan, created_at: '2026-12-04T10:00:00Z' }, appealsLeft: 0, now: nowMs }).ok,
+  'older than 24 h: refused',
+);
 
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

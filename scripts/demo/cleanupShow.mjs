@@ -11,7 +11,10 @@
  * Removes: the appeal; its problem only when no other appeal belongs to it
  * (otherwise the appeal is detached and the count lowered); owner, watcher
  * and subscription rows of the appeal; the uploaded photo (own bucket only);
- * the ticket. For the chats that followed the appeal: consent, session and the
+ * the ticket; for an own problem also the service's «after» photo (same
+ * bucket only). If a run stops after the appeal is gone, the first run's
+ * printed problem id goes back as `--problem <uuid>` (deleted only if it is
+ * not demo, fresh and has no appeal). For the chats that followed the appeal: consent, session and the
  * outbox rows created since the appeal, but ONLY for a chat that has no other
  * owner, watcher or subscription row (a resident with other business keeps
  * everything; such chats are listed as skipped). Outbox rows carry no link to
@@ -26,6 +29,7 @@
  * Run: node --env-file=.env.local scripts/demo/cleanupShow.mjs --code АБ-0012
  */
 import {
+  decideOrphanProblem,
   decideShowCleanup,
   ownPhotoKey,
   parseTicketCode,
@@ -39,6 +43,12 @@ const BUCKET = 'reports-images';
 
 const argIndex = process.argv.indexOf('--code');
 const rawCode = argIndex > -1 ? process.argv[argIndex + 1] : process.argv[2];
+const problemFlag = process.argv.indexOf('--problem');
+const problemArg = problemFlag > -1 ? process.argv[problemFlag + 1] : null;
+if (problemArg !== null && !/^[0-9a-f-]{36}$/i.test(problemArg ?? '')) {
+  console.error('Отказ: --problem ждёт id проблемы (uuid). Ничего не удалено.');
+  process.exit(1);
+}
 const code = parseTicketCode(rawCode ?? '');
 if (!code) {
   console.error(
@@ -56,6 +66,7 @@ if (code.startsWith('КН')) {
 const supabase = createDemoClient();
 const guard = await startOutboxGuard(supabase);
 const now = Date.now();
+const supabaseUrl = process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL;
 
 const head = (table, column, value, extra = (q) => q) =>
   mustCount(
@@ -94,6 +105,11 @@ if (!decision.ok) {
   console.error(`Отказ по номеру ${code}: ${decision.reason}. Ничего не удалено.`);
   process.exit(1);
 }
+if (appeal.problem_id) {
+  console.log(
+    `Проблема обращения: ${appeal.problem_id}. Если запуск прервётся, повторите с тем же номером и --problem ${appeal.problem_id}.`,
+  );
+}
 console.log(
   `Удаляю то, что создано на показе по номеру ${code} (обращение ${appeal.id})${
     resumed ? ' — повторный запуск, обращение уже удалено' : ''
@@ -130,10 +146,7 @@ for (const chat of plan.keep)
   console.log(`  пропущен чат ${chat}: согласие, сессия и очередь не тронуты`);
 
 // 1. Photo (own bucket only).
-const photoKey = ownPhotoKey(
-  appeal.photo_url,
-  process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL,
-);
+const photoKey = ownPhotoKey(appeal.photo_url, supabaseUrl);
 if (appeal.photo_url && !photoKey) console.log('Фото не из хранилища проекта — не трогаю.');
 if (photoKey) await must(supabase.storage.from(BUCKET).remove([photoKey]), 'delete photo');
 
@@ -153,7 +166,24 @@ if (plan.clear.length) {
 }
 
 // 3. The appeal: detach from a shared problem, or remove an own one.
+let afterKey = null;
 let ownProblem = null;
+if (resumed && problemArg) {
+  // The first run stopped after the appeal was deleted: the operator names its problem.
+  const [problem] = await must(
+    supabase
+      .from('voice_problems')
+      .select('id,is_demo,created_at,after_photo_url')
+      .eq('id', problemArg),
+    'read problem',
+  );
+  const left = await head('voice_appeals', 'problem_id', problemArg);
+  const orphan = decideOrphanProblem({ problem, appealsLeft: left, now });
+  if (orphan.ok) ownProblem = problemArg;
+  else console.log(`Проблему ${problemArg} не трогаю: ${orphan.reason}.`);
+} else if (resumed && !problemArg) {
+  console.log('Повторный запуск без --problem: проблему не ищу; если она осталась, укажите --problem <id>.');
+}
 if (!resumed && appeal.problem_id) {
   const count = await mustCount(
     supabase
@@ -199,6 +229,12 @@ for (const table of ['voice_appeal_owners', 'voice_appeal_watchers']) {
 }
 await must(supabase.from('voice_appeals').delete().eq('id', appeal.id), 'delete appeal');
 if (ownProblem) {
+  const [own] = await must(
+    supabase.from('voice_problems').select('after_photo_url').eq('id', ownProblem),
+    'read problem photo',
+  );
+  afterKey = ownPhotoKey(own?.after_photo_url, supabaseUrl);
+  if (own?.after_photo_url && !afterKey) console.log('Фото «после» не из хранилища проекта — не трогаю.');
   await must(
     supabase.from('voice_problem_updates').delete().eq('problem_id', ownProblem),
     'delete problem updates',
@@ -212,6 +248,7 @@ if (ownProblem) {
     'delete problem notifications',
   );
   await must(supabase.from('voice_problems').delete().eq('id', ownProblem), 'delete problem');
+  if (afterKey) await must(supabase.storage.from(BUCKET).remove([afterKey]), 'delete after photo');
 }
 
 // 4. Last: subscriptions and the ticket (a re-run needs them).
@@ -246,6 +283,7 @@ const remaining = {
       )
     : 0,
   photo: 0,
+  after_photo: 0,
 };
 if (photoKey) {
   const found = await must(
@@ -253,6 +291,13 @@ if (photoKey) {
     'check photo',
   );
   remaining.photo = found.filter((file) => file.name === photoKey).length;
+}
+if (afterKey) {
+  const found = await must(
+    supabase.storage.from(BUCKET).list('', { search: afterKey, limit: 5 }),
+    'check after photo',
+  );
+  remaining.after_photo = found.filter((file) => file.name === afterKey).length;
 }
 console.log(`Осталось: ${JSON.stringify(remaining)}`);
 const outboxClean = reportOutbox(await guard.newRows());
