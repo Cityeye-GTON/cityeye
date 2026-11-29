@@ -1,0 +1,73 @@
+#!/usr/bin/env node
+/** Unit tests for lib/demo/showCheck.js. Run: node scripts/testDemoCheck.mjs */
+import { decideShowCleanup, foldChecks, isFresh, parseTicketCode } from '../lib/demo/showCheck.js';
+
+let failed = 0;
+function assert(cond, label) {
+  console.log(`  ${cond ? '✓' : '✗'} ${label}`);
+  if (!cond) failed += 1;
+}
+
+console.log('result folding');
+const good = foldChecks([
+  { name: 'сайты', ok: true },
+  { name: 'база', ok: true },
+]);
+assert(good.ready && good.line === 'ГОТОВО' && good.problems.length === 0, 'all ok: ГОТОВО');
+const bad = foldChecks([
+  { name: 'сайты', ok: true },
+  { name: 'база', ok: false, detail: 'не ответила за 5 с' },
+  { name: 'данные', ok: false },
+]);
+assert(!bad.ready && bad.line === 'НЕ ГОТОВО', 'a failed step: НЕ ГОТОВО');
+assert(
+  bad.problems[0] === '1. база: не ответила за 5 с' && bad.problems[1] === '2. данные',
+  'problems are numbered from 1, with detail',
+);
+const skipped = foldChecks([
+  { name: 'сайты', ok: true },
+  { name: 'cron', ok: false, skipped: true, detail: 'нет доступа' },
+]);
+assert(skipped.ready && skipped.notes.length === 1, 'a skipped step is a note, not a problem');
+assert(skipped.notes[0].includes('не проверено: cron'), 'the note says «не проверено»');
+assert(!foldChecks([]).problems.length && foldChecks([]).ready, 'no steps: nothing wrong');
+
+console.log('freshness');
+const now = Date.parse('2026-11-29T12:00:00Z');
+assert(isFresh('2026-11-29T01:00:00Z', now, 12), '11 h old is fresh');
+assert(!isFresh('2026-11-28T23:00:00Z', now, 12), '13 h old is not');
+assert(!isFresh(null, now, 12) && !isFresh('x', now, 12), 'no mark is not fresh');
+
+console.log('ticket code');
+for (const input of ['АБ-0012', 'AB0012', 'ab-12', ' а б 0012 ', 'аб-12', 'AB-0012']) {
+  assert(parseTicketCode(input) === 'АБ-0012', `«${input}» -> АБ-0012`);
+}
+assert(parseTicketCode('KN-315') === 'КН-0315', 'KN-315 -> КН-0315');
+assert(parseTicketCode('KH0315') === 'КН-0315', 'KH is the look-alike of КН');
+assert(parseTicketCode('АБ-12345') === 'АБ-12345', 'five digits are not padded');
+for (const input of ['', 'АБ-', 'XY-0012', 'АБ-12a', 'АБ-1234567890', null, undefined, 12]) {
+  assert(parseTicketCode(input) === null, `${JSON.stringify(input)} -> null`);
+}
+
+console.log('cleanup rule');
+const recent = new Date(now - 3_600_000).toISOString();
+const appeal = { is_demo: false, created_at: recent };
+const ticket = { is_demo: false };
+assert(decideShowCleanup({ appeal, ticket, now }).ok, 'a real appeal of the last hour: allowed');
+assert(!decideShowCleanup({ appeal: null, ticket: null, now }).ok, 'unknown: refused');
+assert(
+  !decideShowCleanup({ appeal: { ...appeal, is_demo: true }, ticket, now }).ok,
+  'a demo appeal: refused',
+);
+assert(!decideShowCleanup({ appeal, ticket: { is_demo: true }, now }).ok, 'a demo ticket: refused');
+assert(
+  !decideShowCleanup({
+    appeal: { ...appeal, created_at: new Date(now - 25 * 3_600_000).toISOString() },
+    ticket,
+    now,
+  }).ok,
+  'older than 24 h: refused',
+);
+
+console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);
