@@ -1,7 +1,7 @@
 # Как мы работаем вместе
 
 Репозиторий: https://github.com/Cityeye-GTON/cityeye (закрытый).
-Команда: @ak1dra (ведущий, выкладка, база), @XAHSeC, третий участник — добавить.
+Команда: @ak1dra (ведущий; функции сайта и бота с Claude Code), @XAHSeC (бэкенд, инфраструктура, домен, данные — `docs/team/xahsec-backend.md`), третий участник — добавить.
 Все пишут код с Claude Code. Общие правила для Claude — `AGENTS.md`, сводка
 проекта — `docs/project-brief.md`.
 
@@ -37,7 +37,8 @@ npm run test:all       # все проверки, ключи не нужны
 | Сайт жителей | `app/`, `components/app/`, `components/tabs/`, `lib/client/` |
 | Кабинеты сотрудников | `app/d/`, `components/voice/`, `components/waste/`, `components/directions/` |
 | Telegram-бот | `lib/telegram/`, `app/api/telegram/` |
-| База | `supabase/migrations/` — в живую базу применяет только ведущий |
+| Инфраструктура и данные (@XAHSeC) | домен, `lib/site.js`, `app/api/health/`, `scripts/setTelegramWebhook.mjs`, `docs/ops/`, импорт данных |
+| База | `supabase/migrations/` — применяем по очереди, договорившись в чате |
 
 ## 4. База данных
 - Только миграции: новый файл `supabase/migrations/<ГГГГММДДЧЧММСС>_<что>.sql`
