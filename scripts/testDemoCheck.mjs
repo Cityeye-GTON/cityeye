@@ -1,6 +1,15 @@
 #!/usr/bin/env node
 /** Unit tests for lib/demo/showCheck.js. Run: node scripts/testDemoCheck.mjs */
-import { decideShowCleanup, foldChecks, isFresh, parseTicketCode } from '../lib/demo/showCheck.js';
+import {
+  decideShowCleanup,
+  foldChecks,
+  isFresh,
+  judgeCron,
+  ownPhotoKey,
+  parseTicketCode,
+  planChatCleanup,
+  scheduleEveryMinutes,
+} from '../lib/demo/showCheck.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -68,6 +77,49 @@ assert(
   }).ok,
   'older than 24 h: refused',
 );
+
+console.log('cron');
+assert(
+  scheduleEveryMinutes('*/5 * * * *') === 5 && scheduleEveryMinutes('* * * * *') === 1,
+  'simple schedules',
+);
+assert(scheduleEveryMinutes('0 4 * * *') === null, 'a daily schedule is not every N minutes');
+const okRow = { jobname: 'a', schedule: '*/5 * * * *', runs: 3, failed: 0 };
+assert(judgeCron([okRow]).ok, 'runs and no failure: ok');
+assert(!judgeCron([{ ...okRow, failed: 1 }]).ok, 'a failed run: not ok');
+assert(!judgeCron([{ ...okRow, runs: 0 }]).ok, 'a 5-minute job with no run: not ok');
+assert(
+  judgeCron([{ jobname: 'd', schedule: '0 4 * * *', runs: 0, failed: 0 }]).ok,
+  'a daily job without a run is fine',
+);
+assert(!judgeCron([]).ok, 'no jobs: not ok');
+
+console.log('chat cleanup plan');
+const plan = planChatCleanup([
+  { chat_id: 1, other: 0 },
+  { chat_id: 2, other: 2 },
+]);
+assert(plan.clear.join() === '1' && plan.keep.join() === '2', 'a chat with other rows is kept');
+
+console.log('own photo');
+const base = 'https://x.supabase.co';
+assert(
+  ownPhotoKey(`${base}/storage/v1/object/public/reports-images/tg-1.jpg`, base) === 'tg-1.jpg',
+  'own bucket: key',
+);
+assert(
+  ownPhotoKey('https://evil.example/storage/v1/object/public/reports-images/a.jpg', base) === null,
+  'other host: null',
+);
+assert(
+  ownPhotoKey(`${base}/storage/v1/object/public/other/a.jpg`, base) === null,
+  'other bucket: null',
+);
+assert(
+  ownPhotoKey(`${base}/storage/v1/object/public/reports-images/../a.jpg`, base) === null,
+  'traversal: null',
+);
+assert(ownPhotoKey(null, base) === null, 'no photo: null');
 
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

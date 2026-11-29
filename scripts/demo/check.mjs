@@ -10,14 +10,15 @@
  * Steps: the three sites answer; smoke:live; the database answers in < 5 s;
  * every active waste site has a mark < 12 h old; the situation centers show
  * non-zero figures; the bot webhook answers 401 without the secret; cron jobs
- * succeeded in the last 15 min (cron.job_run_details is not reachable through
- * the API and no read-only helper exists, so it is printed as «не проверено»).
+ * (read through the read-only function cron_recent_status): no failed run in
+ * 15 min, and a run in 15 min for every job scheduled every 5 min or oftener.
  *
  * Output: «ГОТОВО» or «НЕ ГОТОВО» and the numbered problems. Exit 0 / 1.
  * Run: node --env-file=.env.local scripts/demo/check.mjs
  */
 import { spawn } from 'node:child_process';
-import { foldChecks, isFresh } from '../../lib/demo/showCheck.js';
+import { fileURLToPath } from 'node:url';
+import { foldChecks, isFresh, judgeCron } from '../../lib/demo/showCheck.js';
 import { createDemoClient, VOICE_SLUG, WASTE_SLUG } from './data.mjs';
 import { withTimeout } from './limit.mjs';
 
@@ -59,9 +60,13 @@ async function status(url, init) {
 
 function runSmoke() {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, ['scripts/smokeLive.mjs'], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = spawn(
+      process.execPath,
+      [fileURLToPath(new URL('../smokeLive.mjs', import.meta.url))],
+      {
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
     let out = '';
     child.stdout.on('data', (chunk) => (out += chunk));
     child.stderr.on('data', (chunk) => (out += chunk));
@@ -160,13 +165,12 @@ await step('webhook бота без секрета отвечает 401', async 
   need(code === 401, `ответил ${code}, нужен 401`);
 });
 
-// cron.job_run_details is not exposed through the API (schema «cron» is not
-// in the exposed schemas) and the project has no read-only SQL helper for it.
-steps.push({
-  name: 'задачи по расписанию успешны за 15 мин (cron)',
-  ok: false,
-  skipped: true,
-  detail: 'cron.job_run_details недоступна через API; смотреть в панели Supabase',
+await step('задачи по расписанию успешны за 15 мин', async () => {
+  const { data, error } = await supabase.rpc('cron_recent_status', { p_minutes: 15 });
+  need(!error, error?.message);
+  const verdict = judgeCron(data, 15);
+  need(verdict.ok, verdict.problems.join('; '));
+  return `${data.length} задач, сбоев нет`;
 });
 
 const result = foldChecks(steps);
