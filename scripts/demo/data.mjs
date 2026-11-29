@@ -201,7 +201,22 @@ async function detachSessions(supabase, demo) {
  * (decideRefresh) let it go on, so every journal line about a site, task,
  * problem or appeal there is about demo data. Staff lines (members, settings, digests) stay.
  */
-export async function clearDemoData(supabase, { waste, voice }) {
+export async function clearDemoData(supabase, { waste, voice }, demo = null) {
+  // Ticket numbers of demo appeals and reports: no foreign key removes them.
+  // The guard let it go on, so none has a subscription.
+  if (demo) {
+    for (const [kind, refs] of [
+      ['voice_appeal', demo.appeals],
+      ['waste_report', demo.reports],
+    ]) {
+      for (const part of idChunks(refs)) {
+        await must(
+          supabase.from('public_tickets').delete().eq('kind', kind).in('ref_id', part),
+          'clear tickets of demo rows',
+        );
+      }
+    }
+  }
   // Tasks, reports and watchers go with their sites (on delete cascade).
   await must(
     supabase.from('waste_sites').delete().eq('direction_id', waste.id).eq('is_demo', true),
@@ -587,7 +602,7 @@ export async function writeDemoData(supabase, timeline) {
   if (!decision.go) throw new Error(decision.message);
   const photos = await uploadPhotos(supabase);
   if (Object.keys(decision.detach).length > 0) await detachSessions(supabase, demo);
-  await clearDemoData(supabase, directions);
+  await clearDemoData(supabase, directions, demo);
   const waste = await writeWaste(supabase, directions.waste.id, timeline, photos);
   const voice = await writeVoice(supabase, directions.voice.id, timeline, photos);
   return { detached: decision.detach, waste, voice };

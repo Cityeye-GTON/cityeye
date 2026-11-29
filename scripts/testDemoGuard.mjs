@@ -23,7 +23,7 @@ assert(realSite.message.includes('waste_sites') && realSite.message.includes('2'
 
 console.log('rows of real people under demo rows');
 for (const [key] of LINKED) {
-  if (key.startsWith('telegram_sessions')) continue;
+  if (key.startsWith('telegram_sessions') || key.startsWith('public_tickets')) continue;
   const result = decideRefresh({ real: zeroReal, linked: { [key]: 1 } });
   assert(
     !result.go && result.blockers.some((b) => b.table === key && b.count === 1),
@@ -39,6 +39,22 @@ assert(
     several.message.includes('public_tickets.voice_appeal 1') &&
     several.message.includes('nothing was changed'),
   'the message lists every table with its count',
+);
+
+console.log('ticket numbers of demo rows');
+for (const key of ['public_tickets.voice_appeal', 'public_tickets.waste_report']) {
+  const only = decideRefresh({ real: zeroReal, linked: { [key]: 3 } });
+  assert(only.go && only.blockers.length === 0, `${key} without a subscription does not stop it`);
+}
+const followed = decideRefresh({
+  real: zeroReal,
+  linked: { 'public_tickets.voice_appeal': 1, ticket_subscriptions: 1 },
+});
+assert(
+  !followed.go &&
+    followed.blockers.length === 1 &&
+    followed.blockers[0].table === 'ticket_subscriptions',
+  'with a subscription it still stops (the subscription is listed)',
 );
 
 console.log('staff notes on demo problems');
