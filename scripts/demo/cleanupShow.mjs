@@ -145,6 +145,27 @@ console.log(
 for (const chat of plan.keep)
   console.log(`  пропущен чат ${chat}: согласие, сессия и очередь не тронуты`);
 
+// A re-run names the problem left behind: decide on it before anything is written,
+// and stop without writing when it may not be removed.
+let resumedProblem = null;
+if (resumed && problemArg) {
+  const [problem] = await must(
+    supabase
+      .from('voice_problems')
+      .select('id,is_demo,created_at,after_photo_url,directions!inner(slug)')
+      .eq('id', problemArg)
+      .eq('directions.slug', 'voice-abai'),
+    'read problem',
+  );
+  const left = await head('voice_appeals', 'problem_id', problemArg);
+  const orphan = decideOrphanProblem({ problem, appealsLeft: left, now });
+  if (!orphan.ok) {
+    console.log(`Отказ: проблему ${problemArg} не трогаю (${orphan.reason}). Ничего не удалено.`);
+    process.exit(1);
+  }
+  resumedProblem = problemArg;
+}
+
 // 1. Photo (own bucket only).
 const photoKey = ownPhotoKey(appeal.photo_url, supabaseUrl);
 if (appeal.photo_url && !photoKey) console.log('Фото не из хранилища проекта — не трогаю.');
@@ -169,18 +190,8 @@ if (plan.clear.length) {
 let afterKey = null;
 let ownProblem = null;
 if (resumed && problemArg) {
-  // The first run stopped after the appeal was deleted: the operator names its problem.
-  const [problem] = await must(
-    supabase
-      .from('voice_problems')
-      .select('id,is_demo,created_at,after_photo_url')
-      .eq('id', problemArg),
-    'read problem',
-  );
-  const left = await head('voice_appeals', 'problem_id', problemArg);
-  const orphan = decideOrphanProblem({ problem, appealsLeft: left, now });
-  if (orphan.ok) ownProblem = problemArg;
-  else console.log(`Проблему ${problemArg} не трогаю: ${orphan.reason}.`);
+  // The first run stopped after the appeal was deleted; checked above before any write.
+  ownProblem = resumedProblem;
 } else if (resumed && !problemArg) {
   console.log('Повторный запуск без --problem: проблему не ищу; если она осталась, укажите --problem <id>.');
 }
