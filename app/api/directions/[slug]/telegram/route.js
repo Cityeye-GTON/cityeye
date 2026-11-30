@@ -73,6 +73,7 @@ export async function POST(request, { params }) {
     p_purpose: body?.purpose ?? null,
     p_actor_role: actor.role,
     p_via_demo: actor.viaDemo,
+    p_level: body?.purpose === 'escalation' ? 1 : null,
   });
   if (error) return respondToRule('telegram_create_invite', { error });
 
