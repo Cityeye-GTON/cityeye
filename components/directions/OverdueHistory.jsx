@@ -5,7 +5,10 @@ import { getEscalationSteps } from '../../lib/client/api';
 import { escalationStepLine } from '../../lib/directions/escalationLevels';
 import { useI18n } from '../../lib/i18n/useI18n';
 
-// Who may read the sent levels (the same as the server allows).
+// Who may read the sent levels. Mirrors the server's read rights in
+// app/api/directions/[slug]/escalation/route.js (STAFF_ROLES for waste,
+// VOICE_READ_ROLES from lib/server/voiceActions.js for voice), which is a
+// server module and cannot be imported here. Keep the two in step.
 const READERS = {
   waste_task: ['inspector', 'akimat'],
   voice_problem: ['operator', 'service', 'akimat', 'leader'],
@@ -15,7 +18,7 @@ const READERS = {
  * Which overdue levels were told about this task or problem, in the current
  * cycle. Mounted only inside an open card, so a long list asks for nothing.
  */
-export function OverdueHistory({ slug, entity, id, roleId, escalatedAt }) {
+export function OverdueHistory({ slug, entity, id, roleId, escalatedAt, formatTime }) {
   const { lang, t } = useI18n();
   const canRead = Boolean(slug && escalatedAt && READERS[entity]?.includes(roleId));
   const [state, setState] = useState({ key: null, steps: [], failed: false });
@@ -47,7 +50,7 @@ export function OverdueHistory({ slug, entity, id, roleId, escalatedAt }) {
       <ul className="mt-1 border-l-2 border-city-border pl-3">
         {state.steps.map((step) => (
           <li key={`${step.cycle}-${step.level}`} className="py-0.5 text-[13px] text-city-text">
-            {escalationStepLine(step, lang)}
+            {escalationStepLine(step, lang, formatTime)}
           </li>
         ))}
       </ul>

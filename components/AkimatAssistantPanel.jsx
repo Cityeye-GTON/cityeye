@@ -177,7 +177,7 @@ export function AkimatAssistantPanel({
             <MetaCell label="Очередь" value={data.department_queue || 'Не задана'} />
             <MetaCell label="Режим контроля" value={data.control_mode || 'Не задан'} />
             <MetaCell label="Срок реагирования" value={data.sla_target || 'Не задан'} />
-            <MetaCell label="Эскалация" value={data.escalation_owner || 'Не требуется'} />
+            <MetaCell label="Кому сообщить при просрочке" value={data.escalation_owner || 'Не требуется'} />
             <MetaCell label="Обоснование" value={data.reasoning} />
             <MetaCell label="Уверенность" value={confTone.label} />
           </div>

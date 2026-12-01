@@ -5,6 +5,7 @@ import {
   computeWasteSituation,
   describeEvent,
 } from '../lib/server/situation.js';
+import { STAFF_MESSAGES } from '../lib/i18n/staffMessages.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -409,6 +410,10 @@ console.log('Events');
     assert(
       flat.text === 'Срок истёк, сообщено: Начальник отдела',
       `${rule}: selected level_name column`,
+    );
+    assert(
+      old.text === STAFF_MESSAGES.ru['task.escalated'],
+      `${rule}: journal and card pill say the same`,
     );
     const blank = describeEvent({ rule, details: { level_name: '   ' } });
     assert(blank.text === 'Срок истёк, сообщено ответственному', `${rule}: blank name -> neutral`);

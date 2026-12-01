@@ -113,7 +113,8 @@ assert(
 );
 
 console.log('History line on a card');
-// 13:00 UTC is 18:00 in Almaty (UTC+5), whatever the browser's zone.
+// The card passes its own time formatter; the line keeps whatever it writes.
+const fmt = (value) => `T(${value})`;
 const step = (over) => ({
   level: 1,
   name: 'Ответственный ЖКХ',
@@ -123,32 +124,47 @@ const step = (over) => ({
   ...over,
 });
 assert(
-  escalationStepLine(step()) === '30.11 18:00 — Ответственный ЖКХ (2 получателя)',
-  `ru line, Almaty time (${escalationStepLine(step())})`,
+  escalationStepLine(step(), 'ru', fmt) ===
+    'T(2026-11-30T13:00:00Z) — Ответственный ЖКХ (2 получателя)',
+  'ru line uses the card formatter',
 );
 assert(
-  escalationStepLine(
-    step({ name: 'Начальник отдела', recipients: 1, sent_at: '2026-12-01T13:00:00Z' }),
-  ) === '01.12 18:00 — Начальник отдела (1 получатель)',
+  escalationStepLine(step({ name: 'Начальник отдела', recipients: 1 }), 'ru', fmt).endsWith(
+    '— Начальник отдела (1 получатель)',
+  ),
   'one recipient',
 );
-assert(escalationStepLine(step({ recipients: 5 })).endsWith('(5 получателей)'), 'five recipients');
+assert(escalationStepLine(step({ recipients: 5 }), 'ru', fmt).endsWith('(5 получателей)'), 'five');
 assert(
-  escalationStepLine(step({ recipients: 11 })).endsWith('(11 получателей)'),
-  'eleven recipients',
+  escalationStepLine(step({ recipients: 11 }), 'ru', fmt).endsWith('(11 получателей)'),
+  'eleven',
 );
 assert(
-  escalationStepLine(step({ recipients: 21 })).endsWith('(21 получатель)'),
-  'twenty-one recipients',
+  escalationStepLine(step({ recipients: 21 }), 'ru', fmt).endsWith('(21 получатель)'),
+  'twenty-one',
 );
-assert(escalationStepLine(step({ recipients: 0 })).endsWith('(0 получателей)'), 'no recipients');
-assert(escalationStepLine(step(), 'kk') === '30.11 18:00 — Ответственный ЖКХ (2 алушы)', 'kk line');
+for (const recipients of [0, null, undefined]) {
+  assert(
+    escalationStepLine(step({ name: 'Ответственный', recipients }), 'ru', fmt) ===
+      'T(2026-11-30T13:00:00Z) — Ответственный',
+    `no count shown for ${recipients}`,
+  );
+}
 assert(
-  escalationStepLine(step({ name: '  ' })) === '30.11 18:00 — Ступень 1 (2 получателя)',
+  escalationStepLine(step({ recipients: 0 }), 'kk', fmt) ===
+    'T(2026-11-30T13:00:00Z) — Ответственный ЖКХ',
+  'kk: no count shown for 0',
+);
+assert(
+  escalationStepLine(step(), 'kk', fmt) === 'T(2026-11-30T13:00:00Z) — Ответственный ЖКХ (2 алушы)',
+  'kk line',
+);
+assert(
+  escalationStepLine(step({ name: '  ' }), 'ru', fmt).endsWith('— Ступень 1 (2 получателя)'),
   'blank name falls back to the level number',
 );
 assert(
-  escalationStepLine(step({ name: null }), 'kk') === '30.11 18:00 — 1-саты (2 алушы)',
+  escalationStepLine(step({ name: null }), 'kk', fmt).endsWith('— 1-саты (2 алушы)'),
   'kk blank name falls back to the level number',
 );
 

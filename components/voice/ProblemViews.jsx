@@ -470,6 +470,7 @@ export function ProblemDrawer({ problem, roleId, open, onClose, onDone }) {
                 id={problem.id}
                 roleId={roleId}
                 escalatedAt={problem.escalated_at}
+                formatTime={formatDateTime}
               />
               {problem.resolution_note && (
                 <Fact label={text('result')}>{problem.resolution_note}</Fact>

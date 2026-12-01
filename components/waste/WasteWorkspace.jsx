@@ -943,6 +943,7 @@ function TaskCard({
         id={task.id}
         roleId={roleId}
         escalatedAt={task.escalated_at}
+        formatTime={formatDateTime}
       />
 
       {site && (
