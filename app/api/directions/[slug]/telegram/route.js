@@ -69,8 +69,8 @@ export async function POST(request, { params }) {
   }
 
   const body = await request.json().catch(() => ({}));
-  const level = Number.isInteger(body?.level) ? body.level : 1;
-  if (body?.purpose === 'escalation' && (level < 1 || level > 3)) {
+  const level = body?.level === undefined ? 1 : body.level;
+  if (body?.purpose === 'escalation' && (!Number.isInteger(level) || level < 1 || level > 3)) {
     return NextResponse.json({ error: 'Ступень должна быть от 1 до 3' }, { status: 400 });
   }
   const { data, error } = await createServiceSupabaseClient().rpc('telegram_create_invite', {

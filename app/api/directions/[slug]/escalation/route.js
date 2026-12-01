@@ -3,6 +3,7 @@ import { resolveDirectionActor } from '../../../../../lib/server/directionActor.
 import { enforceRateLimit, rateLimitResponse } from '../../../../../lib/server/rateLimit.js';
 import { createServiceSupabaseClient } from '../../../../../lib/server/supabaseServer.js';
 import { respondToRule } from '../../../../../lib/server/wasteActions.js';
+import { VOICE_READ_ROLES } from '../../../../../lib/server/voiceActions.js';
 import { validateLevels } from '../../../../../lib/directions/escalationLevels.js';
 
 export const runtime = 'nodejs';
@@ -17,11 +18,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function GET(request, { params }) {
   const { slug } = await params;
   const actor = await resolveDirectionActor(request, { slug });
-  if (!STAFF_ROLES.includes(actor.role)) return NextResponse.json(FORBIDDEN, { status: 403 });
-
   const supabase = createServiceSupabaseClient();
   const query = new URL(request.url).searchParams;
   const entity = query.get('entity');
+
+  // Settings: responsible staff. Step history: everyone who sees the card.
+  const allowed = entity === 'voice_problem' ? VOICE_READ_ROLES : STAFF_ROLES;
+  if (!allowed.includes(actor.role)) return NextResponse.json(FORBIDDEN, { status: 403 });
 
   if (!entity) {
     const { data, error } = await supabase.rpc('escalation_get_levels', {
