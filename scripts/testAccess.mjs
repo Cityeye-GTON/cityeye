@@ -111,12 +111,11 @@ console.log('\nThe holes are real before step 2 (otherwise this test proves noth
 
 const applied = migrationFiles().includes(CLOSE);
 check(applied !== existsSync(PENDING), 'step 2 is in exactly one folder: pending or migrations');
-await db.exec(
-  readFileSync(
-    applied ? new URL(`../supabase/migrations/${CLOSE}`, import.meta.url) : PENDING,
-    'utf8',
-  ),
+const closeSql = readFileSync(
+  applied ? new URL(`../supabase/migrations/${CLOSE}`, import.meta.url) : PENDING,
+  'utf8',
 );
+await db.exec(closeSql);
 for (const name of migrationFiles().filter((file) => file > CLOSE)) {
   await db.exec(readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8'));
 }
@@ -271,6 +270,36 @@ console.log('\nAfter step 2, the product still works');
 
   const emails = await runAs(db, SERVER, 'select user_email from reports');
   check(emails.rows?.length === 1, 'the server still reads reporters', show(emails));
+}
+
+console.log('\nThe live database has no AI tables: step 2 works there too');
+{
+  const live = await createLocalDb({ until: CLOSE });
+  await live.exec('drop table ai_pipeline_runs, ai_predictions_calibration cascade');
+  let error = null;
+  try {
+    await live.exec(`begin; ${closeSql}; commit;`);
+  } catch (caught) {
+    error = caught.message;
+    await live.exec('rollback');
+  }
+  check(!error, 'it applies as one transaction', error);
+  for (const role of ['anon', 'authenticated']) {
+    const userId = role === 'anon' ? null : citizenId;
+    for (const action of [
+      'read reporters’ emails',
+      'change reports',
+      'read the journal',
+      'read tasks',
+      'empty the rate limits',
+      'upload photos',
+      'import sites',
+    ]) {
+      const result = await runAs(live, { role, userId }, REFUSED[action]);
+      check(denied(result), `${role}: can't ${action}`, show(result));
+    }
+  }
+  await live.close();
 }
 
 await db.close();

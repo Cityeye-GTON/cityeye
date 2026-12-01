@@ -40,10 +40,22 @@ revoke all on public.automation_log, public.waste_tasks, public.waste_status_rep
   from public, anon, authenticated;
 
 -- 3. Internal tables that still had Supabase's default grants. RLS does not
--- stop TRUNCATE, so the grants themselves must go.
-alter table public.ai_pipeline_runs enable row level security;
-revoke all on public.ai_pipeline_runs, public.ai_predictions_calibration, public.rate_limit_hits
-  from public, anon, authenticated;
+-- stop TRUNCATE, so the grants themselves must go. The live database was never
+-- given the two AI tables, so each one is closed only where it exists.
+revoke all on public.rate_limit_hits from public, anon, authenticated;
+
+do $$
+declare
+  table_name text;
+begin
+  foreach table_name in array array['ai_pipeline_runs', 'ai_predictions_calibration'] loop
+    if to_regclass(format('public.%I', table_name)) is not null then
+      execute format('alter table public.%I enable row level security', table_name);
+      execute format('revoke all on public.%I from public, anon, authenticated', table_name);
+    end if;
+  end loop;
+end;
+$$;
 
 -- 4. The rules can only be called by the server.
 revoke all on function public.waste_submit_status(uuid, text, text, text) from public, anon, authenticated;
