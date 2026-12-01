@@ -74,8 +74,11 @@ begin
 
   insert into public.telegram_carrier_chats (direction_id, chat_id) values (v_waste, c_carrier);
   delete from public.telegram_escalation_chats where direction_id in (v_waste, v_voice);
-  insert into public.telegram_escalation_chats (direction_id, chat_id)
-  values (v_waste, c_escal), (v_voice, c_escal);
+  -- Level 1 recipient of both pilots (P7: recipients belong to a level); only
+  -- level 1 is on, so each overdue item sends exactly one message here.
+  delete from public.escalation_levels where direction_id in (v_waste, v_voice) and level > 1;
+  insert into public.telegram_escalation_chats (direction_id, level, chat_id)
+  values (v_waste, 1, c_escal), (v_voice, 1, c_escal);
   insert into public.telegram_user_chats (user_id, chat_id) values (v_carrier_user, c_carrier_u)
   on conflict (user_id) do update set chat_id = excluded.chat_id;
   if v_leader_w is not null then
@@ -161,7 +164,7 @@ begin
   where id in (v_demo_task, v_real_task);
   perform public.waste_run_rules();
   select count(*) into v_n from public.telegram_outbox
-  where created_at = now() and chat_id = c_escal and body like 'Просрочен вывоз%';
+  where created_at = now() and chat_id = c_escal and body like 'Площадка %: срок вывоза истёк %';
   if v_n <> 1 then v_fail := v_fail || format('waste escalation: expected 1 message (real), got %s', v_n); end if;
   assert (select escalated_at is not null from public.waste_tasks where id = v_demo_task),
     'the demo task is still escalated in the database';
@@ -194,7 +197,7 @@ begin
   -- overdue problems escalate
   perform public.voice_run_rules();
   select count(*) into v_n from public.telegram_outbox
-  where created_at = now() and chat_id = c_escal and body like 'Просрочена системная проблема%';
+  where created_at = now() and chat_id = c_escal and body like 'Проблема «%»%: срок истёк %';
   if v_n <> 1 then v_fail := v_fail || format('voice escalation: expected 1 message (real), got %s', v_n); end if;
   assert (select escalated_at is not null from public.voice_problems where id = v_p_demo),
     'the demo problem is still escalated in the database';
