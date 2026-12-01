@@ -138,5 +138,18 @@ assert(canSeeScreen(null, 'resident'), 'unknown screen is handled elsewhere');
 assert(!canSeeAlerts(DIRECTION_MODULES.waste_sites, 'resident'), 'resident gets no alerts');
 assert(canSeeAlerts(DIRECTION_MODULES.waste_sites, 'carrier'), 'carrier gets alerts');
 
+console.log('telegram invites');
+for (const [id, directionModule] of Object.entries(DIRECTION_MODULES)) {
+  // Overdue-message recipients are invited per level in their own settings section.
+  assert(
+    !(directionModule.telegramInvites ?? []).includes('escalation'),
+    `${id}: no general invite for overdue messages`,
+  );
+}
+assert(
+  DIRECTION_MODULES.waste_sites.telegramInvites.includes('carrier'),
+  'waste_sites still invites carriers',
+);
+
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

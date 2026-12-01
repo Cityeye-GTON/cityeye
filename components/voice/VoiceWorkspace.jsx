@@ -20,11 +20,12 @@ import SituationScreen from '../directions/SituationScreen';
 import { RuleSettingsForm } from '../directions/RuleSettingsForm';
 import { MembersPanel } from '../directions/MembersPanel';
 import { TelegramPanel } from '../directions/TelegramPanel';
+import { EscalationSettings } from '../directions/EscalationSettings';
 import { VoiceDirectories } from './VoiceDirectories';
 import VoiceToday from './VoiceToday';
 import { ErrorText, formatDate, formatDateTime, ProblemList, ProblemsScreen } from './ProblemViews';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
-import { getDirectionModule } from '../../lib/directions/modules';
+import { canSeeScreen, getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
 import { announceDirectionDataChanged } from '../directions/useOverdueCount';
 import { describeGrowth } from '../../lib/voice/analytics';
@@ -592,7 +593,13 @@ function VoiceExcelButton({ overview, days }) {
 
 function SettingsScreen({ direction, overview, roleId, refresh }) {
   const { t } = useI18n();
-  const { ruleSettings, telegramInvites } = getDirectionModule(direction.module);
+  const directionModule = getDirectionModule(direction.module);
+  const { ruleSettings, telegramInvites } = directionModule;
+  // Whoever may open settings may change them (direction_assert_can_configure).
+  const canEdit = canSeeScreen(
+    directionModule.screens.find((screen) => screen.id === 'settings'),
+    roleId,
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
@@ -612,6 +619,7 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
         roleId={roleId}
         refresh={refresh}
       />
+      <EscalationSettings direction={direction} roleId={roleId} canEdit={canEdit} />
       <TelegramPanel direction={direction} purposes={telegramInvites} roleId={roleId} />
       {roleId === 'akimat' && <MembersPanel direction={direction} />}
     </div>

@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 import { createTelegramInvite, getTelegramConnections } from '../../lib/client/api';
 import { useI18n } from '../../lib/i18n/useI18n';
 
+// Recipients of overdue messages are invited per level, in EscalationSettings.
 const INVITES = {
   carrier: { prefix: 'tg.carrier', countKey: 'carriers' },
-  escalation: { prefix: 'tg.escalation', countKey: 'escalation' },
 };
 
 /** One-time links that connect people to the bot, so nobody has to type a chat id. */
@@ -24,7 +24,10 @@ export function TelegramPanel({ direction, purposes, roleId }) {
     what: t(`${INVITES[purpose].prefix}What`),
   }));
 
+  const hasInvites = invites.length > 0;
+
   useEffect(() => {
+    if (!hasInvites) return undefined;
     let cancelled = false;
     getTelegramConnections(direction.slug, roleId)
       .then((result) => {
@@ -36,7 +39,7 @@ export function TelegramPanel({ direction, purposes, roleId }) {
     return () => {
       cancelled = true;
     };
-  }, [direction.slug, roleId]);
+  }, [direction.slug, roleId, hasInvites]);
 
   async function createInvite(item) {
     setBusy(true);
@@ -51,7 +54,7 @@ export function TelegramPanel({ direction, purposes, roleId }) {
     }
   }
 
-  if (!connections?.configured) return null;
+  if (!hasInvites || !connections?.configured) return null;
 
   return (
     <section className="rounded-xl border border-city-border bg-white p-4">
