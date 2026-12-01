@@ -2,6 +2,7 @@
 /** Unit tests for lib/directions/escalationLevels. Run: node scripts/testEscalationLevels.mjs */
 import {
   draftToLevels,
+  escalationStepLine,
   levelsToDraft,
   mergeLevelsDraft,
   overdueAmount,
@@ -109,6 +110,46 @@ const renamed = stored.map((item) => (item.level === 3 ? { ...item, name: 'За�
 assert(
   mergeLevelsDraft(edited, stored, renamed)[2].name === 'Заместитель',
   'an untouched row follows the server',
+);
+
+console.log('History line on a card');
+// 13:00 UTC is 18:00 in Almaty (UTC+5), whatever the browser's zone.
+const step = (over) => ({
+  level: 1,
+  name: 'Ответственный ЖКХ',
+  sent_at: '2026-11-30T13:00:00Z',
+  recipients: 2,
+  cycle: 1,
+  ...over,
+});
+assert(
+  escalationStepLine(step()) === '30.11 18:00 — Ответственный ЖКХ (2 получателя)',
+  `ru line, Almaty time (${escalationStepLine(step())})`,
+);
+assert(
+  escalationStepLine(
+    step({ name: 'Начальник отдела', recipients: 1, sent_at: '2026-12-01T13:00:00Z' }),
+  ) === '01.12 18:00 — Начальник отдела (1 получатель)',
+  'one recipient',
+);
+assert(escalationStepLine(step({ recipients: 5 })).endsWith('(5 получателей)'), 'five recipients');
+assert(
+  escalationStepLine(step({ recipients: 11 })).endsWith('(11 получателей)'),
+  'eleven recipients',
+);
+assert(
+  escalationStepLine(step({ recipients: 21 })).endsWith('(21 получатель)'),
+  'twenty-one recipients',
+);
+assert(escalationStepLine(step({ recipients: 0 })).endsWith('(0 получателей)'), 'no recipients');
+assert(escalationStepLine(step(), 'kk') === '30.11 18:00 — Ответственный ЖКХ (2 алушы)', 'kk line');
+assert(
+  escalationStepLine(step({ name: '  ' })) === '30.11 18:00 — Ступень 1 (2 получателя)',
+  'blank name falls back to the level number',
+);
+assert(
+  escalationStepLine(step({ name: null }), 'kk') === '30.11 18:00 — 1-саты (2 алушы)',
+  'kk blank name falls back to the level number',
 );
 
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);

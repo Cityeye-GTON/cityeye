@@ -64,6 +64,11 @@ assert(
   'the query leaves housekeeping out',
 );
 assert(events.length === 1, 'rows pass through');
+const selectCall = calls.find(([name]) => name === 'select');
+assert(
+  selectCall?.[1] === 'created_at,rule,level_name:details->>level_name',
+  'only the overdue level name is read from details',
+);
 
 console.log('Almaty time');
 const instant = '2026-11-28T10:05:00Z'; // 15:05 in Almaty (UTC+5)

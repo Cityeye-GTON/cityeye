@@ -47,7 +47,7 @@ export function useDirectionScreenState(slug, initialScreenId) {
     [goTo],
   );
 
-  const value = useMemo(() => ({ goTo, onLinkClick }), [goTo, onLinkClick]);
+  const value = useMemo(() => ({ goTo, onLinkClick, slug }), [goTo, onLinkClick, slug]);
   return { ...nav, value };
 }
 

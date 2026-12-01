@@ -392,6 +392,27 @@ console.log('Events');
   assert(unknown.text === 'Событие системы', 'unknown rule -> Событие системы');
   assert(describeEvent({ rule: null }).text === 'Событие системы', 'missing rule ok');
   assert(!JSON.stringify([known, unknown]).includes('secret name'), 'summary is not echoed');
+  for (const rule of ['task_overdue_escalates', 'problem_overdue_escalates']) {
+    const named = describeEvent({
+      created_at: ago(1),
+      rule,
+      details: { level: 2, level_name: 'Начальник отдела', cycle: 1, recipients: 1 },
+    });
+    assert(
+      named.text === 'Срок истёк, сообщено: Начальник отдела' && named.kind === 'alert',
+      `${rule}: level name in caption`,
+    );
+    const old = describeEvent({ created_at: ago(1), rule, details: {} });
+    assert(old.text === 'Срок истёк, сообщено ответственному', `${rule}: old row neutral caption`);
+    assert(!/эскалац|руководств|акимат/i.test(old.text + named.text), `${rule}: no old wording`);
+    const flat = describeEvent({ rule, level_name: 'Начальник отдела' });
+    assert(
+      flat.text === 'Срок истёк, сообщено: Начальник отдела',
+      `${rule}: selected level_name column`,
+    );
+    const blank = describeEvent({ rule, details: { level_name: '   ' } });
+    assert(blank.text === 'Срок истёк, сообщено ответственному', `${rule}: blank name -> neutral`);
+  }
   const rows = Array.from({ length: 25 }, (_, i) => ({
     created_at: ago(i / 10),
     rule: 'status_stale',

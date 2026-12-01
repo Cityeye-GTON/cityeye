@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { ChevronRight, History, LocateFixed, MapPin, Search } from 'lucide-react';
 import { Drawer, FIELD, PageHeader, Pill, Tabs } from '../ui/kit';
+import { OverdueHistory } from '../directions/OverdueHistory';
 import { MapPanel } from '../ui/MapPanel';
 import { PhotoPicker } from '../ui/PhotoPicker';
 import { useDirectionNav } from '../directions/DirectionNav';
@@ -935,6 +936,14 @@ function TaskCard({
         </span>
         {task.report_count > 1 && ` · ${t('task.reports', { n: task.report_count })}`}
       </div>
+
+      <OverdueHistory
+        slug={direction.slug}
+        entity="waste_task"
+        id={task.id}
+        roleId={roleId}
+        escalatedAt={task.escalated_at}
+      />
 
       {site && (
         <div className="mt-1 flex flex-wrap gap-x-4">

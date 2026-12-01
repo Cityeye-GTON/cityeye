@@ -24,6 +24,8 @@ import {
 } from '../ui/kit';
 import { InstructionForm, INSTRUCTING_ROLES } from './InstructionForm';
 import { DismissForm, DISMISSING_ROLES } from './DismissForm';
+import { useDirectionNav } from '../directions/DirectionNav';
+import { OverdueHistory } from '../directions/OverdueHistory';
 
 /**
  * A district problem everywhere it appears: a short row in a list, and the
@@ -390,6 +392,7 @@ function Fact({ label, children }) {
 /** The details of one problem, with its actions as buttons at the bottom. */
 export function ProblemDrawer({ problem, roleId, open, onClose, onDone }) {
   const text = useText();
+  const nav = useDirectionNav();
   const { t } = useI18n();
   const [tab, setTab] = useState('overview');
   const [action, setAction] = useState(null);
@@ -461,6 +464,13 @@ export function ProblemDrawer({ problem, roleId, open, onClose, onDone }) {
               <Fact label={text('deadline')}>
                 <ProblemStatus problem={problem} />
               </Fact>
+              <OverdueHistory
+                slug={nav?.slug}
+                entity="voice_problem"
+                id={problem.id}
+                roleId={roleId}
+                escalatedAt={problem.escalated_at}
+              />
               {problem.resolution_note && (
                 <Fact label={text('result')}>{problem.resolution_note}</Fact>
               )}
