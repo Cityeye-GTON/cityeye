@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { withSignedPhotos } from '../../../../../../lib/server/photos.js';
 import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
 import { resolveVoiceActor, VOICE_READ_ROLES } from '../../../../../../lib/server/voiceActions.js';
 
@@ -35,5 +36,5 @@ export async function GET(request, { params }) {
     console.error('[problem appeals] failed:', error.message);
     return NextResponse.json({ error: 'Не удалось загрузить' }, { status: 500 });
   }
-  return NextResponse.json({ items: data });
+  return NextResponse.json({ items: await withSignedPhotos(supabase, data) });
 }

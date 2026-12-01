@@ -10,7 +10,7 @@ export async function POST(request, { params }) {
   return callWasteRule(request, {
     bucket: 'waste-review',
     max: 30,
-    fn: 'waste_review_task',
+    fn: 'waste_review_task_as',
     args: {
       p_task_id: id,
       p_approve: body?.approve === true,

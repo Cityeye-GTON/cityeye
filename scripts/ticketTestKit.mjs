@@ -6,7 +6,8 @@
 import { randomBytes } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
-export const BUCKET = 'reports-images';
+// An appeal's photo is private: it is sent as '<bucket>/<name>', not as a URL.
+export const BUCKET = 'appeal-photos';
 export const NOBODY = '00000000-0000-4000-8000-000000000000';
 const FORBIDDEN = ['body', 'address', 'chat_id'];
 
@@ -54,7 +55,7 @@ export const leaksIn = (text, privateStrings = []) =>
     text.includes(needle),
   );
 
-/** Uploads a 1×1 PNG through the Storage API. Returns its object name and public URL. */
+/** Uploads a 1×1 PNG through the Storage API. Returns its object name and reference. */
 export async function uploadTinyPhoto(prefix = 'test-tickets') {
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==',
@@ -63,7 +64,7 @@ export async function uploadTinyPhoto(prefix = 'test-tickets') {
   const name = `${prefix}-${randomBytes(4).toString('hex')}.png`;
   const up = await admin.storage.from(BUCKET).upload(name, png, { contentType: 'image/png' });
   if (up.error) throw new Error(`photo upload: ${up.error.message}`);
-  return { name, url: `${process.env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${name}` };
+  return { name, url: `${BUCKET}/${name}` };
 }
 
 /** Deletes the photo through the Storage API (never by SQL). */
@@ -194,8 +195,14 @@ export async function deleteAppeals(ids, problemIds = []) {
     ]);
   }
   if (ids.length) {
-    steps.push(['tickets', () => must('tickets', admin.from('public_tickets').delete().in('ref_id', ids))]);
-    steps.push(['appeals', () => must('appeals', admin.from('voice_appeals').delete().in('id', ids))]);
+    steps.push([
+      'tickets',
+      () => must('tickets', admin.from('public_tickets').delete().in('ref_id', ids)),
+    ]);
+    steps.push([
+      'appeals',
+      () => must('appeals', admin.from('voice_appeals').delete().in('id', ids)),
+    ]);
   }
   for (const id of problemIds) {
     steps.push([

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { resolveWasteActor } from '../../../../../../lib/server/wasteActions.js';
 import { readWasteSummaryRows } from '../../../../../../lib/server/wasteRepository.js';
 import {
   buildWasteSummary,
@@ -9,8 +10,15 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+// Everyone who works in the waste cabinet.
+const READ_ROLES = ['inspector', 'carrier', 'akimat', 'leader'];
+
 export async function GET(request, { params }) {
   const { slug } = await params;
+  const actor = await resolveWasteActor(request, { slug });
+  if (!READ_ROLES.includes(actor.role)) {
+    return NextResponse.json({ error: 'Только для сотрудников' }, { status: 403 });
+  }
   const requested = Number(request.nextUrl.searchParams.get('days'));
   const days = PERIOD_OPTIONS.includes(requested) ? requested : DEFAULT_PERIOD_DAYS;
   const lang = request.nextUrl.searchParams.get('lang') === 'kk' ? 'kk' : 'ru';

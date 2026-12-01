@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { rejectUnauthorizedCron } from '../../../../lib/server/cronAuth.js';
-import { createServerSupabaseClient } from '../../../../lib/server/supabaseServer.js';
+import { createServiceSupabaseClient } from '../../../../lib/server/supabaseServer.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,7 @@ export async function GET(request) {
   const cutoffIso = new Date(Date.now() - retentionDays * 86400_000).toISOString();
 
   try {
-    const supabase = createServerSupabaseClient();
+    const supabase = createServiceSupabaseClient();
     const { count, error } = await supabase
       .from('ai_predictions_calibration')
       .delete({ count: 'exact' })

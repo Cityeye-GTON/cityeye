@@ -10,7 +10,7 @@ export async function POST(request, { params }) {
   return callWasteRule(request, {
     bucket: 'waste-import',
     max: 10,
-    fn: 'waste_import_sites',
+    fn: 'waste_import_sites_as',
     args: { p_direction_slug: slug, p_rows: body?.sites ?? [] },
   });
 }

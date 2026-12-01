@@ -871,7 +871,7 @@ export default function ReportTab({ onNewReport, user, onRequireAuth }) {
       setSaving(true);
       setError(null);
       try {
-        const imageUrl = await uploadPhoto(photoFile);
+        const imageUrl = await uploadPhoto(photoFile, { territory: territorySlug });
         const sent = await submitPublicReport({
           territory: territorySlug,
           category: selectedType || result?.type || 'other',

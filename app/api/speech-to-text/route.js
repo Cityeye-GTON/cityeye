@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
 import { isSttConfigured, speechToText } from '../../../backend/src/alemServices.js';
 import { validateSpeechPayload } from '../../../lib/server/apiValidation.js';
-import { enforceRateLimit, rateLimitResponse } from '../../../lib/server/rateLimit.js';
+import {
+  enforceRateLimit,
+  enforceSharedRateLimit,
+  rateLimitResponse,
+} from '../../../lib/server/rateLimit.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,6 +20,15 @@ export async function POST(request) {
       { status: 503 },
     );
   }
+
+  // Recognition is paid, so all copies of the site share this limit.
+  const shared = await enforceSharedRateLimit(request, {
+    bucket: 'stt',
+    max: 60,
+    windowSec: 600,
+    failClosed: true,
+  });
+  if (!shared.allowed) return rateLimitResponse(shared);
 
   try {
     const body = validateSpeechPayload(await request.json().catch(() => ({})));

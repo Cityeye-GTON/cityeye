@@ -179,10 +179,10 @@ export default function SummaryScreen({ direction, data, roleId, refresh }) {
   const [exportError, setExportError] = useState(false);
 
   const fetcher = useCallback(
-    () => getWasteSummary(direction.slug, days, lang),
-    [direction.slug, days, lang],
+    () => getWasteSummary(direction.slug, days, lang, roleId),
+    [direction.slug, days, lang, roleId],
   );
-  const query = useCachedQuery(`summary:${direction.slug}:${days}:${lang}`, fetcher);
+  const query = useCachedQuery(`summary:${direction.slug}:${roleId}:${days}:${lang}`, fetcher);
   const summary = query.data ?? null;
   const error = Boolean(query.error);
   const load = () => query.refresh().catch(() => {});

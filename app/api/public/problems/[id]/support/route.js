@@ -34,7 +34,6 @@ export async function POST(request, { params }) {
     bucket: 'public-support',
     max: 30,
     windowSec: 60,
-    ipOnly: true,
   });
   if (!limit.allowed) return rateLimitResponse(limit);
 

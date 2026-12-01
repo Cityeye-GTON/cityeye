@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createReport, readReportsPage } from '../../../lib/server/reportRepository.js';
+import { canSeeReporter } from '../../../lib/server/reportAccess.js';
 import {
-  assertManagedRole,
   assertReportCreator,
   buildReportAuthorFields,
   getBearerToken,
@@ -24,27 +24,23 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 /**
- * Reports are public, but the reporter's identity is for staff only. An
+ * Reports are public, but the reporter's identity is for the akimat only. An
  * invalid or missing session just means the public view, never an error.
  */
-async function resolveStaffToken(request) {
-  if (!getBearerToken(request.headers.get('authorization'))) return null;
+async function mayReadReporters(request) {
+  if (!getBearerToken(request.headers.get('authorization'))) return false;
   try {
-    const auth = await requireAuthenticatedRequest(request);
-    assertManagedRole(auth);
-    return auth.token;
+    return canSeeReporter((await requireAuthenticatedRequest(request)).profile);
   } catch {
-    return null;
+    return false;
   }
 }
 
 export const GET = withRouteInstrumentation('reports.GET', async function GET(request) {
   try {
     const params = parseReportListParams(request.nextUrl.searchParams);
-    const staff = await resolveStaffToken(request);
     const page = await readReportsPage(params, {
-      authToken: staff,
-      includePersonal: Boolean(staff),
+      includePersonal: await mayReadReporters(request),
     });
     return NextResponse.json(page);
   } catch (error) {
@@ -99,13 +95,12 @@ export const POST = withRouteInstrumentation('reports.POST', async function POST
   }
 
   try {
-    const report = await createReport(
-      {
-        ...reportPayload,
-        ...buildReportAuthorFields(auth.profile),
-      },
-      { authToken: auth.token, aiPrediction: aiPrediction || null, isDemo: auth.demo },
-    );
+    const report = await createReport(reportPayload, {
+      profile: auth.profile,
+      author: buildReportAuthorFields(auth.profile),
+      aiPrediction: aiPrediction || null,
+      isDemo: auth.demo,
+    });
 
     if (idempotencyKey) {
       void storeIdempotent({
