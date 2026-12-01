@@ -9,7 +9,13 @@ import {
   removeEscalationRecipient,
   saveEscalationLevels,
 } from '../../lib/client/api';
-import { validateLevels } from '../../lib/directions/escalationLevels';
+import {
+  draftToLevels,
+  levelsToDraft,
+  mergeLevelsDraft,
+  sameLevels,
+  validateLevels,
+} from '../../lib/directions/escalationLevels';
 import { useI18n } from '../../lib/i18n/useI18n';
 
 const FIELD =
@@ -17,42 +23,7 @@ const FIELD =
 const BUTTON =
   'min-h-11 rounded-lg border border-city-border bg-white px-4 py-2 text-[13px] font-medium text-city-text hover:border-city-border-hover disabled:opacity-50';
 
-function toDraft(levels) {
-  return levels.map((item) => ({
-    level: item.level,
-    name: item.name ?? '',
-    delay: item.delay_hours == null ? '' : String(item.delay_hours),
-    enabled: item.enabled,
-  }));
-}
-
-/** What goes to the server. An empty hours field on a switched-off level keeps its stored value. */
-function toPayload(draft, stored) {
-  return draft.map((item) => {
-    const saved = stored.find((level) => level.level === item.level);
-    const text = item.delay.trim();
-    let delay = text === '' ? null : Number(text);
-    if (delay === null && !item.enabled) delay = saved?.delay_hours ?? 0;
-    return {
-      level: item.level,
-      name: item.name.trim() || null,
-      delay_hours: delay,
-      enabled: item.enabled,
-    };
-  });
-}
-
-function samePayload(payload, stored) {
-  return payload.every((item) => {
-    const saved = stored.find((level) => level.level === item.level);
-    return (
-      saved &&
-      (saved.name ?? null) === item.name &&
-      (saved.delay_hours ?? 0) === item.delay_hours &&
-      saved.enabled === item.enabled
-    );
-  });
-}
+const PLACEHOLDERS = { 2: 'levels.example2', 3: 'levels.example3' };
 
 /**
  * Who gets a Telegram message when a deadline passes, and how many hours later.
@@ -62,7 +33,8 @@ export function EscalationSettings({ direction, roleId, canEdit }) {
   const { t, lang, errorText } = useI18n();
   const [stored, setStored] = useState(null);
   const [draft, setDraft] = useState(null);
-  const [telegram, setTelegram] = useState(false);
+  // null until known; false hides the invite buttons and says why.
+  const [telegram, setTelegram] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [problem, setProblem] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -71,12 +43,8 @@ export function EscalationSettings({ direction, roleId, canEdit }) {
 
   const show = useCallback((levels) => {
     setStored(levels);
-    setDraft(toDraft(levels));
+    setDraft(levelsToDraft(levels));
   }, []);
-  const load = useCallback(
-    async () => show(await getEscalationLevels(direction.slug, roleId)),
-    [direction.slug, roleId, show],
-  );
 
   useEffect(() => {
     let cancelled = false;
@@ -109,8 +77,8 @@ export function EscalationSettings({ direction, roleId, canEdit }) {
   }
   if (!stored || !draft) return null;
 
-  const payload = toPayload(draft, stored);
-  const dirty = !samePayload(payload, stored);
+  const payload = draftToLevels(draft, stored);
+  const dirty = !sameLevels(payload, stored);
 
   // The server's checks are in Russian; Kazakh gets a short pointer to the level.
   const problemText = (result) => {
@@ -131,7 +99,14 @@ export function EscalationSettings({ direction, roleId, canEdit }) {
     );
   }
 
-  async function run(action, fallbackKey) {
+  // Recipients changed on the server: take the new list, keep unsaved edits.
+  async function refreshKeepingEdits() {
+    const levels = await getEscalationLevels(direction.slug, roleId);
+    setDraft((current) => mergeLevelsDraft(current, stored, levels));
+    setStored(levels);
+  }
+
+  async function run(action, fallbackKey, level) {
     setBusy(true);
     setProblem(null);
     setSaved(false);
@@ -139,7 +114,7 @@ export function EscalationSettings({ direction, roleId, canEdit }) {
       await action();
       return true;
     } catch (error) {
-      setProblem({ text: errorText(error, fallbackKey) });
+      setProblem({ level, text: errorText(error, fallbackKey) });
       return false;
     } finally {
       setBusy(false);
@@ -154,28 +129,50 @@ export function EscalationSettings({ direction, roleId, canEdit }) {
       setProblem({ level: checked.level, text: problemText(checked) });
       return;
     }
+    setInvite(null);
+    let result;
     const ok = await run(async () => {
-      await saveEscalationLevels(direction.slug, checked.levels, roleId);
-      await load();
+      result = await saveEscalationLevels(direction.slug, checked.levels, roleId);
     }, 'common.saveFailed');
-    if (ok) setSaved(true);
+    if (!ok) return;
+    setSaved(true);
+    // The server answers with the saved levels; read them again only if it didn't.
+    if (Array.isArray(result)) {
+      show(result);
+      return;
+    }
+    try {
+      show(await getEscalationLevels(direction.slug, roleId));
+    } catch {
+      setSaved(false);
+      setProblem({ text: t('levels.reloadFailed') });
+    }
   }
 
   async function remove(level, recipient) {
     const label = recipientLabel(recipient);
     if (!window.confirm(t('levels.confirmRemove', { label, n: level }))) return;
-    await run(async () => {
-      await removeEscalationRecipient(direction.slug, level, recipient.recipient, roleId);
-      await load();
-    }, 'levels.removeFailed');
+    setInvite(null);
+    await run(
+      async () => {
+        await removeEscalationRecipient(direction.slug, level, recipient.recipient, roleId);
+        await refreshKeepingEdits();
+      },
+      'levels.removeFailed',
+      level,
+    );
   }
 
   async function createInvite(level) {
     setInvite(null);
-    await run(async () => {
-      const { link } = await createTelegramInvite(direction.slug, 'escalation', roleId, level);
-      setInvite({ level, link });
-    }, 'tg.failed');
+    await run(
+      async () => {
+        const { link } = await createTelegramInvite(direction.slug, 'escalation', roleId, level);
+        setInvite({ level, link });
+      },
+      'tg.failed',
+      level,
+    );
   }
 
   return (
@@ -199,6 +196,7 @@ export function EscalationSettings({ direction, roleId, canEdit }) {
                   type="text"
                   aria-label={t('levels.name', { n: item.level })}
                   maxLength={60}
+                  placeholder={PLACEHOLDERS[item.level] ? t(PLACEHOLDERS[item.level]) : undefined}
                   disabled={fieldsOff}
                   value={item.name}
                   onChange={(event) => change(item.level, { name: event.target.value })}
@@ -273,6 +271,11 @@ export function EscalationSettings({ direction, roleId, canEdit }) {
                   )}
                 </div>
               )}
+              {canEdit && item.enabled && !savedLevel?.enabled && (
+                <p className="mt-2 text-[13px] text-city-muted sm:pl-[92px]">
+                  {t('levels.saveToInvite')}
+                </p>
+              )}
               {invite?.level === item.level && (
                 <p role="status" className="mt-2 text-[13px] text-city-text sm:pl-[92px]">
                   {t('levels.share', { n: item.level })} {t('tg.oneTime')}{' '}
@@ -295,6 +298,9 @@ export function EscalationSettings({ direction, roleId, canEdit }) {
           );
         })}
       </ul>
+      {canEdit && telegram === false && (
+        <p className="mt-3 text-[13px] text-city-muted">{t('levels.noBot')}</p>
+      )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <p className="text-[13px] text-city-muted">{t('levels.ceiling')}</p>
         {canEdit && (

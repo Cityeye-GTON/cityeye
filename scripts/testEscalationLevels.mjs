@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 /** Unit tests for lib/directions/escalationLevels. Run: node scripts/testEscalationLevels.mjs */
-import { validateLevels, overdueAmount } from '../lib/directions/escalationLevels.js';
+import {
+  draftToLevels,
+  levelsToDraft,
+  mergeLevelsDraft,
+  overdueAmount,
+  sameLevels,
+  validateLevels,
+} from '../lib/directions/escalationLevels.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -58,6 +65,51 @@ assert(
 );
 assert(overdueAmount(ago(2.5 * 86_400_000), NOW, 'days') === 2, '2.5 days is 2 days');
 assert(overdueAmount('not a date', NOW, 'hours') === 0, 'bad date is 0');
+
+console.log('settings form draft');
+const stored = [
+  {
+    level: 1,
+    name: 'Ответственный',
+    delay_hours: 0,
+    enabled: true,
+    recipients: [{ recipient: 'a' }],
+  },
+  { level: 2, name: null, delay_hours: null, enabled: false, recipients: [] },
+  { level: 3, name: null, delay_hours: null, enabled: false, recipients: [] },
+];
+const draft = levelsToDraft(stored);
+assert(draft[1].name === '' && draft[1].delay === '', 'empty level shows empty fields');
+const sent = draftToLevels(draft, stored);
+assert(
+  sent.every((item) => Number.isInteger(item.delay_hours)),
+  'switched-off levels with empty hours still send whole hours',
+);
+assert(sameLevels(sent, stored), 'an untouched form has nothing to save');
+const edited = draft.map((row) =>
+  row.level === 2 ? { ...row, name: 'Начальник отдела', delay: '24', enabled: true } : row,
+);
+assert(!sameLevels(draftToLevels(edited, stored), stored), 'an edit is something to save');
+assert(
+  draftToLevels(
+    edited.map((r) => (r.level === 2 ? { ...r, delay: '' } : r)),
+    stored,
+  )[1].delay_hours === null,
+  'empty hours on a switched-on level are left for validateLevels to flag',
+);
+// A recipient is removed from level 1 while level 2 has unsaved edits.
+const afterRemove = stored.map((item) => (item.level === 1 ? { ...item, recipients: [] } : item));
+const merged = mergeLevelsDraft(edited, stored, afterRemove);
+assert(
+  merged[1].name === 'Начальник отдела' && merged[1].delay === '24' && merged[1].enabled,
+  'removing a recipient keeps unsaved edits',
+);
+assert(merged[0].name === 'Ответственный', 'untouched rows take the new stored values');
+const renamed = stored.map((item) => (item.level === 3 ? { ...item, name: 'Заместитель' } : item));
+assert(
+  mergeLevelsDraft(edited, stored, renamed)[2].name === 'Заместитель',
+  'an untouched row follows the server',
+);
 
 console.log(failed === 0 ? '\nall passed' : `\n${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
