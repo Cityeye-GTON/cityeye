@@ -40,6 +40,8 @@ declare
   v_levels integer[];
   v_state text;
   v_task public.waste_tasks%rowtype;
+  v_t11 uuid;
+  v_at timestamptz;
   v_fail text[] := '{}';
   i integer;
 begin
@@ -325,6 +327,43 @@ begin
   if (select name from public.escalation_levels where direction_id = v_waste and level = 3)
      is distinct from 'Заместитель акима' then
     v_fail := v_fail || 'switching level 3 off without a name dropped its name';
+  end if;
+
+  ------------------------------------- level 2 hours shortened 72 h → 24 h
+  -- Level 2 on for a month at 72 h; a task 30 h overdue has not reached it.
+  -- Shortening to 24 h must not send it there: enabled_at moves to now().
+  update public.escalation_levels set enabled = true, delay_hours = 72, enabled_at = now() - interval '30 days'
+  where direction_id = v_waste and level = 2;
+  insert into public.waste_sites (direction_id, code, address, lat, lng, is_demo)
+  values (v_waste, 'P7R-11', 'Тестовая улица 11', 43.86, 77.06, false)
+  returning id into v_site_id;
+  insert into public.waste_tasks (site_id, before_photo_url, due_at, status)
+  values (v_site_id, c_photo, now() - interval '30 hours', 'open')
+  returning id into v_t11;
+  perform public.escalation_update_levels('waste-konaev',
+    '[{"level": 2, "name": "Начальник отдела", "delay_hours": 24, "enabled": true}]', 'akimat', false);
+  if (select enabled_at from public.escalation_levels where direction_id = v_waste and level = 2)
+     is distinct from now() then
+    v_fail := v_fail || 'shortening level 2 hours did not move enabled_at to now()'::text;
+  end if;
+  perform public.waste_run_rules();
+  select array_agg(level order by level) into v_levels from public.escalation_steps
+  where entity_type = 'waste_task' and entity_id = v_t11;
+  if v_levels is distinct from array[1]::integer[] then
+    v_fail := v_fail || format('shortening level 2 hours reached old overdue work: steps %s', v_levels);
+  end if;
+  select count(*) into v_n from public.telegram_outbox
+  where created_at = now() and chat_id in (c_l2a, c_l2b) and body like '%P7R-11,%';
+  if v_n <> 0 then v_fail := v_fail || format('shortened level 2 queued %s messages for old overdue work', v_n); end if;
+
+  -- Lengthening the hours does not move enabled_at.
+  v_at := now() - interval '10 days';
+  update public.escalation_levels set enabled_at = v_at where direction_id = v_waste and level = 2;
+  perform public.escalation_update_levels('waste-konaev',
+    '[{"level": 2, "name": "Начальник отдела", "delay_hours": 48, "enabled": true}]', 'akimat', false);
+  if (select enabled_at from public.escalation_levels where direction_id = v_waste and level = 2)
+     is distinct from v_at then
+    v_fail := v_fail || 'lengthening level 2 hours moved enabled_at'::text;
   end if;
 
   ------------------------------------------------------ invite log text
