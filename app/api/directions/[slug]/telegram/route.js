@@ -30,11 +30,12 @@ export async function GET(request, { params }) {
     return NextResponse.json({ error: 'Направление не найдено' }, { status: 404 });
   }
 
-  const count = async (table) => {
+  const count = async (table, filter = {}) => {
     const result = await supabase
       .from(table)
       .select('chat_id', { count: 'exact', head: true })
-      .eq('direction_id', direction.id);
+      .eq('direction_id', direction.id)
+      .match(filter);
     if (result.error) throw new Error(result.error.message);
     return result.count ?? 0;
   };
@@ -42,7 +43,7 @@ export async function GET(request, { params }) {
   try {
     const [carriers, escalation] = await Promise.all([
       count('telegram_carrier_chats'),
-      count('telegram_escalation_chats'),
+      count('telegram_escalation_chats', { level: 1 }),
     ]);
     return NextResponse.json({ configured: true, carriers, escalation });
   } catch (readError) {
@@ -68,12 +69,16 @@ export async function POST(request, { params }) {
   }
 
   const body = await request.json().catch(() => ({}));
+  const level = Number.isInteger(body?.level) ? body.level : 1;
+  if (body?.purpose === 'escalation' && (level < 1 || level > 3)) {
+    return NextResponse.json({ error: 'Ступень должна быть от 1 до 3' }, { status: 400 });
+  }
   const { data, error } = await createServiceSupabaseClient().rpc('telegram_create_invite', {
     p_direction_slug: slug,
     p_purpose: body?.purpose ?? null,
     p_actor_role: actor.role,
     p_via_demo: actor.viaDemo,
-    p_level: body?.purpose === 'escalation' ? 1 : null,
+    p_level: body?.purpose === 'escalation' ? level : null,
   });
   if (error) return respondToRule('telegram_create_invite', { error });
 
