@@ -7,6 +7,7 @@ import { rateCarriers } from '../../lib/waste/ratings';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { ControlBoard, DailyChart } from './LeaderBoard';
 import { InfoHint } from '../ui/kit';
+import { BriefingButton, BriefingPanel, useBriefing } from './BriefingPanel';
 import { useI18n } from '../../lib/i18n/useI18n';
 import {
   buildSummarySheets,
@@ -206,6 +207,7 @@ export default function SummaryScreen({ direction, data, roleId, refresh }) {
   }
 
   const shown = summary?.days === days ? summary : null;
+  const briefing = useBriefing(direction.slug, days, lang, roleId);
 
   return (
     <div className="mx-auto flex w-full max-w-[1600px] lg:px-8 flex-col gap-4 p-4">
@@ -240,8 +242,11 @@ export default function SummaryScreen({ direction, data, roleId, refresh }) {
             <Download size={14} aria-hidden="true" />
             {exporting ? t('summary.preparing') : 'Excel'}
           </button>
+          <BriefingButton roleId={roleId} busy={briefing.busy} onClick={briefing.open} />
         </div>
       </div>
+
+      <BriefingPanel briefing={briefing} />
 
       {exportError && (
         <p role="alert" className="text-[13px] text-rose-700">
