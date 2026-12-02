@@ -62,6 +62,12 @@ alter table storage.buckets enable row level security;
 grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
 
 create schema cron;
+create table cron.job (
+  jobid bigint primary key, jobname text, schedule text, command text, active boolean default true
+);
+create table cron.job_run_details (
+  runid bigint primary key, jobid bigint, status text, start_time timestamptz
+);
 create function cron.schedule(text, text, text) returns bigint language sql as 'select 1::bigint';
 create function cron.unschedule(text) returns boolean language sql as 'select true';
 `;
