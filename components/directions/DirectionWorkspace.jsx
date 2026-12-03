@@ -39,6 +39,7 @@ import { SideNav } from './SideNav';
 import { LanguageSwitch } from '../ui/LanguageSwitch';
 import { useDirections } from './useDirections';
 import { useOverdueCount } from './useOverdueCount';
+import { useTopicReviewCount } from '../voice/useTopicReviewCount';
 
 const MODULE_WORKSPACES = {
   waste_sites: dynamic(() => import('../waste/WasteWorkspace'), {
@@ -382,6 +383,8 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
   }, [roleLoading, homeScreen, initialScreenId, navValue]);
 
   const overdue = useOverdueCount(direction.slug, canSeeAlerts(directionModule, roleId));
+  const reviewScreen = directionModule.topicReview?.[roleId] ?? null;
+  const toReview = useTopicReviewCount(direction.slug, roleId, Boolean(reviewScreen));
   const screens = directionModule.screens
     .filter((item) => canSeeScreen(item, roleId))
     .sort(
@@ -395,7 +398,9 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
     fullLabel: localized(item),
     icon: SCREEN_ICONS[item.id] ?? MapIcon,
     active: item.id === screen?.id,
-    badge: item.id === directionModule.alerts?.screen ? overdue : 0,
+    ...(item.id === reviewScreen
+      ? { badge: toReview, badgeLabel: t('review.badge') }
+      : { badge: item.id === directionModule.alerts?.screen ? overdue : 0 }),
     secondary: Boolean(item.secondary),
     onClick: (event) => navValue.onLinkClick(event, item.id),
   }));

@@ -36,6 +36,7 @@ export function SideNav({ title, subtitle, items, account }) {
         {item.badge > 0 && (
           <span className="rounded-full bg-rose-600 px-2 py-0.5 text-[11px] font-semibold text-white">
             {item.badge}
+            {item.badgeLabel && <span className="sr-only"> {item.badgeLabel}</span>}
           </span>
         )}
       </Link>

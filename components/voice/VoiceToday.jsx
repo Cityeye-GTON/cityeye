@@ -46,7 +46,14 @@ function readMyService(slug) {
  * A service picks itself once and sees its own problems in full, with the
  * actions on them; this is a view for convenience, not a limit on access.
  */
-export default function VoiceToday({ direction, overview, days, roleId, renderProblems }) {
+export default function VoiceToday({
+  direction,
+  overview,
+  days,
+  roleId,
+  renderProblems,
+  topicReview,
+}) {
   const { lang, t, localized } = useI18n();
   const { goTo } = useDirectionNav();
   const isService = roleId === 'service';
@@ -86,6 +93,7 @@ export default function VoiceToday({ direction, overview, days, roleId, renderPr
         {t('today.title')}
       </h1>
       <TelegramLinkCard />
+      {topicReview}
 
       {isService && (
         <div className="rounded-xl border border-city-border bg-white p-4">

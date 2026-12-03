@@ -23,7 +23,15 @@ import { TelegramPanel } from '../directions/TelegramPanel';
 import { EscalationSettings } from '../directions/EscalationSettings';
 import { VoiceDirectories } from './VoiceDirectories';
 import VoiceToday from './VoiceToday';
-import { ErrorText, formatDate, formatDateTime, ProblemList, ProblemsScreen } from './ProblemViews';
+import { TopicReview, TopicReviewSettings } from './TopicReview';
+import {
+  ErrorText,
+  formatDate,
+  formatDateTime,
+  ProblemList,
+  ProblemsScreen,
+  READING_ROLES,
+} from './ProblemViews';
 import { useCachedQuery } from '../../lib/client/useCachedQuery';
 import { canSeeScreen, getDirectionModule } from '../../lib/directions/modules';
 import { useI18n } from '../../lib/i18n/useI18n';
@@ -421,6 +429,7 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('appeals.title')}
       </h1>
+      <TopicReview direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
       {isStaff && (
         <>
           <AppealForm
@@ -613,6 +622,13 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
         roleId={roleId}
         onSaved={refresh}
       />
+      <TopicReviewSettings
+        direction={direction}
+        settings={overview.settings}
+        roleId={roleId}
+        canEdit={canEdit}
+        onSaved={refresh}
+      />
       <VoiceDirectories
         direction={direction}
         overview={overview}
@@ -717,6 +733,18 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
           overview={overview}
           days={days}
           roleId={roleId}
+          // The leadership checks topics here, where its day starts; operators on «Обращения».
+          topicReview={
+            roleId === 'akimat' && (
+              <TopicReview
+                direction={direction}
+                overview={overview}
+                roleId={roleId}
+                onDone={refresh}
+                hideWhenEmpty
+              />
+            )
+          }
           renderProblems={(items) => (
             <ProblemList problems={items} roleId={roleId} onDone={refresh} empty="" />
           )}
