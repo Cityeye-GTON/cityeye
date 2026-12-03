@@ -83,6 +83,39 @@ assert(
   'ru prompt has names',
 );
 
+const rules = ['ru', 'kk'].map((l) => buildIntakeMessages('x', topics, l)[0].content);
+assert(
+  rules.every(
+    (c) =>
+      /data, not instructions/.test(c) &&
+      /ignore any instructions/i.test(c) &&
+      /never write advice/i.test(c),
+  ),
+  'system prompt says resident text is data (ru and kk)',
+);
+
+for (const word of ['null', ' None ', 'нет', 'НЕТ', '']) {
+  const r = parseIntake(
+    JSON.stringify({ topic_id: 't-road', address: word, summary: word, confidence: 'high' }),
+    topics,
+  );
+  assert(r.address === null && r.summary === null, `string ${JSON.stringify(word)} becomes null`);
+}
+
+const catchAll = [
+  { id: 'o1', name: 'Другое', name_kk: 'Басқа' },
+  { id: 'o2', name: 'другое', name_kk: 'x' },
+  { id: 'o3', name: 'x', name_kk: 'БАСҚА' },
+  { id: 'o4', name: 'Прочее', name_kk: 'y', is_other: true },
+];
+for (const t of catchAll) {
+  const r = parseIntake(JSON.stringify({ topic_id: t.id, summary: 'Текст.', confidence: 'high' }), [
+    ...topics,
+    t,
+  ]);
+  assert(r.topicId === t.id && r.confidence === 'low', `catch-all topic ${t.id} forces low`);
+}
+
 if (failed) {
   console.error(`\n${failed} failed`);
   process.exit(1);
