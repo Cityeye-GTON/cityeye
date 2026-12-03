@@ -25,6 +25,11 @@ declare
   v_n integer;
   v_state text;
   v_settings jsonb;
+  v_bad uuid;
+  v_good uuid;
+  v_a3 uuid;
+  v_txt text;
+  i integer;
   v_fail text[] := '{}';
 begin
   ---------------------------------------------------------------- setup
@@ -245,6 +250,106 @@ begin
     v_fail := v_fail || format('telegram_outbox grew by %s', v_n - v_outbox_before)::text;
   end if;
 
+  ---------------------------- pending stays out of hints, trends, forecast
+  -- Trends do not move when pending appeals of a topic arrive.
+  select coalesce(jsonb_agg(to_jsonb(t) order by t.topic_id), '[]'::jsonb)::text into v_txt
+  from public.voice_topic_trends(v_dir) t;
+  for i in 1..3 loop
+    perform public.voice_submit_appeal('voice-abai', v_topic2.id, 10.9, 10.0 + i * 0.0003, null, 'тест тренд', 'telegram', 'resident', false,
+                                       null, 'model', 'high');
+  end loop;
+  if (select coalesce(jsonb_agg(to_jsonb(t) order by t.topic_id), '[]'::jsonb)::text
+      from public.voice_topic_trends(v_dir) t) is distinct from v_txt then
+    v_fail := v_fail || 'trends: pending appeals counted'::text;
+  end if;
+  -- Whether the line above can see the difference depends on live data, so
+  -- the filter itself is checked too.
+  if (select prosrc from pg_proc where oid = 'public.voice_topic_trends(uuid)'::regprocedure)
+     not like '%topic_status = ''confirmed''%' then
+    v_fail := v_fail || 'trends: no confirmed-only filter'::text;
+  end if;
+  -- 3 confirmed + 2 pending in one place, threshold 5: still «near systemic».
+  update public.directions set settings = settings || '{"systemic_min_reports": 5}'::jsonb where id = v_dir;
+  for i in 1..3 loop
+    perform public.voice_submit_appeal('voice-abai', v_topic.id, 10.8, 10.0 + i * 0.0003, null, 'тест рядом', 'telegram', 'resident', false);
+  end loop;
+  for i in 1..2 loop
+    perform public.voice_submit_appeal('voice-abai', v_topic.id, 10.8, 10.001 + i * 0.0003, null, 'тест рядом', 'telegram', 'resident', false,
+                                       null, 'model', 'high');
+  end loop;
+  if not exists (select 1 from public.voice_near_systemic(v_dir) n where n.topic_id = v_topic.id and n.appeals = 3) then
+    v_fail := v_fail || 'near systemic: pending appeals counted (3 confirmed + 2 pending is no longer «near»)'::text;
+  end if;
+  select prosrc into v_txt from pg_proc where oid = 'public.direction_send_forecasts()'::regprocedure;
+  if (length(v_txt) - length(replace(v_txt, 'topic_status = ''confirmed''', ''))) / length('topic_status = ''confirmed''') <> 2 then
+    v_fail := v_fail || 'forecast: both voice counts must take confirmed appeals only'::text;
+  end if;
+
+  --------------------------------------- one failing appeal does not stall
+  v_r := public.voice_submit_appeal('voice-abai', v_topic.id, 11.0, 10.0, null, 'тест сбой', 'telegram', 'resident', false,
+                                    now() - interval '6 hours', 'model', 'high');
+  v_bad := (v_r ->> 'appeal_id')::uuid;
+  v_r := public.voice_submit_appeal('voice-abai', v_topic.id, 11.1, 10.0, null, 'тест без сбоя', 'telegram', 'resident', false,
+                                    now() - interval '5 hours', 'model', 'high');
+  v_good := (v_r ->> 'appeal_id')::uuid;
+  execute format($f$
+    create function public.test_topic_review_fail() returns trigger language plpgsql as $b$
+    begin
+      if new.id = %L::uuid and new.topic_status = 'confirmed' then raise exception 'test failure'; end if;
+      return new;
+    end $b$;
+    create trigger test_topic_review_fail before update on public.voice_appeals
+      for each row execute function public.test_topic_review_fail();
+  $f$, v_bad);
+  begin
+    v_n := public.voice_auto_confirm_topics();
+    if v_n < 1 then v_fail := v_fail || format('failure run: confirmed %s', v_n)::text; end if;
+  exception when others then
+    v_fail := v_fail || ('one failing appeal stalls auto-confirm: ' || sqlerrm)::text;
+  end;
+  if (select topic_status from public.voice_appeals where id = v_good) <> 'confirmed' then
+    v_fail := v_fail || 'failure run: the good appeal was not confirmed'::text;
+  end if;
+  if (select topic_status from public.voice_appeals where id = v_bad) <> 'pending' then
+    v_fail := v_fail || 'failure run: the failing appeal is not pending'::text;
+  end if;
+  begin
+    perform public.voice_auto_confirm_topics();
+  exception when others then null;
+  end;
+  select count(*) into v_n from public.automation_log
+  where rule = 'topic_auto_confirm_failed' and entity_id = v_bad
+    and summary not like '%тест сбой%' and details::text not like '%тест сбой%';
+  if v_n <> 1 then v_fail := v_fail || format('failure log: expected 1 row without resident text, got %s', v_n)::text; end if;
+  drop trigger test_topic_review_fail on public.voice_appeals;
+  drop function public.test_topic_review_fail();
+
+  ------------------------------------- inactive topic or direction: wait
+  v_r := public.voice_submit_appeal('voice-abai', v_topic2.id, 11.2, 10.0, null, 'тест', 'telegram', 'resident', false,
+                                    now() - interval '5 hours', 'model', 'high');
+  v_a1 := (v_r ->> 'appeal_id')::uuid;
+  v_r := public.voice_submit_appeal('voice-abai', v_topic.id, 11.3, 10.0, null, 'тест', 'telegram', 'resident', false,
+                                    now() - interval '5 hours', 'model', 'high');
+  v_a2 := (v_r ->> 'appeal_id')::uuid;
+  v_r := public.voice_submit_appeal('voice-abai', v_topic.id, 11.4, 10.0, null, 'тест', 'telegram', 'resident', false,
+                                    now() - interval '5 hours', 'model', 'high');
+  v_a3 := (v_r ->> 'appeal_id')::uuid;
+  update public.voice_topics set is_active = false where id = v_topic2.id;
+  update public.directions set is_active = false where id = v_dir;
+  perform public.voice_auto_confirm_topics();
+  if (select topic_status from public.voice_appeals where id = v_a3) <> 'pending' then
+    v_fail := v_fail || 'inactive direction: appeal was auto-confirmed'::text;
+  end if;
+  update public.directions set is_active = true where id = v_dir;
+  perform public.voice_auto_confirm_topics();
+  if (select topic_status from public.voice_appeals where id = v_a1) <> 'pending' then
+    v_fail := v_fail || 'inactive topic: appeal was auto-confirmed'::text;
+  end if;
+  if (select topic_status from public.voice_appeals where id = v_a2) <> 'confirmed' then
+    v_fail := v_fail || 'active topic next to an inactive one: not auto-confirmed'::text;
+  end if;
+  update public.voice_topics set is_active = true where id = v_topic2.id;
+
   -------------------------------------------------------------- privileges
   select count(*) into v_n
   from unnest(array[
@@ -252,7 +357,10 @@ begin
     'public.voice_submit_appeal(text, uuid, double precision, double precision, text, text, text, text, boolean, timestamptz, text, text)',
     'public.voice_confirm_topic(uuid, uuid, text, boolean)',
     'public.voice_auto_confirm_topics()',
-    'public.direction_update_settings(text, jsonb, text, boolean)'
+    'public.direction_update_settings(text, jsonb, text, boolean)',
+    'public.voice_near_systemic(uuid)',
+    'public.voice_topic_trends(uuid)',
+    'public.direction_send_forecasts()'
   ]) f, unnest(array['anon', 'authenticated']) r
   where has_function_privilege(r, f, 'execute');
   if v_n <> 0 then v_fail := v_fail || format('anon/authenticated can execute %s functions', v_n)::text; end if;
