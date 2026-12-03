@@ -23,6 +23,7 @@ import { TelegramPanel } from '../directions/TelegramPanel';
 import { EscalationSettings } from '../directions/EscalationSettings';
 import { VoiceDirectories } from './VoiceDirectories';
 import VoiceToday from './VoiceToday';
+import { RoutingRules } from './RoutingRules';
 import { TopicReview, TopicReviewSettings } from './TopicReview';
 import {
   ErrorText,
@@ -629,6 +630,7 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
         canEdit={canEdit}
         onSaved={refresh}
       />
+      <RoutingRules direction={direction} roleId={roleId} canEdit={canEdit} />
       <VoiceDirectories
         direction={direction}
         overview={overview}
