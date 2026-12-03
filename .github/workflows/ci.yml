@@ -11,7 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,3 +22,19 @@ jobs:
       - run: npm run lint
       # Offline checks: fake Telegram and database, no secrets needed.
       - run: npm run test:all
+      # The builds the sites are deployed from, with the same settings and no
+      # secrets. They catch what the tests can't: a page or a package that only
+      # fails to build, or builds for Next.js but not for Cloudflare.
+      - name: Build (Next.js)
+        run: npm run build
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+      - name: Build the sites (Cloudflare)
+        env:
+          NODE_ENV: production
+          NEXT_PUBLIC_ENABLE_DEMO: 'false'
+          ENABLE_DEMO_AUTH: 'false'
+        run: |
+          NEXT_PUBLIC_SITE_MODE=public npx vite build
+          NEXT_PUBLIC_SITE_DIRECTION=voice-abai npx vite build --mode abai
+          NEXT_PUBLIC_SITE_DIRECTION=waste-konaev npx vite build --mode konaev

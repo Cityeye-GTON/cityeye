@@ -55,7 +55,8 @@ npm run test:all       # все проверки, ключи не нужны
   чистым.
 
 ## 6. Pull Request
-- GitHub сам запускает `npm run lint` и `npm run test:all` (вкладка Checks).
+- GitHub сам запускает `npm run lint`, `npm run test:all` и сборки всех трёх
+  сайтов (вкладка Checks).
   Красный — не сливаем.
 - Проверяет и сливает @ak1dra (`.github/CODEOWNERS`).
 - Описание по шаблону: что сделано, как проверено, есть ли миграция.
