@@ -173,6 +173,36 @@ begin
   end;
   assert v_state = '23514', 'an unknown step is refused';
 
+  ------------------------------------- own words (AI intake, task 3)
+  update public.telegram_sessions set voice_step = 'topic' where chat_id = c_a;
+  assert public.telegram_claim_freetext(c_a, 501) = 'step', 'not at a free-text step: step';
+  update public.telegram_sessions set voice_step = 'freetext' where chat_id = c_a;
+  assert public.telegram_claim_freetext(c_a, 501) = 'claimed', 'a new message is claimed';
+  assert (select voice_step from public.telegram_sessions where chat_id = c_a) = 'freetext_wait',
+    'the session waits for the reading';
+  assert public.telegram_claim_freetext(c_a, 501) = 'same', 'the same message again: same';
+  assert public.telegram_claim_freetext(c_a, 502) = 'busy', 'another message while reading: busy';
+  update public.telegram_sessions set updated_at = now() - interval '5 minutes' where chat_id = c_a;
+  assert public.telegram_claim_freetext(c_a, 502) = 'claimed', 'a lost reading can be taken again';
+  update public.telegram_sessions
+  set voice_step = 'freetext_card', voice_topic_confidence = 'high' where chat_id = c_a;
+  assert public.telegram_claim_freetext(c_a, 502) = 'same', 'a repeat after the card: same';
+  assert public.telegram_claim_freetext(c_a, 503) = 'claimed', 'new words at the card are read';
+  assert public.telegram_claim_freetext(c_b, 1) = 'step', 'a chat without a session: step';
+  v_state := null;
+  begin
+    update public.telegram_sessions set voice_topic_confidence = 'maybe' where chat_id = c_a;
+  exception when check_violation then
+    v_state := sqlstate;
+  end;
+  assert v_state = '23514', 'an unknown confidence is refused';
+  assert not has_function_privilege('anon', 'public.telegram_claim_freetext(bigint, bigint, integer)', 'execute'),
+    'anon: no telegram_claim_freetext';
+  assert not has_function_privilege('authenticated', 'public.telegram_claim_freetext(bigint, bigint, integer)', 'execute'),
+    'authenticated: no telegram_claim_freetext';
+  assert has_function_privilege('service_role', 'public.telegram_claim_freetext(bigint, bigint, integer)', 'execute'),
+    'service_role: telegram_claim_freetext';
+
   ---------------------------------------------------------------- access
   assert not has_function_privilege('anon', 'public.ticket_rate_by_chat(text, bigint, smallint)', 'execute'),
     'anon: no ticket_rate_by_chat';

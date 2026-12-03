@@ -9,6 +9,7 @@ import { createTelegramStore } from '../lib/server/telegramStore.js';
 import { BOT_TICKET_TERRITORY } from '../lib/site.js';
 import { handleTelegramUpdate } from '../lib/telegram/bot.js';
 import { CONSENT_TEXTS, CONSENT_VERSION } from '../lib/telegram/consent.js';
+import { FREETEXT_TEXTS } from '../lib/telegram/freeTextFlow.js';
 import {
   parseTerritoryPayload,
   parseVoicePayload,
@@ -149,7 +150,7 @@ function setup({ consented = false, downloadFails = false, bigFile = false } = {
     },
     submitAppeal: async (session, body) => {
       state.submitted.push({ ...session, body });
-      return { appeal_id: 'appeal-1' };
+      return state.submitResult ?? { appeal_id: 'appeal-1' };
     },
     countAppealsSince: async (chatId, sinceIso) => {
       state.countedSince = { chatId, sinceIso };
@@ -174,9 +175,49 @@ function setup({ consented = false, downloadFails = false, bigFile = false } = {
       return state.rateResult ?? { data: { code: 'АБ-0012', score } };
     },
     isStaffChat: async () => Boolean(state.staff),
+    // The same rule as telegram_claim_freetext in the database.
+    claimFreeText: async (chatId, messageId) => {
+      const current = state.sessions.get(chatId);
+      if (!current) return 'step';
+      if (current.voice_message_id === messageId) return 'same';
+      if (current.voice_step === 'freetext' || current.voice_step === 'freetext_card') {
+        state.sessions.set(chatId, {
+          ...current,
+          voice_step: 'freetext_wait',
+          voice_message_id: messageId,
+        });
+        return 'claimed';
+      }
+      return current.voice_step === 'freetext_wait' ? 'busy' : 'step';
+    },
+    addressHasDistrict: async (slug, address) =>
+      slug === 'voice-abai' && /семей|абай/i.test(String(address ?? '')),
   };
+  const intakeCalls = [];
+  const transcribeCalls = [];
+  const suggestIntake = async (input) => {
+    intakeCalls.push(input);
+    // A message that comes while the model still thinks (Telegram re-sends it).
+    if (state.duringIntake) await state.duringIntake();
+    return typeof state.intake === 'function'
+      ? state.intake(input)
+      : (state.intake ?? { topicId: null, address: null, summary: null, confidence: 'low' });
+  };
+  const transcribeVoice = async (buffer, filename) => {
+    transcribeCalls.push({ size: buffer.length, filename });
+    return state.transcript ?? null;
+  };
+  state.intakeCalls = intakeCalls;
+  state.transcribeCalls = transcribeCalls;
   const send = (update) =>
-    handleTelegramUpdate(update, { tg, store, now: () => state.clock, voice: true });
+    handleTelegramUpdate(update, {
+      tg,
+      store,
+      now: () => state.clock,
+      voice: true,
+      suggestIntake,
+      transcribeVoice,
+    });
   const session = () => state.sessions.get(CHAT) ?? {};
   const last = () => sent.at(-1);
   const inline = (entry = last()) => entry?.extra?.reply_markup?.inline_keyboard?.flat() ?? [];
@@ -1228,6 +1269,371 @@ console.log('the status link is not previewed');
   assert(b.last().extra?.link_preview_options?.is_disabled === true, 'sent with link previews off');
 }
 
+console.log('«Написать своими словами»');
+{
+  const FT = FREETEXT_TEXTS.ru;
+  const said = (b, from) => b.sent.slice(from).map((m) => m.text);
+  const text = (id, value) => msg({ message_id: id, text: value });
+  const voiceMsg = (id, duration = 12) =>
+    msg({ message_id: id, voice: { file_id: 'voice-1', duration, mime_type: 'audio/ogg' } });
+  const HIGH = {
+    topicId: 'other',
+    address: 'Семей, ул. Абая 5',
+    summary: 'Во дворе не горит фонарь.',
+    confidence: 'high',
+  };
+  /** From /start abai to «Опишите проблему…», consent given. */
+  async function toFreeText(b) {
+    await b.send(start('abai'));
+    if (b.session().voice_step === 'consent') await b.send(press('cs:yes'));
+    await b.send(press('vf:start'));
+  }
+
+  {
+    const b = setup({ consented: true });
+    await b.send(start('abai'));
+    const button = b.inline().find((k) => k.callback_data === 'vf:start');
+    assert(button?.text === 'Написать своими словами', 'the topic screen offers the button');
+    assert(
+      b.inline().findIndex((k) => k.callback_data === 'vf:start') === 0,
+      'the button comes first',
+    );
+    assert(
+      b.inline().some((k) => k.callback_data === 'vt:roads'),
+      'topic buttons stay for those who do not use it',
+    );
+    await b.send(press('vf:start'));
+    assert(b.session().voice_step === 'freetext', 'waits for the words');
+    assert(
+      b.last().text === 'Опишите проблему своими словами или отправьте голосовое.',
+      'asks to describe in own words or by voice',
+    );
+  }
+  {
+    const b = setup();
+    await b.send(start('abai'));
+    assert(b.session().voice_step === 'consent', 'consent is asked first');
+    assert(!b.inline().some((k) => k.callback_data === 'vf:start'), 'no button before consent');
+    await b.send(press('vf:start'));
+    assert(b.session().voice_step === 'consent', 'a forged button press still needs consent');
+    assert(b.state.intakeCalls.length === 0, 'nothing is read without consent');
+  }
+
+  console.log('  text → card → «Верно» → sent');
+  {
+    const b = setup({ consented: true });
+    b.state.intake = HIGH;
+    b.state.submitResult = { appeal_id: 'appeal-1', topic_status: 'pending' };
+    await toFreeText(b);
+    const from = b.sent.length;
+    await b.send(text(101, 'Во дворе дома 5 по Абая не горит фонарь, темно'));
+    const lines = said(b, from);
+    assert(lines[0] === 'Читаю ваше сообщение…', 'says «Читаю ваше сообщение…» first');
+    assert(
+      lines.at(-1) ===
+        'Я понял так:\nТема: Другое\nМесто: Семей, ул. Абая 5\nСуть: Во дворе не горит фонарь.',
+      'then the card',
+      JSON.stringify(lines.at(-1)),
+    );
+    assert(!b.last().extra?.parse_mode, 'the card is plain text');
+    const keys = b.inline().map((k) => k.callback_data);
+    const labels = b.inline().map((k) => k.text);
+    assert(
+      keys.includes('vf:ok') && keys.includes('vf:fix'),
+      'with «Верно, отправить» / «Исправить»',
+    );
+    assert(
+      labels.includes('Верно, отправить') && labels.includes('Исправить'),
+      'the button labels',
+    );
+    assert(b.session().voice_step === 'freetext_card', 'step freetext_card');
+    const call = b.state.intakeCalls[0];
+    assert(
+      call?.text === 'Во дворе дома 5 по Абая не горит фонарь, темно' &&
+        call.lang === 'ru' &&
+        call.topics.length === TOPICS.length,
+      'the model gets the text, the topics and the language',
+    );
+
+    await b.send(press('vf:ok'));
+    const sentAppeal = b.state.submitted[0];
+    assert(b.state.submitted.length === 1, '«Верно» sends the appeal');
+    assert(
+      sentAppeal?.voice_topic_id === 'other' && sentAppeal.voice_topic_confidence === 'high',
+      'with the model topic and its confidence',
+    );
+    assert(
+      sentAppeal?.body === 'Во дворе дома 5 по Абая не горит фонарь, темно',
+      'the body is the resident’s own words',
+    );
+    assert(sentAppeal?.voice_address === 'Семей, ул. Абая 5', 'the address from the words');
+    assert(
+      b.last().text.startsWith('Принято. Номер АБ-0012. Тему проверит сотрудник.'),
+      'pending: «Принято. Номер … Тему проверит сотрудник.»',
+      b.last().text,
+    );
+    assert(b.last().text.includes('/status/'), 'the status link is kept');
+    assert(b.last().extra?.link_preview_options?.is_disabled, 'without a preview');
+    assert(!b.session().voice_step, 'the draft is cleared');
+
+    await b.send(press('vf:ok'));
+    assert(b.state.submitted.length === 1, 'a second «Верно» sends nothing');
+  }
+
+  console.log('  the store sends the model topic as model');
+  {
+    let rpcArgs = null;
+    const fakeDb = {
+      rpc: async () => ({ data: null, error: null }),
+      from: () => ({
+        upsert: async () => ({ error: null }),
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null }) }) }),
+      }),
+    };
+    const store = createTelegramStore(fakeDb, {
+      submit: async (args) => {
+        rpcArgs = args;
+        return { data: { appeal_id: 'a1', topic_status: 'pending' }, error: null };
+      },
+    });
+    await store.submitAppeal(
+      {
+        chat_id: CHAT,
+        voice_slug: 'voice-abai',
+        voice_topic_id: 'other',
+        voice_topic_confidence: 'high',
+        voice_address: 'Семей',
+      },
+      'текст',
+    );
+    assert(
+      rpcArgs?.appeal.topic_source === 'model' && rpcArgs.appeal.topic_confidence === 'high',
+      'model topic → topic_source model with confidence',
+    );
+    await store.submitAppeal({ chat_id: CHAT, voice_slug: 'voice-abai', voice_topic_id: 'x' }, '');
+    assert(
+      rpcArgs?.appeal.topic_source === 'resident' && rpcArgs.appeal.topic_confidence === null,
+      'a topic chosen with a button stays resident',
+    );
+  }
+
+  console.log('  «Верно» → photo → place');
+  {
+    const b = setup({ consented: true });
+    b.state.intake = { ...HIGH, topicId: 'roads', address: null };
+    await toFreeText(b);
+    await b.send(text(102, 'Яма на дороге'));
+    assert(b.last().text.includes('Место: не указано'), 'no place → «не указано»');
+    await b.send(press('vf:ok'));
+    assert(b.session().voice_step === 'photo', 'the topic needs a photo: photo first');
+    assert(b.state.submitted.length === 0, 'nothing is sent yet');
+    await b.send(photoMsg());
+    assert(b.session().voice_step === 'place', 'then the place');
+    await b.send(msg({ location: SEMEY }));
+    assert(b.state.submitted.length === 1, 'the point sends the appeal');
+    assert(
+      b.state.submitted[0].voice_lat === SEMEY.latitude &&
+        b.state.submitted[0].body === 'Яма на дороге' &&
+        b.state.submitted[0].voice_topic_confidence === 'high',
+      'with the point, the words and the model topic',
+    );
+    assert(b.state.appealPhotos.length === 1, 'and the photo');
+  }
+  {
+    const b = setup({ consented: true });
+    b.state.intake = { ...HIGH, address: 'у школы №3' };
+    await toFreeText(b);
+    await b.send(text(103, 'У школы №3 нет света'));
+    assert(b.last().text.includes('Место: у школы №3'), 'the place as the resident said it');
+    await b.send(press('vf:ok'));
+    assert(b.session().voice_step === 'place', 'the district is unknown: asks for a point');
+    const keyboard = b.last().extra?.reply_markup?.keyboard?.flat() ?? [];
+    assert(
+      keyboard.some((k) => k.request_location) &&
+        keyboard.some((k) => k.text === VOICE_TEXTS.ru.skipPlace),
+      'a point can be sent or skipped',
+    );
+    await b.send(msg({ text: VOICE_TEXTS.ru.skipPlace }));
+    assert(
+      b.state.submitted.length === 1 && b.state.submitted[0].voice_address === 'у школы №3',
+      'skipping sends it with the address',
+    );
+  }
+
+  console.log('  «Исправить»');
+  {
+    const b = setup({ consented: true });
+    b.state.intake = HIGH;
+    await toFreeText(b);
+    await b.send(text(104, 'Не горит фонарь у дома 5'));
+    await b.send(press('vf:fix'));
+    assert(b.session().voice_step === 'topic', '«Исправить» → topic buttons');
+    assert(
+      b.inline().some((k) => k.callback_data === 'vt:roads'),
+      'the topics are offered',
+    );
+    assert(b.session().voice_body === 'Не горит фонарь у дома 5', 'the words are kept');
+    await b.send(press('vt:roads'));
+    assert(!b.session().voice_topic_confidence, 'a chosen topic is the resident’s');
+    await b.send(photoMsg());
+    const keyboard = b.last().extra?.reply_markup?.keyboard?.flat() ?? [];
+    assert(
+      keyboard.some((k) => k.text === 'Семей, ул. Абая 5'),
+      'the place step offers the address from the words',
+    );
+    await b.send(msg({ text: 'Семей, ул. Абая 5' }));
+    assert(b.session().voice_step === 'confirm', 'no second description: straight to the check');
+    assert(b.last().text.includes('Не горит фонарь у дома 5'), 'with the words');
+    await b.send(press('vc:send'));
+    assert(
+      b.state.submitted.length === 1 &&
+        b.state.submitted[0].voice_topic_id === 'roads' &&
+        !b.state.submitted[0].voice_topic_confidence,
+      'sent with the resident’s topic',
+    );
+  }
+
+  console.log('  the model is not sure');
+  for (const intake of [
+    { topicId: null, address: null, summary: null, confidence: 'low' },
+    { topicId: 'roads', address: 'Семей', summary: 'Яма', confidence: 'low' },
+    () => {
+      throw new Error('model down');
+    },
+  ]) {
+    const b = setup({ consented: true });
+    b.state.intake = intake;
+    await toFreeText(b);
+    await b.send(text(105, 'что-то непонятное'));
+    assert(
+      b.last().text === 'Не удалось разобрать сообщение. Выберите тему кнопкой.',
+      'says it could not read it',
+    );
+    assert(
+      b.inline().some((k) => k.callback_data === 'vt:roads'),
+      'and offers the topic buttons',
+    );
+    assert(
+      b.session().voice_step === 'topic' && b.session().voice_body === 'что-то непонятное',
+      'the words become the description',
+    );
+  }
+
+  console.log('  voice');
+  {
+    const b = setup({ consented: true });
+    b.state.intake = HIGH;
+    b.state.transcript = 'Не горит фонарь';
+    await toFreeText(b);
+    const from = b.sent.length;
+    await b.send(voiceMsg(106));
+    assert(b.state.downloads.includes('voice-1'), 'the voice is downloaded');
+    assert(b.state.transcribeCalls.length === 1, 'and transcribed');
+    assert(b.state.uploads.length === 0, 'the audio is not stored');
+    assert(said(b, from)[0] === 'Читаю ваше сообщение…', '«Читаю…» first');
+    assert(b.state.intakeCalls[0]?.text === 'Не горит фонарь', 'the model reads the transcript');
+    assert(b.last().text.startsWith('Я понял так:'), 'then the card');
+    await b.send(press('vf:ok'));
+    assert(b.state.submitted[0]?.body === 'Не горит фонарь', 'the transcript is the body');
+  }
+  {
+    const b = setup({ consented: true });
+    b.state.transcript = null;
+    await toFreeText(b);
+    await b.send(voiceMsg(107));
+    assert(
+      b.last().text === 'Не удалось распознать голос. Напишите, пожалуйста, текстом.',
+      'not recognised → asks to write',
+    );
+    assert(b.session().voice_step === 'freetext', 'and waits for text');
+    assert(b.state.intakeCalls.length === 0, 'the model is not called');
+  }
+  {
+    const b = setup({ consented: true });
+    await toFreeText(b);
+    await b.send(voiceMsg(108, 61));
+    assert(b.state.downloads.length === 0, 'a voice over 60 s is not downloaded');
+    assert(b.last().text === FT.voiceTooLong, 'and the resident is told');
+    assert(b.session().voice_step === 'freetext', 'still waiting');
+  }
+
+  console.log('  the same update again while the model thinks');
+  {
+    const b = setup({ consented: true });
+    b.state.intake = HIGH;
+    b.state.submitResult = { appeal_id: 'appeal-1', topic_status: 'pending' };
+    await toFreeText(b);
+    const update = text(109, 'Не горит фонарь');
+    let again = 0;
+    b.state.duringIntake = async () => {
+      if (again++ > 0) return;
+      await b.send(update);
+      await b.send(text(110, 'алло?'));
+    };
+    const from = b.sent.length;
+    await b.send(update);
+    assert(b.state.intakeCalls.length === 1, 'the model is called once');
+    const cards = said(b, from).filter((t) => t.startsWith('Я понял так:'));
+    assert(cards.length === 1, 'one card');
+    assert(said(b, from).includes(FT.stillReading), 'another message gets «Ещё читаю…»');
+    assert(
+      said(b, from).filter((t) => t === 'Читаю ваше сообщение…').length === 1,
+      'the repeat gets no second «Читаю…»',
+    );
+    b.state.duringIntake = null;
+    const after = b.sent.length;
+    await b.send(update);
+    assert(b.sent.length === after, 'a late repeat after the card says nothing');
+    assert(b.state.intakeCalls.length === 1, 'and reads nothing');
+    await b.send(press('vf:ok'));
+    await b.send(update);
+    assert(b.state.submitted.length === 1, 'one appeal');
+  }
+
+  console.log('  Kazakh');
+  {
+    const b = setup({ consented: true });
+    b.state.intake = HIGH;
+    b.state.submitResult = { appeal_id: 'appeal-1', topic_status: 'pending' };
+    b.state.sessions.set(CHAT, { lang: 'kk' });
+    await b.send(start('abai'));
+    assert(
+      b.inline().some((k) => k.callback_data === 'vf:start' && k.text === 'Өз сөзіңізбен жазу'),
+      'the button in Kazakh',
+    );
+    await b.send(press('vf:start'));
+    assert(b.last().text === FREETEXT_TEXTS.kk.ask, 'the question in Kazakh');
+    await b.send(text(111, 'Фонарь жанбайды'));
+    assert(b.state.intakeCalls[0]?.lang === 'kk', 'the model is told the language');
+    assert(b.last().text.includes('Тақырып: Басқа'), 'the card in Kazakh with name_kk');
+    assert(
+      b.inline().some((k) => k.text === FREETEXT_TEXTS.kk.ok),
+      'the card buttons in Kazakh',
+    );
+    await b.send(press('vf:ok'));
+    assert(
+      b.last().text.startsWith('Қабылданды. Нөмірі АБ-0012.'),
+      'pending in Kazakh',
+      b.last().text,
+    );
+  }
+
+  console.log('  only the reading reaches the resident, as plain text');
+  {
+    const b = setup({ consented: true });
+    b.state.intake = {
+      ...HIGH,
+      summary: 'Фонарь\u0007 не горит‮',
+      address: 'ул.\u0000 Абая',
+    };
+    await toFreeText(b);
+    await b.send(text(112, 'фонарь'));
+    const card = b.last().text;
+    assert(!/[\u0000-\u0008\u000b-\u001f\u007f‪-‮⁦-⁩]/u.test(card), 'no control characters');
+    assert(card.includes('Суть: Фонарь не горит'), 'the summary stays readable', card);
+  }
+}
+
 console.log('every Russian text has a Kazakh one');
 const stageKeys = Object.keys(STAGE_LABELS).filter((key) => !STAGE_LABELS_KK[key]);
 assert(stageKeys.length === 0, 'stages: all in KZ', stageKeys.join(', '));
@@ -1237,6 +1643,7 @@ for (const [name, texts] of Object.entries({
   resident: RESIDENT_TEXTS,
   voice: VOICE_TEXTS,
   ticket: TICKET_TEXTS,
+  freetext: FREETEXT_TEXTS,
 })) {
   const missing = Object.keys(texts.ru).filter((key) => !(key in texts.kk));
   assert(missing.length === 0, `${name}: all keys in KZ`, missing.join(', '));

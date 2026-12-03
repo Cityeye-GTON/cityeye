@@ -261,8 +261,12 @@ const toDetails = async (b) => {
   const b = setup();
   await b.send(msg({ text: '/start voice_voice-abai' }));
   assert(
-    b.last().extra.reply_markup.inline_keyboard[0][0].callback_data === 'vt:tid',
-    'offers topics',
+    b.last().extra.reply_markup.inline_keyboard[0][0].callback_data === 'vf:start' &&
+      b
+        .last()
+        .extra.reply_markup.inline_keyboard.flat()
+        .some((k) => k.callback_data === 'vt:tid'),
+    'offers «Написать своими словами» first, then the topics',
   );
   assert(
     b
