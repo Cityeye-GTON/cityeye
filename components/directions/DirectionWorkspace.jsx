@@ -23,7 +23,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { getMyDirectionRole } from '../../lib/client/api';
 import { DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
 import { useI18n } from '../../lib/i18n/useI18n';
-import { IS_PUBLIC_SITE, SITE_DIRECTION, SITE_HOME } from '../../lib/site';
+import { IS_PUBLIC_SITE, PUBLIC_SITE_URL, SITE_DIRECTION, SITE_HOME } from '../../lib/site';
 import {
   canSeeAlerts,
   canSeeScreen,
@@ -226,6 +226,14 @@ function StaffOnly({ signedIn, onSignOut }) {
             {t('account.signIn')}
           </Link>
         )}
+        <div className="mt-3">
+          <a
+            href={PUBLIC_SITE_URL}
+            className="inline-flex min-h-11 items-center text-[14px] font-medium text-gov-600 underline-offset-2 hover:underline"
+          >
+            ← {t('account.backToResidents')}
+          </a>
+        </div>
       </CenteredMessage>
     </main>
   );
