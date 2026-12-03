@@ -189,6 +189,21 @@ begin
   assert public.telegram_claim_freetext(c_a, 502) = 'same', 'a repeat after the card: same';
   assert public.telegram_claim_freetext(c_a, 503) = 'claimed', 'new words at the card are read';
   assert public.telegram_claim_freetext(c_b, 1) = 'step', 'a chat without a session: step';
+  -- A reading killed with its request: the same message re-sent is read again
+  -- once 45 s have passed, not before.
+  update public.telegram_sessions set updated_at = now() - interval '20 seconds' where chat_id = c_a;
+  assert public.telegram_claim_freetext(c_a, 503) = 'same', 'the same message within 45 s: same';
+  update public.telegram_sessions set updated_at = now() - interval '50 seconds' where chat_id = c_a;
+  assert public.telegram_claim_freetext(c_a, 503) = 'claimed', 'the same message after 45 s: read again';
+  update public.telegram_sessions set voice_step = 'place' where chat_id = c_a;
+  assert public.telegram_claim_freetext(c_a, 503) = 'same', 'the same message at a later step: same';
+  v_state := null;
+  begin
+    update public.telegram_sessions set voice_summary = repeat('я', 301) where chat_id = c_a;
+  exception when check_violation then
+    v_state := sqlstate;
+  end;
+  assert v_state = '23514', 'a summary over 300 characters is refused';
   v_state := null;
   begin
     update public.telegram_sessions set voice_topic_confidence = 'maybe' where chat_id = c_a;
