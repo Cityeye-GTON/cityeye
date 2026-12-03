@@ -207,6 +207,18 @@ begin
     v_fail := v_fail || 'service changed a rule'::text;
   exception when sqlstate '42501' then null;
   end;
+  -- Rules have no demo copy: a demo visitor never changes them, even with the demo on.
+  update public.directions set settings = settings || '{"demo_enabled": true}'::jsonb where id = v_dir;
+  begin
+    perform public.voice_routing_set_rule('voice-abai', v_topic.id, v_district, v_rule_service.id, 'akimat', true);
+    v_fail := v_fail || 'demo akimat changed a rule'::text;
+  exception when sqlstate '42501' then null;
+  end;
+  begin
+    perform public.voice_routing_set_rule('voice-abai', v_topic.id, v_district, null, 'akimat', true);
+    v_fail := v_fail || 'demo akimat removed a rule'::text;
+  exception when sqlstate '42501' then null;
+  end;
   if exists (select 1 from public.voice_routing_rules where direction_id = v_dir and topic_id = v_topic.id) then
     v_fail := v_fail || 'a refused call left a rule'::text;
   end if;

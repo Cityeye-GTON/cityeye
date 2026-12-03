@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getRoutingRules, setRoutingRule } from '../../lib/client/api';
 import { useI18n } from '../../lib/i18n/useI18n';
+import { routingCell } from '../../lib/voice/routing';
 import { DIRECTION_DATA_CHANGED } from '../directions/useOverdueCount';
 import { ErrorText } from './ProblemViews';
 
@@ -14,36 +15,37 @@ function rulesMap(rules) {
   );
 }
 
-/** One cell: the rule's service, or «служба темы» (empty value, shown grey). */
+/**
+ * One cell. No rule: «по теме — …», grey italic. A rule: «● служба», blue and
+ * bold. They differ even when the text is cut off; the full name is in `title`.
+ */
 function RuleSelect({ id, label, value, topicService, services, canEdit, busy, onChange }) {
   const { t, localized } = useI18n();
-  const isDefault = !value;
-  const chosen = services.find((service) => service.id === value);
-  const shown = chosen
-    ? localized(chosen, 'name')
-    : topicService
-      ? t('routing.default', { name: localized(topicService, 'name') })
-      : t('routing.defaultNone');
+  const cell = routingCell({
+    value,
+    topicService,
+    services,
+    t,
+    name: (item) => localized(item, 'name'),
+  });
   return (
     <select
       id={id}
-      aria-label={label}
-      title={shown}
+      aria-label={`${label}: ${cell.title}`}
+      title={cell.title}
       value={value ?? ''}
       disabled={!canEdit || busy}
       onChange={(event) => onChange(event.target.value || null)}
-      className={`min-h-11 w-full min-w-0 rounded-lg border border-city-border bg-white px-2 py-1.5 text-[13px] disabled:opacity-60 ${
-        isDefault ? 'text-city-muted' : 'font-medium text-city-text'
+      className={`min-h-11 w-full min-w-0 rounded-lg border px-2 py-1.5 text-[13px] disabled:opacity-60 ${
+        cell.isRule
+          ? 'border-gov-600 bg-gov-50 font-semibold text-gov-700'
+          : 'border-city-border bg-white italic text-city-muted'
       }`}
     >
-      <option value="">
-        {topicService
-          ? t('routing.default', { name: localized(topicService, 'name') })
-          : t('routing.defaultNone')}
-      </option>
+      <option value="">{cell.defaultLabel}</option>
       {services.map((service) => (
         <option key={service.id} value={service.id}>
-          {localized(service, 'name')} · {t('routing.days', { days: service.deadline_days })}
+          ● {localized(service, 'name')} · {t('routing.days', { days: service.deadline_days })}
         </option>
       ))}
     </select>
@@ -52,7 +54,7 @@ function RuleSelect({ id, label, value, topicService, services, canEdit, busy, o
 
 /**
  * «Кому передавать»: topics × districts → the service that gets new systemic
- * problems. A cell left on «служба темы» has no rule. Rules act on new
+ * problems. A cell left on «по теме» has no rule. Rules act on new
  * problems only; the database keeps open ones where they are.
  */
 export function RoutingRules({ direction, roleId, canEdit }) {

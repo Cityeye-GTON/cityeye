@@ -3,14 +3,17 @@ import { enforceRateLimit, rateLimitResponse } from '../../../../../../lib/serve
 import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
 import { respondToRule } from '../../../../../../lib/server/wasteActions.js';
 import { resolveVoiceActor } from '../../../../../../lib/server/voiceActions.js';
+import { routingRefusal } from '../../../../../../lib/voice/routing.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// «Кому передавать» sits in «Настройки», which only akimat opens. The database
-// checks the same before a change (voice_routing_set_rule → direction_assert_can_configure).
-const ROUTING_ROLES = ['akimat'];
-const FORBIDDEN = { error: 'Менять настройки может только ответственный сотрудник' };
+// «Кому передавать» sits in «Настройки», which only akimat opens. A demo
+// visitor may look but never change: the rules route real problems. The
+// database checks the same before a change (voice_routing_set_rule).
+function refuse(refusal) {
+  return NextResponse.json({ error: refusal.error }, { status: refusal.status });
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function readDirectionId(supabase, slug) {
@@ -28,7 +31,8 @@ async function readDirectionId(supabase, slug) {
 export async function GET(request, { params }) {
   const { slug } = await params;
   const actor = await resolveVoiceActor(request, { slug });
-  if (!ROUTING_ROLES.includes(actor.role)) return NextResponse.json(FORBIDDEN, { status: 403 });
+  const refusal = routingRefusal(actor, { reading: true });
+  if (refusal) return refuse(refusal);
 
   try {
     const supabase = createServiceSupabaseClient();
@@ -89,7 +93,8 @@ export async function PUT(request, { params }) {
 
   const { slug } = await params;
   const actor = await resolveVoiceActor(request, { slug });
-  if (!ROUTING_ROLES.includes(actor.role)) return NextResponse.json(FORBIDDEN, { status: 403 });
+  const refusal = routingRefusal(actor);
+  if (refusal) return refuse(refusal);
 
   const body = await request.json().catch(() => ({}));
   const topicId = typeof body?.topicId === 'string' ? body.topicId : '';
