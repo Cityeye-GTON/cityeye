@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { createTelegramClient } from '../../../../lib/telegram/api.js';
 import { handleTelegramUpdate } from '../../../../lib/telegram/bot.js';
 import { createTelegramStore } from '../../../../lib/server/telegramStore.js';
+import { suggestIntake, transcribeVoice } from '../../../../lib/server/voiceIntake.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,12 +25,19 @@ export async function POST(request) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
+  // Reading a resident's own words (model, speech to text) runs inside this
+  // request, not in after(): on Workers after() rides on waitUntil, which is cut
+  // 30 s after the response, and a reading can take up to a minute. The bot says
+  // «Читаю ваше сообщение…» first, and a re-sent update is read only once
+  // (telegram_claim_freetext).
   const update = await request.json().catch(() => null);
   if (update) {
     await handleTelegramUpdate(update, {
       tg: createTelegramClient(token),
       store: createTelegramStore(),
       voice: true,
+      suggestIntake,
+      transcribeVoice,
     });
   }
 

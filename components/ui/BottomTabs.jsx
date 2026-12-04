@@ -7,13 +7,13 @@ import { useI18n } from '../../lib/i18n/useI18n';
 
 const MAX_TABS = 5;
 
-function Badge({ count }) {
+function Badge({ count, label }) {
   const { t } = useI18n();
   if (!(count > 0)) return null;
   return (
     <span className="absolute left-1/2 top-1 ml-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-rose-600 px-1 text-[11px] font-semibold text-white">
       {count}
-      <span className="sr-only"> {t('direction.overdueBadge')}</span>
+      <span className="sr-only"> {label ?? t('direction.overdueBadge')}</span>
     </span>
   );
 }
@@ -71,7 +71,7 @@ export function BottomTabs({ items }) {
         aria-label={t('direction.tabs')}
         className="glass-bar fixed inset-x-0 bottom-0 z-40 flex border-t border-city-border bg-white pb-[env(safe-area-inset-bottom)] sm:hidden"
       >
-        {visible.map(({ href, label, icon: Icon, active, badge, onClick }) => (
+        {visible.map(({ href, label, icon: Icon, active, badge, badgeLabel, onClick }) => (
           <Link
             key={href}
             href={href}
@@ -85,7 +85,7 @@ export function BottomTabs({ items }) {
           >
             <Icon size={21} aria-hidden="true" />
             <span className="max-w-full truncate">{label}</span>
-            <Badge count={badge} />
+            <Badge count={badge} label={badgeLabel} />
           </Link>
         ))}
         {overflow && (

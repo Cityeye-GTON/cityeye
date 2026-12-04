@@ -6,6 +6,7 @@ import {
   describeEvent,
 } from '../lib/server/situation.js';
 import { STAFF_MESSAGES } from '../lib/i18n/staffMessages.js';
+import { HOUSEKEEPING_RULES } from '../lib/server/situationRead.js';
 
 let failed = 0;
 function assert(cond, label) {
@@ -418,6 +419,29 @@ console.log('Events');
     const blank = describeEvent({ rule, details: { level_name: '   ' } });
     assert(blank.text === 'Срок истёк, сообщено ответственному', `${rule}: blank name -> neutral`);
   }
+  // Topic checks and routing rules (AI intake and routing) read clearly.
+  const topicCaptions = {
+    topic_confirmed: 'Тема проверена',
+    topic_changed: 'Тема изменена оператором',
+    topic_auto_confirmed: 'Тема подтверждена автоматически по сроку',
+  };
+  for (const [rule, text] of Object.entries(topicCaptions)) {
+    const row = describeEvent({ created_at: ago(1), rule, summary: 'тест текст жителя' });
+    assert(row.text === text && row.kind === 'info', `${rule}: «${text}»`);
+  }
+  for (const rule of ['routing_rule_changed', 'ai_topic_suggested', 'topic_auto_confirm_failed']) {
+    assert(HOUSEKEEPING_RULES.includes(rule), `${rule}: kept out of the feed`);
+    assert(describeEvent({ rule }).text !== 'Событие системы', `${rule}: has a caption`);
+  }
+  const allTopicTexts = [
+    ...Object.keys(topicCaptions),
+    'routing_rule_changed',
+    'ai_topic_suggested',
+    'topic_auto_confirm_failed',
+  ]
+    .map((rule) => describeEvent({ rule }).text)
+    .join(' ');
+  assert(!/ИИ|нейросет|модел/i.test(allTopicTexts), 'topic and routing captions: no «ИИ»');
   const rows = Array.from({ length: 25 }, (_, i) => ({
     created_at: ago(i / 10),
     rule: 'status_stale',

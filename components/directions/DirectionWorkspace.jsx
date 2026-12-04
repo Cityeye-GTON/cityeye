@@ -23,7 +23,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { getMyDirectionRole } from '../../lib/client/api';
 import { DEMO_AUTH_ENABLED } from '../../lib/client/demoAuth';
 import { useI18n } from '../../lib/i18n/useI18n';
-import { IS_PUBLIC_SITE, SITE_DIRECTION, SITE_HOME } from '../../lib/site';
+import { IS_PUBLIC_SITE, PUBLIC_SITE_URL, SITE_DIRECTION, SITE_HOME } from '../../lib/site';
 import {
   canSeeAlerts,
   canSeeScreen,
@@ -39,6 +39,7 @@ import { SideNav } from './SideNav';
 import { LanguageSwitch } from '../ui/LanguageSwitch';
 import { useDirections } from './useDirections';
 import { useOverdueCount } from './useOverdueCount';
+import { useTopicReviewCount } from '../voice/useTopicReviewCount';
 
 const MODULE_WORKSPACES = {
   waste_sites: dynamic(() => import('../waste/WasteWorkspace'), {
@@ -225,6 +226,14 @@ function StaffOnly({ signedIn, onSignOut }) {
             {t('account.signIn')}
           </Link>
         )}
+        <div className="mt-3">
+          <a
+            href={PUBLIC_SITE_URL}
+            className="inline-flex min-h-11 items-center text-[14px] font-medium text-gov-600 underline-offset-2 hover:underline"
+          >
+            ← {t('account.backToResidents')}
+          </a>
+        </div>
       </CenteredMessage>
     </main>
   );
@@ -382,6 +391,8 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
   }, [roleLoading, homeScreen, initialScreenId, navValue]);
 
   const overdue = useOverdueCount(direction.slug, canSeeAlerts(directionModule, roleId));
+  const reviewScreen = directionModule.topicReview?.[roleId] ?? null;
+  const toReview = useTopicReviewCount(direction.slug, roleId, Boolean(reviewScreen));
   const screens = directionModule.screens
     .filter((item) => canSeeScreen(item, roleId))
     .sort(
@@ -395,7 +406,9 @@ function DirectionBody({ direction, directions, screenId: initialScreenId }) {
     fullLabel: localized(item),
     icon: SCREEN_ICONS[item.id] ?? MapIcon,
     active: item.id === screen?.id,
-    badge: item.id === directionModule.alerts?.screen ? overdue : 0,
+    ...(item.id === reviewScreen
+      ? { badge: toReview, badgeLabel: t('review.badge') }
+      : { badge: item.id === directionModule.alerts?.screen ? overdue : 0 }),
     secondary: Boolean(item.secondary),
     onClick: (event) => navValue.onLinkClick(event, item.id),
   }));

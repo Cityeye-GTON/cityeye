@@ -512,12 +512,12 @@ severity_hint:
  * @param {string} [filename]   original filename for mime detection
  * @returns {Promise<string>} transcribed text
  */
-export async function speechToText(audioBuffer, filename = 'audio.webm') {
+export async function speechToText(audioBuffer, filename = 'audio.webm', { timeoutMs } = {}) {
   const form = new FormData();
   form.append('file', new Blob([audioBuffer]), filename);
   form.append('model', MODEL_STT());
 
-  return alemFetchForm('/audio/transcriptions', KEY_STT(), form, undefined, 'alem.stt').then(
+  return alemFetchForm('/audio/transcriptions', KEY_STT(), form, timeoutMs, 'alem.stt').then(
     (d) => d?.text || '',
   );
 }
