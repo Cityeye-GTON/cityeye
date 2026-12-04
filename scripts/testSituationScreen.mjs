@@ -31,7 +31,7 @@ assert(second.signal.aborted === true && gate.isLatest(second.id) === false, 'st
 console.log('Events feed');
 assert(
   HOUSEKEEPING_RULES.join() ===
-    'daily_digest,member_changed,settings_changed,service_saved,topic_saved,telegram_connected',
+    'daily_digest,member_changed,settings_changed,routing_rule_changed,service_saved,topic_saved,telegram_connected,ai_topic_suggested,topic_auto_confirm_failed',
   'housekeeping rules listed',
 );
 const calls = [];

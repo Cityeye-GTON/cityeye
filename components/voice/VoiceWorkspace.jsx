@@ -23,6 +23,8 @@ import { TelegramPanel } from '../directions/TelegramPanel';
 import { EscalationSettings } from '../directions/EscalationSettings';
 import { VoiceDirectories } from './VoiceDirectories';
 import VoiceToday from './VoiceToday';
+import { RoutingRules } from './RoutingRules';
+import { TopicReview, TopicReviewSettings } from './TopicReview';
 import {
   ErrorText,
   formatDate,
@@ -428,6 +430,7 @@ function AppealsScreen({ direction, overview, roleId, refresh }) {
       <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-city-text sm:text-[30px]">
         {t('appeals.title')}
       </h1>
+      <TopicReview direction={direction} overview={overview} roleId={roleId} onDone={afterChange} />
       {isStaff && (
         <>
           <AppealForm
@@ -620,6 +623,14 @@ function SettingsScreen({ direction, overview, roleId, refresh }) {
         roleId={roleId}
         onSaved={refresh}
       />
+      <TopicReviewSettings
+        direction={direction}
+        settings={overview.settings}
+        roleId={roleId}
+        canEdit={canEdit}
+        onSaved={refresh}
+      />
+      <RoutingRules direction={direction} roleId={roleId} canEdit={canEdit} />
       <VoiceDirectories
         direction={direction}
         overview={overview}
@@ -724,6 +735,18 @@ export default function VoiceWorkspace({ direction, screenId, roleId }) {
           overview={overview}
           days={days}
           roleId={roleId}
+          // The leadership checks topics here, where its day starts; operators on «Обращения».
+          topicReview={
+            roleId === 'akimat' && (
+              <TopicReview
+                direction={direction}
+                overview={overview}
+                roleId={roleId}
+                onDone={refresh}
+                hideWhenEmpty
+              />
+            )
+          }
           renderProblems={(items) => (
             <ProblemList problems={items} roleId={roleId} onDone={refresh} empty="" />
           )}

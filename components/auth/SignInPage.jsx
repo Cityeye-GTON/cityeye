@@ -1,14 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getMyDirections } from '../../lib/client/api';
 import { supabase } from '../../lib/client/supabase';
 import { useI18n } from '../../lib/i18n/useI18n';
-import { SITE_DIRECTION, SITE_HOME } from '../../lib/site';
+import { PUBLIC_SITE_URL, SITE_DIRECTION, SITE_HOME } from '../../lib/site';
 import { useCityEye } from '../app/CityEyeProvider';
 import { PublicPage } from '../ui/PageParts';
+
+const BACK_LINK =
+  'mt-4 inline-flex min-h-11 items-center gap-1.5 text-[14px] font-medium text-gov-600 underline-offset-2 hover:underline';
 
 const FIELD =
   'mt-1 min-h-12 w-full rounded-lg border border-city-border bg-white p-2 text-[14px] text-city-text';
@@ -69,7 +71,10 @@ export default function SignInPage() {
   return (
     <PublicPage
       narrow
-      breadcrumbs={[{ label: t('page.home'), href: SITE_HOME }, { label: t('auth.title') }]}
+      breadcrumbs={[
+        { label: t('account.residentsSite'), href: PUBLIC_SITE_URL },
+        { label: t('auth.title') },
+      ]}
       title={t('auth.title')}
       lead={t('auth.intro')}
     >
@@ -100,12 +105,12 @@ export default function SignInPage() {
           <p className="text-[14px] font-semibold text-city-text">{t('auth.noRoleTitle')}</p>
           <p className="mt-1 text-[14px] leading-6 text-city-muted">{t('auth.noRoleText')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link
-              href={SITE_HOME}
+            <a
+              href={PUBLIC_SITE_URL}
               className="inline-flex min-h-11 items-center rounded-lg border border-gov-600 bg-white px-4 py-2 text-[14px] font-semibold text-gov-600 hover:bg-gov-50"
             >
-              {t('auth.toHome')}
-            </Link>
+              {t('account.residentsSite')}
+            </a>
             <button
               type="button"
               onClick={logout}
@@ -154,6 +159,9 @@ export default function SignInPage() {
           <p className="mt-4 text-[13px] leading-5 text-city-muted">{t('auth.lostPassword')}</p>
         </form>
       )}
+      <a href={PUBLIC_SITE_URL} className={BACK_LINK}>
+        ← {t('account.backToResidents')}
+      </a>
     </PublicPage>
   );
 }
