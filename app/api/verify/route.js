@@ -41,8 +41,12 @@ export async function POST(request) {
       try {
         await updateReport(
           report_id,
-          { verification_score: result.confidence },
-          { authToken: auth.token, demoOnly: auth.demo },
+          {},
+          {
+            profile: auth.profile,
+            demoOnly: auth.demo,
+            systemPatch: { verification_score: result.confidence },
+          },
         );
       } catch (updateError) {
         console.warn('Verification score was not saved:', updateError.message);

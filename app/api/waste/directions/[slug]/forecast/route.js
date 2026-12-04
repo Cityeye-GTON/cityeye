@@ -1,12 +1,20 @@
 import { NextResponse } from 'next/server';
 import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
+import { resolveWasteActor } from '../../../../../../lib/server/wasteActions.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+// Everyone who works in the waste cabinet.
+const READ_ROLES = ['inspector', 'carrier', 'akimat', 'leader'];
+
 /** Expected overflows and tasks at risk. Figures only: no names or photos. */
 export async function GET(request, { params }) {
   const { slug } = await params;
+  const actor = await resolveWasteActor(request, { slug });
+  if (!READ_ROLES.includes(actor.role)) {
+    return NextResponse.json({ error: 'Только для сотрудников' }, { status: 403 });
+  }
   const supabase = createServiceSupabaseClient();
 
   try {

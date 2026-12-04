@@ -9,6 +9,7 @@ import {
 import { isRagConfigured } from '../../../backend/src/ragService.js';
 import { getEmbedding } from '../../../backend/src/alemServices.js';
 import { createServerSupabaseClient } from '../../../lib/server/supabaseServer.js';
+import { rejectUnauthorizedCron } from '../../../lib/server/cronAuth.js';
 import { analyzeCacheBackend } from '../../../lib/server/analyzeCache.js';
 
 const EXPECTED_EMBED_DIM = 1024;
@@ -27,6 +28,11 @@ function serviceStatus(configured, name) {
 export async function GET(request) {
   const url = new URL(request.url);
   const deep = url.searchParams.get('deep') === 'true';
+  // The deep check calls paid services: only the scheduled probe may run it.
+  if (deep) {
+    const rejected = rejectUnauthorizedCron(request);
+    if (rejected) return rejected;
+  }
 
   const alemKey = process.env.ALEM_API_KEY;
   const anthropicKey = process.env.ANTHROPIC_API_KEY;

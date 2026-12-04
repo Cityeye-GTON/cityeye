@@ -34,7 +34,10 @@ export async function GET(request) {
 
   try {
     const res = await fetch(probeUrl, {
-      headers: { 'user-agent': 'cityeye-health-probe' },
+      headers: {
+        'user-agent': 'cityeye-health-probe',
+        authorization: request.headers.get('authorization') ?? '',
+      },
       signal: AbortSignal.timeout(15_000),
     });
 

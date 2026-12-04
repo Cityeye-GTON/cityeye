@@ -80,8 +80,11 @@ export default function VoiceToday({
     const district = overview.districts.find((item) => item.id === id);
     return district ? localized(district, 'name') : t('voice.noDistrict');
   };
-  const fetcher = useCallback(() => getVoiceForecast(direction.slug), [direction.slug]);
-  const forecast = useCachedQuery(`voice-forecast:${direction.slug}`, fetcher, {
+  const fetcher = useCallback(
+    () => getVoiceForecast(direction.slug, roleId),
+    [direction.slug, roleId],
+  );
+  const forecast = useCachedQuery(`voice-forecast:${direction.slug}:${roleId}`, fetcher, {
     staleMs: 300_000,
   }).data;
   const near = forecast?.nearSystemic ?? [];

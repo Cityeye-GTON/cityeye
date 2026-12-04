@@ -10,7 +10,7 @@ export async function POST(request, { params }) {
   return callWasteRule(request, {
     bucket: 'waste-status',
     max: 20,
-    fn: 'waste_submit_status',
+    fn: 'waste_submit_status_as',
     args: { p_site_id: id, p_status: body?.status ?? null, p_photo_url: body?.photo_url ?? null },
   });
 }

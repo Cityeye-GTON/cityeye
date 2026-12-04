@@ -23,13 +23,19 @@ export default function WasteToday({ direction, data, roleId }) {
   const { goTo } = useDirectionNav();
 
   const fetcher = useCallback(
-    () => getWasteSummary(direction.slug, SUMMARY_DAYS, lang),
-    [direction.slug, lang],
+    () => getWasteSummary(direction.slug, SUMMARY_DAYS, lang, roleId),
+    [direction.slug, lang, roleId],
   );
-  const summary = useCachedQuery(`summary:${direction.slug}:${SUMMARY_DAYS}:${lang}`, fetcher).data;
+  const summary = useCachedQuery(
+    `summary:${direction.slug}:${roleId}:${SUMMARY_DAYS}:${lang}`,
+    fetcher,
+  ).data;
 
-  const forecastFetcher = useCallback(() => getWasteForecast(direction.slug), [direction.slug]);
-  const forecast = useCachedQuery(`forecast:${direction.slug}`, forecastFetcher, {
+  const forecastFetcher = useCallback(
+    () => getWasteForecast(direction.slug, roleId),
+    [direction.slug, roleId],
+  );
+  const forecast = useCachedQuery(`forecast:${direction.slug}:${roleId}`, forecastFetcher, {
     staleMs: 300_000,
   }).data;
 

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAuthenticatedRequest } from '../../../../lib/server/requestAuth.js';
-import { createServerSupabaseClient } from '../../../../lib/server/supabaseServer.js';
+import { createServiceSupabaseClient } from '../../../../lib/server/supabaseServer.js';
 import { withRouteInstrumentation, captureError } from '../../../../lib/server/observability.js';
 import { AppError, CODES, toAppError } from '../../../../lib/server/errors.js';
 import { breakerSnapshot } from '../../../../backend/src/alemServices.js';
@@ -161,7 +161,7 @@ export const GET = withRouteInstrumentation('admin.metrics.GET', async function 
     }
 
     const sinceIso = new Date(Date.now() - windowMs).toISOString();
-    const supabase = createServerSupabaseClient({ authToken: auth.token });
+    const supabase = createServiceSupabaseClient();
 
     const COLS_NEW =
       'total_ms, classifier_source, ai_route, severity, prompt_tokens, completion_tokens, total_tokens, fallback_used, deadline_exceeded, error, error_meta, created_at';

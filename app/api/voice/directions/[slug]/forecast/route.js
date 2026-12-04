@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createServiceSupabaseClient } from '../../../../../../lib/server/supabaseServer.js';
+import { resolveVoiceActor, VOICE_READ_ROLES } from '../../../../../../lib/server/voiceActions.js';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -7,6 +8,10 @@ export const dynamic = 'force-dynamic';
 /** Gathering appeals and growing topics. Counts only. Apart from the overview, which everyone loads. */
 export async function GET(request, { params }) {
   const { slug } = await params;
+  const actor = await resolveVoiceActor(request, { slug });
+  if (!VOICE_READ_ROLES.includes(actor.role)) {
+    return NextResponse.json({ error: 'Только для сотрудников' }, { status: 403 });
+  }
   const supabase = createServiceSupabaseClient();
 
   try {

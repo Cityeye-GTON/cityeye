@@ -9,10 +9,8 @@ import {
   readPublicReports,
   topicCategory,
 } from '../../../../lib/server/publicReports.js';
-import {
-  createServerSupabaseClient,
-  createServiceSupabaseClient,
-} from '../../../../lib/server/supabaseServer.js';
+import { privatePhotoExists } from '../../../../lib/server/photos.js';
+import { createServiceSupabaseClient } from '../../../../lib/server/supabaseServer.js';
 import { submitVoiceAppeal } from '../../../../lib/server/voiceActions.js';
 import { readWasteWorkspace } from '../../../../lib/server/wasteRepository.js';
 import { respondToRule } from '../../../../lib/server/wasteActions.js';
@@ -118,9 +116,6 @@ export async function POST(request) {
       { status: 400 },
     );
   }
-  if (!PHOTO_URL.test(photoUrl)) {
-    return NextResponse.json({ error: 'Добавьте фото' }, { status: 400 });
-  }
 
   const supabase = createServiceSupabaseClient();
   const { data: direction } = await supabase
@@ -129,6 +124,18 @@ export async function POST(request) {
     .eq('slug', territory)
     .maybeSingle();
   if (!direction) return NextResponse.json({ error: 'Территория не найдена' }, { status: 404 });
+
+  // «Голос района» takes only private photos that were really uploaded.
+  const photoOk =
+    direction.module === 'district_voice'
+      ? await privatePhotoExists(supabase, photoUrl)
+      : PHOTO_URL.test(photoUrl);
+  if (!photoOk) {
+    return NextResponse.json(
+      { error: 'Добавьте фото. Если оно уже добавлено, обновите страницу и отправьте ещё раз.' },
+      { status: 400 },
+    );
+  }
 
   if (direction.module === 'district_voice') {
     const topic = await topicFor(territory, body?.category);
@@ -180,8 +187,8 @@ export async function POST(request) {
       );
     }
     // The same rule a resident uses from the site's card: as an anonymous caller.
-    const anon = createServerSupabaseClient({ authToken: null });
-    const result = await anon.rpc('waste_submit_status', {
+    const result = await supabase.rpc('waste_submit_status_as', {
+      p_user_id: null,
       p_site_id: nearest.site.id,
       p_status: 'overflowing',
       p_photo_url: photoUrl,

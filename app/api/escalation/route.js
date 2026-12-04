@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createServerSupabaseClient } from '../../../lib/server/supabaseServer.js';
+import { createServiceSupabaseClient } from '../../../lib/server/supabaseServer.js';
 import { requireAuthenticatedRequest } from '../../../lib/server/requestAuth.js';
 import {
   enforceRateLimit,
@@ -139,7 +139,7 @@ export const GET = withRouteInstrumentation('escalation.GET', async function GET
   }
 
   try {
-    const supabase = createServerSupabaseClient({ authToken: auth.token });
+    const supabase = createServiceSupabaseClient();
     const escalations = await findEscalationCandidates(supabase);
 
     const urgentCount = escalations
@@ -186,7 +186,7 @@ export const POST = withRouteInstrumentation('escalation.POST', async function P
   }
 
   try {
-    const supabase = createServerSupabaseClient({ authToken: auth.token });
+    const supabase = createServiceSupabaseClient();
     const escalations = await findEscalationCandidates(supabase);
 
     // Run all urgent updates in parallel — they target distinct rows.
