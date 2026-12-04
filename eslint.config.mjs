@@ -23,6 +23,9 @@ export default [
       // Existing code syncs state in effects in several large tabs/hooks;
       // fixing all occurrences is a risky refactor, so keep it visible as a warning.
       'react-hooks/set-state-in-effect': 'warn',
+      // A name used but never imported fails only when that screen opens: the
+      // build passes. This rule catches it before review.
+      'no-undef': 'error',
     },
   },
 ];
